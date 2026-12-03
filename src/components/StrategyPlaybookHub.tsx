@@ -64,9 +64,11 @@ import {
   EVENT_TIME_WINDOWS,
   flipMapCoord,
   formatMatchClock,
+  LORD_PIT_BASE,
   MAX_MATCH_TIME_SEC,
   parseMatchClock,
   simulateClashAtPoint,
+  TURTLE_PIT_BASE,
 } from '../utils/matchSimulator';
 import { generateCombinedBuildAnalysis } from '../utils/buildEngine';
 import { exportPlaybookSnapshotPng } from '../utils/playbookShare';
@@ -1968,20 +1970,20 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    handleTriggerQuickClash(flipMapCoord({ x: 338, y: 286 }, flippedLanes))
+                    handleTriggerQuickClash(flipMapCoord(TURTLE_PIT_BASE, flippedLanes))
                   }
                   className="px-2 py-1.5 rounded-lg text-[10.5px] font-bold bg-[#0D1320] text-slate-300 border border-slate-700 hover:text-emerald-300 cursor-pointer"
                 >
-                  Turtle Pit
+                  Turtle Basin
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    handleTriggerQuickClash(flipMapCoord({ x: 662, y: 714 }, flippedLanes))
+                    handleTriggerQuickClash(flipMapCoord(LORD_PIT_BASE, flippedLanes))
                   }
                   className="px-2 py-1.5 rounded-lg text-[10.5px] font-bold bg-[#0D1320] text-slate-300 border border-slate-700 hover:text-purple-300 cursor-pointer"
                 >
-                  Lord Pit
+                  Lord Basin
                 </button>
                 <button
                   type="button"

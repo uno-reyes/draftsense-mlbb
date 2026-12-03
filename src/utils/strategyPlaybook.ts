@@ -319,14 +319,23 @@ export function generateStrategyTimeline(params: {
     };
   };
 
-  // Mirror coordinate diagonally across Land of Dawn if Ally is Red Side (so Blue always starts Bottom-Left and Red always starts Top-Right)
-  const orient = (pt: { x: number; y: number }, side: TeamSide) =>
-    side === 'blue' ? pt : { x: 1000 - pt.x, y: 1000 - pt.y };
+  // Reflect across the diagonal River (x = y) for Red Side so Blue & Red ALWAYS stay in their true matching lanes!
+  // Proof:
+  //   Blue Base (115, 885) <-> Red Base (885, 115)
+  //   Blue EXP (Top-Left, x=74) <-> Red EXP (Top-Left, y=74)  -> BOTH EXP Laners meet Top-Left!
+  //   Blue Mid (center-SW) <-> Red Mid (center-NE)            -> BOTH Mid Laners meet Mid Bridge!
+  //   Blue Gold (Bot-Right, y=926) <-> Red Gold (Bot-Right, x=926) -> BOTH Gold Laners meet Bot-Right!
+  //   Turtle Basin (Top-Left) & Lord Basin (Bot-Right) keep BOTH teams converging on the exact same pit!
+  // (Previously using 1000-x, 1000-y performed 180° rotation, which erroneously swapped Red EXP <-> Gold!)
+  const orientSide = (pt: { x: number; y: number }, side: TeamSide) =>
+    side === 'blue' ? pt : { x: pt.y, y: pt.x };
 
   const enemySide: TeamSide = allySide === 'blue' ? 'red' : 'blue';
   const mapInfo = MAP_VARIANTS.find((m) => m.id === mapVariant)!;
 
-  // Helper to construct placements for Blue & Red sides for an event
+  // Helper to construct placements for Blue & Red sides for an event.
+  // Both allyMap and enemyMap are authored in canonical Blue-perspective (y > x = own side of river,
+  // EXP = Top-Left, Gold = Bottom-Right, Mid = Center), and orientSide mirrors Red cleanly across x = y.
   const buildPlacements = (
     allyMap: Record<Lane, CoordPair>,
     enemyMap: Record<Lane, CoordPair>
@@ -345,9 +354,9 @@ export function generateStrategyTimeline(params: {
           lane,
           hero,
           isUserHero: isAlly && userSlotIndex !== null && slotIdx === userSlotIndex,
-          from: orient(c.from, side),
-          to: orient(c.to, side),
-          waypoint: c.waypoint ? orient(c.waypoint, side) : undefined,
+          from: orientSide(c.from, side),
+          to: orientSide(c.to, side),
+          waypoint: c.waypoint ? orientSide(c.waypoint, side) : undefined,
           actionLabel: c.actionLabel,
           roleOrder: c.roleOrder,
         });
@@ -379,6 +388,9 @@ export function generateStrategyTimeline(params: {
   };
 
   // Construct all 7 timed match events dynamically conditioned on Strategy, Enemy Strategy, Turret Stance, & Map Variant!
+  // All allyMap and enemyMap entries are written in canonical Blue-side perspective (y > x = own side of river;
+  // EXP = Top-Left; Mid = Center Bridge; Gold = Bottom-Right). orientSide mirrors Red cleanly across x = y
+  // so Blue EXP & Red EXP ALWAYS lane Top-Left and Blue Gold & Red Gold ALWAYS lane Bottom-Right!
   const frames: StrategyEventFrame[] = [
     // 1. 0:00 - 1:30 Opening Spawns & Litho / Invade
     (() => {
@@ -387,41 +399,43 @@ export function generateStrategyTimeline(params: {
 
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: { x: 130, y: 260 },
-          to: isInvade ? { x: 350, y: 170 } : { x: 210, y: 150 },
+          from: { x: 74, y: 505 },
+          to: isInvade ? { x: 245, y: 125 } : { x: 108, y: 180 },
+          waypoint: { x: 78, y: 295 },
           actionLabel: isInvade ? 'Cut Wave & Pinch' : 'Fast Lv.2 Wave',
           roleOrder: isInvade
             ? 'Clear wave 1 fast and pinch enemy top jungle entrance to trap their Jungler.'
-            : 'Take lane brush control, hit Level 2 first, and keep HP high for 2:00 Turtle.',
+            : 'Take EXP lane brush control, hit Level 2 first, and keep HP high for 2:00 Turtle.',
         },
         Jungle: {
-          from: { x: 310, y: 615 },
-          to: isInvade ? { x: 525, y: 255 } : { x: 430, y: 440 },
-          waypoint: isInvade ? { x: 430, y: 430 } : { x: 380, y: 515 },
-          actionLabel: isInvade ? 'Invade Enemy Buff' : 'Buff → Litho 0:45',
+          from: { x: 278, y: 468 },
+          to: isInvade ? { x: 540, y: 215 } : { x: 415, y: 385 },
+          waypoint: isInvade ? { x: 415, y: 365 } : { x: 350, y: 430 },
+          actionLabel: isInvade ? 'Invade Enemy Buff' : 'Buff → Litho 0:43',
           roleOrder: isInvade
-            ? 'Secure Purple then immediately invade enemy Orange Buff with Mid + Roam backup.'
-            : 'Start opposite enemy pressure, hit Lv.3 and contest Lithowanderer at 0:45.',
+            ? 'Secure your first Buff then immediately invade enemy Top-side Buff with Mid + Roam backup.'
+            : 'Start opposite enemy pressure, hit Lv.3 and contest Lithowanderer at 0:43.',
         },
         Mid: {
-          from: { x: 445, y: 555 },
-          to: isInvade ? { x: 530, y: 310 } : { x: 470, y: 470 },
+          from: { x: 345, y: 655 },
+          to: isInvade ? { x: 515, y: 270 } : { x: 465, y: 535 },
           actionLabel: isInvade ? 'Shove & Invade' : 'Clear Wave → Litho',
           roleOrder: isInvade
             ? 'Fast-clear wave 1 with Roam and rotate straight into enemy Buff pit at 0:35.'
             : 'Clear wave 1 immediately to secure Mid river vision for your Jungler.',
         },
         Gold: {
-          from: { x: 640, y: 880 },
-          to: { x: 800, y: 860 },
+          from: { x: 485, y: 926 },
+          to: { x: 820, y: 895 },
+          waypoint: { x: 695, y: 924 },
           actionLabel: 'Safe Last-Hit',
           roleOrder:
             'Prioritize Gold siege minion last-hits; avoid overextending before 1:30 Lv.4 gank timer.',
         },
         Roam: {
-          from: { x: 410, y: 590 },
-          to: isInvade ? { x: 560, y: 250 } : { x: 435, y: 415 },
-          waypoint: isInvade ? { x: 475, y: 400 } : undefined,
+          from: { x: 365, y: 605 },
+          to: isInvade ? { x: 545, y: 210 } : { x: 420, y: 375 },
+          waypoint: isInvade ? { x: 465, y: 355 } : undefined,
           actionLabel: isInvade ? 'Disrupt Enemy Buff' : 'Scout Buff & Litho',
           roleOrder: isInvade
             ? 'Walk straight into enemy Buff at 0:25 to reset or steal their first camp!'
@@ -431,52 +445,57 @@ export function generateStrategyTimeline(params: {
 
       const enemyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: { x: 130, y: 260 },
-          to: { x: 220, y: 155 },
-          actionLabel: 'Hold Top Wave',
-          roleOrder: 'Enemy EXP contests wave 1.',
+          from: { x: 74, y: 505 },
+          to: { x: 112, y: 185 },
+          waypoint: { x: 78, y: 295 },
+          actionLabel: 'Hold EXP Wave',
+          roleOrder: 'Enemy EXP contests wave 1 in EXP lane.',
         },
         Jungle: {
-          from: { x: 325, y: 605 },
-          to: enemyInvades ? { x: 520, y: 265 } : { x: 440, y: 450 },
+          from: { x: 278, y: 468 },
+          to: enemyInvades ? { x: 535, y: 225 } : { x: 410, y: 390 },
           actionLabel: enemyInvades ? 'Enemy Buff Invade!' : 'Enemy Buff Path',
           roleOrder: 'Enemy Jungler clears buff toward Lithowanderer.',
         },
         Mid: {
-          from: { x: 455, y: 545 },
-          to: enemyInvades ? { x: 525, y: 320 } : { x: 490, y: 490 },
+          from: { x: 350, y: 650 },
+          to: enemyInvades ? { x: 515, y: 280 } : { x: 470, y: 530 },
           actionLabel: 'Mid Clear',
           roleOrder: 'Enemy Mid shoves wave 1.',
         },
         Gold: {
-          from: { x: 650, y: 875 },
-          to: { x: 785, y: 855 },
+          from: { x: 485, y: 926 },
+          to: { x: 815, y: 895 },
+          waypoint: { x: 695, y: 924 },
           actionLabel: 'Gold Farm',
-          roleOrder: 'Enemy Gold farms safely.',
+          roleOrder: 'Enemy Gold farms safely in Gold lane.',
         },
         Roam: {
-          from: { x: 415, y: 575 },
-          to: enemyInvades ? { x: 555, y: 265 } : { x: 460, y: 435 },
+          from: { x: 375, y: 595 },
+          to: enemyInvades ? { x: 540, y: 225 } : { x: 430, y: 395 },
           actionLabel: enemyInvades ? 'Invade Threat!' : 'River Vision',
           roleOrder: 'Enemy Roam checks Mid/Jungle entry.',
         },
       };
 
+      const invadeTarget =
+        allySide === 'blue' ? { x: 558, y: 195 } : { x: 278, y: 468 };
+
       const zones: MapZoneCallout[] = [
         {
           id: 'litho-zone',
-          x: 430,
-          y: 430,
+          x: 415,
+          y: 365,
           radius: 42,
-          label: '0:45 Lithowanderer',
+          label: '0:43 Lithowanderer',
           tone: 'objective',
         },
         ...(isInvade
           ? [
               {
                 id: 'invade-zone',
-                x: allySide === 'blue' ? 545 : 455,
-                y: allySide === 'blue' ? 255 : 745,
+                x: invadeTarget.x,
+                y: invadeTarget.y,
                 radius: 52,
                 label: 'Lv.1 Buff Invade',
                 tone: 'danger' as const,
@@ -491,7 +510,7 @@ export function generateStrategyTimeline(params: {
         title: 'Opening Spawns, Buff Pathing & Lithowanderer',
         eventTag: isInvade ? 'Lv.1 Invade Setup' : 'Lv.1–4 Tempo',
         objectiveSummary:
-          'Buffs spawn at 0:20, Lithowanderer spawns at 0:45, and Junglers hit Level 4 around 1:25–1:35.',
+          'Buffs spawn at 0:20, Lithowanderer spawns at 0:43, and Junglers hit Level 4 around 1:25–1:35.',
         mapVariantNote: mapNoteForEvent('opening_spawns'),
         enemyExpectedMove: enemyInvades
           ? 'HIGH ALERT: Enemy draft favors a Lv.1 Buff Invade — protect your Purple/Orange Buff with Mid + Roam at 0:25!'
@@ -503,51 +522,50 @@ export function generateStrategyTimeline(params: {
       };
     })(),
 
-    // 2. 1:30 - 2:30 First Turtle Fight (2:00 Spawn)
+    // 2. 1:30 - 2:30 First Turtle Fight (2:00 Spawn in Top-Left Sanctum Water Basin)
     (() => {
       const isScale = strategyId === 'highground_scale';
       const isDive = strategyId === 'dive_pickoff';
       const isUbe = strategyId === 'ube_sustain';
-      // Turtle sits on EXP-side river pit (340, 340) from Blue perspective
-      const turtlePt = { x: 340, y: 340 };
+      const turtlePt = { x: 328, y: 258 };
 
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: { x: 185, y: 165 },
-          to: isScale ? { x: 250, y: 210 } : { x: 315, y: 295 },
+          from: { x: 112, y: 188 },
+          to: isScale ? { x: 190, y: 245 } : { x: 268, y: 302 },
           actionLabel: isScale ? 'Hold Wave / Zone' : 'Collapse 4v4 Turtle',
           roleOrder: isScale
             ? 'Hit Level 4, poke enemy entry, and avoid dying if enemy holds stronger Lv.4 burst.'
-            : 'Shove EXP wave at 1:45, hit Level 4, and zone enemy Jungler away from Turtle pit.',
+            : 'Shove EXP wave at 1:45, hit Level 4, and zone enemy Jungler away from Turtle basin.',
         },
         Jungle: {
-          from: { x: 340, y: 520 },
-          to: isScale ? { x: 640, y: 790 } : { x: 350, y: 355 },
-          waypoint: isScale ? { x: 520, y: 690 } : undefined,
+          from: { x: 285, y: 462 },
+          to: isScale ? { x: 645, y: 792 } : { x: 308, y: 318 },
+          waypoint: isScale ? { x: 505, y: 695 } : undefined,
           actionLabel: isScale ? 'Trade Cross-Map Gold' : 'Pull & Retri Turtle',
           roleOrder: isScale
             ? 'Trade 1st Turtle safely — dive enemy Gold Laner & steal enemy bottom jungle camps instead.'
             : 'Hit Level 4 before 1:55, pull Turtle slightly toward your side, and hold Retribution for the execute threshold.',
         },
         Mid: {
-          from: { x: 470, y: 525 },
-          to: isDive ? { x: 400, y: 390 } : { x: 385, y: 405 },
+          from: { x: 455, y: 545 },
+          to: isDive ? { x: 372, y: 392 } : { x: 368, y: 408 },
           actionLabel: isDive ? 'Bush Ambush Burst' : 'Zone Pit Entrance',
           roleOrder: isDive
-            ? 'Hold burst combo in river bush to one-shot enemy Mid/Jungler walking toward pit.'
-            : 'Clear 1:45 Mid wave first, rotate river immediately, and layer AoE poke into pit choke.',
+            ? 'Hold burst combo in river bush to one-shot enemy Mid/Jungler walking toward basin.'
+            : 'Clear 1:45 Mid wave first, rotate river immediately, and layer AoE poke into basin choke.',
         },
         Gold: {
-          from: { x: 760, y: 865 },
-          to: isUbe ? { x: 530, y: 630 } : { x: 825, y: 845 },
+          from: { x: 775, y: 908 },
+          to: isUbe ? { x: 535, y: 635 } : { x: 838, y: 892 },
           actionLabel: isUbe ? 'Rotate Mid-River' : 'Farm Gold Plates',
           roleOrder: isUbe
             ? 'Freeze wave or shove fast to join UBE group if fight extends past 2:15.'
             : 'Stay alive 1v1 and chip Gold Turret plating while 8 players contest top river.',
         },
         Roam: {
-          from: { x: 445, y: 475 },
-          to: isDive ? { x: 425, y: 295 } : { x: 385, y: 315 },
+          from: { x: 422, y: 472 },
+          to: isDive ? { x: 342, y: 352 } : { x: 332, y: 365 },
           actionLabel: isDive ? 'Flank Enemy Bush' : 'Zone Enemy Jungler',
           roleOrder:
             'Arrive at 1:45 BEFORE Turtle spawns to claim the river bush and block enemy Jungler from walking into Retribution range.',
@@ -556,39 +574,36 @@ export function generateStrategyTimeline(params: {
 
       const enemyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: { x: 820, y: 840 },
-          to: { x: 675, y: 685 },
+          from: { x: 112, y: 188 },
+          to: { x: 258, y: 308 },
           actionLabel: 'Enemy EXP Rotate',
-          roleOrder: 'Enemy EXP collapses toward Turtle.',
+          roleOrder: 'Enemy EXP collapses from EXP lane toward Turtle basin.',
         },
         Jungle: {
-          from: { x: 660, y: 460 },
-          to: { x: 645, y: 645 },
+          from: { x: 285, y: 462 },
+          to: { x: 298, y: 325 },
           actionLabel: 'Enemy Retri Contest',
           roleOrder: 'Enemy Jungler contests Turtle.',
         },
         Mid: {
-          from: { x: 530, y: 475 },
-          to: { x: 605, y: 590 },
+          from: { x: 455, y: 545 },
+          to: { x: 378, y: 412 },
           actionLabel: 'Enemy Mid Poke',
           roleOrder: 'Enemy Mid supports Turtle fight.',
         },
         Gold: {
-          from: { x: 240, y: 135 },
-          to: { x: 185, y: 155 },
+          from: { x: 775, y: 908 },
+          to: { x: 835, y: 892 },
           actionLabel: 'Enemy Gold Push',
-          roleOrder: 'Enemy Gold farms opposite side.',
+          roleOrder: 'Enemy Gold farms opposite Gold lane.',
         },
         Roam: {
-          from: { x: 545, y: 515 },
-          to: { x: 615, y: 690 },
+          from: { x: 422, y: 472 },
+          to: { x: 335, y: 360 },
           actionLabel: 'Enemy Engage Bush',
           roleOrder: 'Enemy Roam looks for bush engage.',
         },
       };
-
-      // Note: enemyMap coords above get flipped by orient(..., enemySide), so both teams converge cleanly on the exact same Turtle pit!
-      const pitOriented = orient(turtlePt, allySide);
 
       return {
         id: 'first_turtle',
@@ -599,7 +614,7 @@ export function generateStrategyTimeline(params: {
             : 'First Turtle Setup & 4v4 River Skirmish (2:00 Spawn)',
         eventTag: mapVariant === 'healing_turtle' ? 'Healing Turtle' : '2:00 Turtle Fight',
         objectiveSummary:
-          'First Turtle spawns at 2:00 on the EXP-lane river pit. Winning it grants teamwide Gold, EXP, shield/healing aura, and Mid-game momentum.',
+          'First Turtle spawns at 2:00 on the EXP-lane river basin. Winning it grants teamwide Gold, EXP, shield/healing aura, and Mid-game momentum.',
         mapVariantNote: mapNoteForEvent('first_turtle'),
         enemyExpectedMove:
           'Enemy Roam + Mid will sweep river bush at 1:45 before their Jungler engages. Expect a flank from enemy EXP lane.',
@@ -610,8 +625,8 @@ export function generateStrategyTimeline(params: {
         zones: [
           {
             id: 'turtle-pit',
-            x: pitOriented.x,
-            y: pitOriented.y,
+            x: turtlePt.x,
+            y: turtlePt.y,
             radius: 58,
             label:
               mapVariant === 'healing_turtle'
@@ -621,8 +636,8 @@ export function generateStrategyTimeline(params: {
           },
           {
             id: 'turtle-danger',
-            x: orient({ x: 420, y: 310 }, allySide).x,
-            y: orient({ x: 420, y: 310 }, allySide).y,
+            x: 465,
+            y: 290,
             radius: 34,
             label: 'Key Vision Bush',
             tone: 'danger',
@@ -636,40 +651,40 @@ export function generateStrategyTimeline(params: {
       const isOffense = turretStance === 'offensive';
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: { x: 240, y: 155 },
-          to: { x: 320, y: 120 },
-          actionLabel: 'Freeze / Plate Top',
+          from: { x: 122, y: 175 },
+          to: { x: 215, y: 98 },
+          actionLabel: 'Freeze / Plate EXP',
           roleOrder:
-            'Hold Top side 1v1 and force enemy Jungler to show top if they want to protect their turret.',
+            'Hold EXP side 1v1 and force enemy Jungler to show top if they want to protect their turret.',
         },
         Jungle: {
-          from: { x: 440, y: 690 },
-          to: isOffense ? { x: 840, y: 740 } : { x: 670, y: 840 },
-          waypoint: { x: 640, y: 745 },
+          from: { x: 480, y: 742 },
+          to: isOffense ? { x: 855, y: 742 } : { x: 675, y: 862 },
+          waypoint: { x: 648, y: 792 },
           actionLabel: isOffense ? '4-Man Dive Gold' : 'Counter-Gank Gold',
           roleOrder: isOffense
             ? 'Rotate straight down to Gold Lane at 3:15 to dive enemy Marksman and harvest Golden Turret plates before 5:00!'
             : 'Hover behind your Gold Outer Turret to turn enemy 4-man dive into a double-kill counter-gank.',
         },
         Mid: {
-          from: { x: 485, y: 515 },
-          to: isOffense ? { x: 740, y: 785 } : { x: 610, y: 805 },
-          waypoint: { x: 600, y: 640 },
-          actionLabel: isOffense ? 'Shove → Dive Bot' : 'Rotate Peel Bot',
+          from: { x: 468, y: 532 },
+          to: isOffense ? { x: 765, y: 792 } : { x: 615, y: 830 },
+          waypoint: { x: 600, y: 660 },
+          actionLabel: isOffense ? 'Shove → Dive Gold' : 'Rotate Peel Gold',
           roleOrder:
             'Clear Mid cannon wave cleanly, ride river stream down to Gold Lane, and pressure enemy Marksman off CS.',
         },
         Gold: {
-          from: { x: 750, y: 875 },
-          to: isOffense ? { x: 865, y: 745 } : { x: 685, y: 880 },
+          from: { x: 755, y: 922 },
+          to: isOffense ? { x: 888, y: 785 } : { x: 705, y: 924 },
           actionLabel: isOffense ? 'Take Gold Plates' : 'Freeze Under Tower',
           roleOrder: isOffense
             ? 'Crash cannon wave into enemy Gold Outer Turret and collect all Energy Shield / Golden Turret plates before 5:00.'
             : 'Freeze minion wave just outside your Gold Outer Turret so enemy cannot dive without taking tower shots.',
         },
         Roam: {
-          from: { x: 585, y: 695 },
-          to: isOffense ? { x: 845, y: 705 } : { x: 720, y: 830 },
+          from: { x: 565, y: 690 },
+          to: isOffense ? { x: 865, y: 705 } : { x: 735, y: 862 },
           actionLabel: isOffense ? 'Tank Tower Dive' : 'Guard Flank Bush',
           roleOrder: isOffense
             ? 'Tank 2 turret shots cleanly during the 4v2 Gold dive so your carries secure plates effortlessly.'
@@ -678,15 +693,40 @@ export function generateStrategyTimeline(params: {
       };
 
       const enemyMap: Record<Lane, CoordPair> = {
-        EXP: { from: { x: 185, y: 170 }, to: { x: 255, y: 135 }, actionLabel: 'Top Push', roleOrder: 'Enemy EXP pressures top.' },
-        Jungle: { from: { x: 380, y: 580 }, to: { x: 210, y: 245 }, actionLabel: 'Enemy Dive Threat', roleOrder: 'Enemy Jungler rotates to Gold lane.' },
-        Mid: { from: { x: 480, y: 520 }, to: { x: 280, y: 245 }, actionLabel: 'Enemy Mid Roam', roleOrder: 'Enemy Mid collapses to Gold lane.' },
-        Gold: { from: { x: 760, y: 865 }, to: { x: 695, y: 865 }, actionLabel: 'Hold Gold', roleOrder: 'Enemy Gold defends turret plates.' },
-        Roam: { from: { x: 440, y: 490 }, to: { x: 235, y: 210 }, actionLabel: 'Enemy Roam Dive', roleOrder: 'Enemy Roam initiates Gold gank.' },
+        EXP: {
+          from: { x: 130, y: 190 },
+          to: { x: 195, y: 125 },
+          actionLabel: 'EXP Push',
+          roleOrder: 'Enemy EXP pressures EXP lane.',
+        },
+        Jungle: {
+          from: { x: 485, y: 735 },
+          to: isOffense ? { x: 730, y: 845 } : { x: 855, y: 745 },
+          actionLabel: isOffense ? 'Defend Gold Dive' : 'Enemy Dive Threat',
+          roleOrder: 'Enemy Jungler rotates to Gold lane.',
+        },
+        Mid: {
+          from: { x: 472, y: 528 },
+          to: isOffense ? { x: 705, y: 825 } : { x: 775, y: 790 },
+          actionLabel: 'Enemy Mid Roam',
+          roleOrder: 'Enemy Mid collapses to Gold lane.',
+        },
+        Gold: {
+          from: { x: 775, y: 918 },
+          to: isOffense ? { x: 715, y: 922 } : { x: 878, y: 795 },
+          actionLabel: isOffense ? 'Hold Gold Tower' : 'Siege Gold Plates',
+          roleOrder: 'Enemy Gold contests Gold lane turret plates.',
+        },
+        Roam: {
+          from: { x: 575, y: 695 },
+          to: isOffense ? { x: 765, y: 870 } : { x: 860, y: 710 },
+          actionLabel: isOffense ? 'Peel Gold' : 'Enemy Roam Dive',
+          roleOrder: 'Enemy Roam positions around Gold lane.',
+        },
       };
 
-      const goldTurretFocus = orient(
-        isOffense ? { x: 880, y: 675 } : { x: 675, y: 880 },
+      const goldTurretFocus = orientSide(
+        isOffense ? { x: 932, y: 695 } : { x: 695, y: 932 },
         allySide
       );
 
@@ -701,7 +741,7 @@ export function generateStrategyTimeline(params: {
           'Outer Turret Energy Shields / Golden Plates expire at 5:00 — this is the highest gold-swing window of the early game.',
         mapVariantNote: mapNoteForEvent('gold_plates'),
         enemyExpectedMove:
-          'Enemy Mid + Roam + Jungle will try to 4-man your Gold Laner before 5:00 to break open the bottom side of the map.',
+          'Enemy Mid + Roam + Jungle will try to 4-man your Gold Laner before 5:00 to break open the Gold side of the map.',
         counterCallout: isOffense
           ? 'Time your dive with the 3:30 / 4:30 cannon wave; back out immediately after breaking 2 plates before enemy respawns.'
           : 'Never greed for 1 minion at 40% HP — give 1 plate rather than dying and losing the entire outer tower.',
@@ -726,22 +766,22 @@ export function generateStrategyTimeline(params: {
 
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: { x: 270, y: 125 },
+          from: { x: 215, y: 95 },
           to: isSplit
-            ? { x: 520, y: 115 }
+            ? { x: 495, y: 74 }
             : isOffense
-              ? { x: 530, y: 315 }
-              : { x: 260, y: 540 },
-          actionLabel: isSplit ? 'Split Inner Top' : isOffense ? 'Flank Mid Siege' : 'Protect Mid Flank',
+              ? { x: 525, y: 305 }
+              : { x: 265, y: 545 },
+          actionLabel: isSplit ? 'Split Inner EXP' : isOffense ? 'Flank Mid Siege' : 'Protect Mid Flank',
           roleOrder: isSplit
-            ? 'Push Top Inner Turret aggressively to pull 2 enemy defenders away from Mid.'
+            ? 'Push EXP Inner Turret aggressively to pull 2 enemy defenders away from Mid.'
             : isOffense
               ? 'Cut behind enemy Mid Outer Turret to cut off their retreat during the Mid push.'
               : 'Guard river flanks so enemy assassins cannot dive your Mid wave-clearer.',
         },
         Jungle: {
-          from: { x: 470, y: 520 },
-          to: isOffense ? { x: 575, y: 385 } : { x: 350, y: 650 },
+          from: { x: 465, y: 535 },
+          to: isOffense ? { x: 580, y: 390 } : { x: 350, y: 650 },
           actionLabel: isOffense ? 'Crack Mid Outer' : 'Steal / Secure Buffs',
           roleOrder: isOffense
             ? 'Group Mid to destroy Enemy Mid Outer Turret — unlocking complete control of both enemy jungles.'
@@ -749,41 +789,66 @@ export function generateStrategyTimeline(params: {
         },
         Mid: {
           from: { x: 455, y: 545 },
-          to: isOffense ? { x: 560, y: 440 } : { x: 365, y: 635 },
+          to: isOffense ? { x: 558, y: 442 } : { x: 375, y: 625 },
           actionLabel: isOffense ? 'Poke Mid Tower' : 'Clear Mid Waves',
           roleOrder: isOffense
             ? 'Poke enemy defenders off Mid Outer Turret; cracking Mid opens the map for 8:00 Lord.'
             : 'Prioritize instant wave-clear on Mid Outer/Inner Turret — never let Mid tower fall for free!',
         },
         Gold: {
-          from: { x: 740, y: 840 },
-          to: isOffense ? { x: 610, y: 475 } : { x: 420, y: 740 },
-          waypoint: { x: 675, y: 675 },
-          actionLabel: isOffense ? 'Rotate Mid Siege' : 'Safe Mid/Bot Farm',
+          from: { x: 755, y: 882 },
+          to: isOffense ? { x: 615, y: 482 } : { x: 425, y: 735 },
+          waypoint: { x: 665, y: 690 },
+          actionLabel: isOffense ? 'Rotate Mid Siege' : 'Safe Mid/Gold Farm',
           roleOrder: isOffense
             ? 'Swap to Mid with your Roam after 5:00 to shred Mid Outer Turret with ranged DPS.'
-            : 'Catch bouncing bot & mid waves safely to reach your 2-item power spike before 8:00 Lord.',
+            : 'Catch bouncing side & mid waves safely to reach your 2-item power spike before 8:00 Lord.',
         },
         Roam: {
-          from: { x: 520, y: 545 },
-          to: isOffense ? { x: 630, y: 355 } : { x: 410, y: 590 },
+          from: { x: 515, y: 550 },
+          to: isOffense ? { x: 632, y: 355 } : { x: 410, y: 590 },
           actionLabel: isOffense ? 'Zone Behind Tower' : 'Anchor Frontline',
           roleOrder: isOffense
-            ? 'Claim the enemy raptor/buff bush to deny enemy reinforcements while your Marksman takes Mid turret.'
+            ? 'Claim the enemy jungle bush behind Mid Outer to deny reinforcements while your Marksman takes the tower.'
             : 'Stand in front of your Mid turret to absorb poke and threaten counter-engage.',
         },
       };
 
       const enemyMap: Record<Lane, CoordPair> = {
-        EXP: { from: { x: 720, y: 870 }, to: { x: 540, y: 690 }, actionLabel: 'Enemy Flank', roleOrder: 'Enemy EXP defends/flanks Mid.' },
-        Jungle: { from: { x: 560, y: 440 }, to: { x: 440, y: 560 }, actionLabel: 'Enemy Mid Contest', roleOrder: 'Enemy Jungler contests Mid.' },
-        Mid: { from: { x: 615, y: 385 }, to: { x: 575, y: 425 }, actionLabel: 'Enemy Wave Clear', roleOrder: 'Enemy Mid clears wave.' },
-        Gold: { from: { x: 260, y: 150 }, to: { x: 415, y: 345 }, actionLabel: 'Enemy Gold Rotate', roleOrder: 'Enemy Gold rotates Mid.' },
-        Roam: { from: { x: 530, y: 470 }, to: { x: 465, y: 535 }, actionLabel: 'Enemy Zone', roleOrder: 'Enemy Roam screens Mid.' },
+        EXP: {
+          from: { x: 185, y: 215 },
+          to: isOffense ? { x: 335, y: 520 } : { x: 520, y: 325 },
+          actionLabel: 'Enemy Flank',
+          roleOrder: 'Enemy EXP defends/flanks Mid.',
+        },
+        Jungle: {
+          from: { x: 440, y: 560 },
+          to: isOffense ? { x: 385, y: 615 } : { x: 575, y: 395 },
+          actionLabel: 'Enemy Mid Contest',
+          roleOrder: 'Enemy Jungler contests Mid.',
+        },
+        Mid: {
+          from: { x: 395, y: 605 },
+          to: isOffense ? { x: 425, y: 575 } : { x: 555, y: 445 },
+          actionLabel: 'Enemy Wave Clear',
+          roleOrder: 'Enemy Mid clears Mid wave.',
+        },
+        Gold: {
+          from: { x: 745, y: 855 },
+          to: isOffense ? { x: 455, y: 645 } : { x: 610, y: 485 },
+          actionLabel: 'Enemy Gold Rotate',
+          roleOrder: 'Enemy Gold rotates Mid.',
+        },
+        Roam: {
+          from: { x: 465, y: 535 },
+          to: isOffense ? { x: 435, y: 565 } : { x: 625, y: 365 },
+          actionLabel: 'Enemy Zone',
+          roleOrder: 'Enemy Roam screens Mid.',
+        },
       };
 
-      const midTowerPt = orient(
-        isOffense ? { x: 615, y: 385 } : { x: 385, y: 615 },
+      const midTowerPt = orientSide(
+        isOffense ? { x: 608, y: 392 } : { x: 392, y: 608 },
         allySide
       );
 
@@ -816,61 +881,84 @@ export function generateStrategyTimeline(params: {
       };
     })(),
 
-    // 5. 8:00 - 12:00 First Lord Clash (8:00 Spawn)
+    // 5. 8:00 - 12:00 First Lord Clash (8:00 Spawn in Bottom-Right Sanctum Water Basin)
     (() => {
       const isSplit = strategyId === 'split_four_one';
       const isDive = strategyId === 'dive_pickoff';
-      const lordPt = { x: 660, y: 660 };
+      const lordPt = { x: 712, y: 662 };
 
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: { x: 380, y: 200 },
-          to: isSplit ? { x: 680, y: 120 } : { x: 690, y: 580 },
-          waypoint: isSplit ? undefined : { x: 560, y: 420 },
-          actionLabel: isSplit ? '4-1 Top Split Push' : 'Zone Lord Backline',
+          from: { x: 265, y: 115 },
+          to: isSplit ? { x: 655, y: 78 } : { x: 645, y: 595 },
+          waypoint: isSplit ? undefined : { x: 525, y: 420 },
+          actionLabel: isSplit ? '4-1 EXP Split Push' : 'Zone Lord Backline',
           roleOrder: isSplit
-            ? 'Push Top lane all the way to Enemy Inner/Inhib Turret — force 2 enemies top so your 4 allies take free Lord!'
-            : 'Clear top wave at 7:40 then flank behind the Lord Pit to zone enemy Mid & Gold carries.',
+            ? 'Push EXP lane all the way to Enemy Inner/Inhib Turret — force 2 enemies top so your 4 allies take free Lord!'
+            : 'Clear EXP wave at 7:40 then flank behind the Lord Basin to zone enemy Mid & Gold carries.',
         },
         Jungle: {
-          from: { x: 520, y: 615 },
-          to: { x: 655, y: 655 },
+          from: { x: 515, y: 645 },
+          to: { x: 678, y: 705 },
           actionLabel: 'Start / Bait Lord',
           roleOrder:
             'Only commit Lord after killing enemy Jungler or winning bush control — bait Lord to force enemy into your choke!',
         },
         Mid: {
-          from: { x: 520, y: 540 },
-          to: isDive ? { x: 605, y: 540 } : { x: 590, y: 610 },
+          from: { x: 510, y: 555 },
+          to: isDive ? { x: 585, y: 608 } : { x: 575, y: 645 },
           actionLabel: isDive ? 'Bush Ambush Trap' : 'Control River Entry',
           roleOrder:
             'Shove Mid wave first at 7:45 so enemy loses Mid vision, then hold AoE zone/burst on enemy river entrance.',
         },
         Gold: {
-          from: { x: 750, y: 840 },
-          to: { x: 615, y: 725 },
+          from: { x: 760, y: 885 },
+          to: { x: 640, y: 765 },
           actionLabel: 'Safe DPS Position',
           roleOrder:
-            'Stay behind your Frontline on the safe side of Lord Pit — keep Wind of Nature / Flicker ready for enemy dive.',
+            'Stay behind your Frontline on the safe side of Lord Basin — keep Wind of Nature / Flicker ready for enemy dive.',
         },
         Roam: {
-          from: { x: 565, y: 650 },
-          to: { x: 705, y: 545 },
+          from: { x: 565, y: 665 },
+          to: { x: 655, y: 625 },
           actionLabel: 'Vision & Engage Bush',
           roleOrder:
-            'Camp the enemy-side river bush 20s before 8:00; spot enemy approach and deny their Jungler any clean path into pit.',
+            'Camp the enemy-side river bush 20s before 8:00; spot enemy approach and deny their Jungler any clean path into basin.',
         },
       };
 
       const enemyMap: Record<Lane, CoordPair> = {
-        EXP: { from: { x: 640, y: 780 }, to: { x: 350, y: 425 }, actionLabel: 'Enemy EXP Flank', roleOrder: 'Enemy EXP looks for backline flank.' },
-        Jungle: { from: { x: 460, y: 390 }, to: { x: 345, y: 350 }, actionLabel: 'Enemy Steal Path', roleOrder: 'Enemy Jungler looks for Retri steal.' },
-        Mid: { from: { x: 470, y: 470 }, to: { x: 405, y: 395 }, actionLabel: 'Enemy Mid Zone', roleOrder: 'Enemy Mid pokes pit.' },
-        Gold: { from: { x: 250, y: 170 }, to: { x: 395, y: 280 }, actionLabel: 'Enemy Gold DPS', roleOrder: 'Enemy Gold sets up behind tank.' },
-        Roam: { from: { x: 420, y: 380 }, to: { x: 300, y: 455 }, actionLabel: 'Enemy Bush Check', roleOrder: 'Enemy Roam checks river bushes.' },
+        EXP: {
+          from: { x: 245, y: 185 },
+          to: { x: 575, y: 685 },
+          actionLabel: 'Enemy EXP Flank',
+          roleOrder: 'Enemy EXP flanks Lord basin.',
+        },
+        Jungle: {
+          from: { x: 590, y: 735 },
+          to: { x: 652, y: 722 },
+          actionLabel: 'Enemy Steal Path',
+          roleOrder: 'Enemy Jungler looks for Retri steal.',
+        },
+        Mid: {
+          from: { x: 525, y: 575 },
+          to: { x: 595, y: 638 },
+          actionLabel: 'Enemy Mid Zone',
+          roleOrder: 'Enemy Mid pokes Lord basin.',
+        },
+        Gold: {
+          from: { x: 825, y: 878 },
+          to: { x: 748, y: 778 },
+          actionLabel: 'Enemy Gold DPS',
+          roleOrder: 'Enemy Gold sets up behind tank.',
+        },
+        Roam: {
+          from: { x: 550, y: 635 },
+          to: { x: 580, y: 678 },
+          actionLabel: 'Enemy Bush Check',
+          roleOrder: 'Enemy Roam checks river bushes.',
+        },
       };
-
-      const lordOriented = orient(lordPt, allySide);
 
       return {
         id: 'first_lord',
@@ -881,23 +969,23 @@ export function generateStrategyTimeline(params: {
           'First Lord spawns at 8:00. Never flip a 50/50 Retribution — establish river bush control 25s early and force a pick-off or Lord bait first.',
         mapVariantNote: mapNoteForEvent('first_lord'),
         enemyExpectedMove:
-          'Enemy Roam will face-check the upper-mid river bush while their Jungler waits behind the pit wall for a Retribution steal.',
+          'Enemy Roam will face-check the mid-river bush while their Jungler waits behind the basin island for a Retribution steal.',
         counterCallout:
-          'Pull Lord out of the pit slightly toward your side, clear Mid wave before starting, and save Hard CC strictly for the enemy Jungler at 20% Lord HP.',
+          'Pull Lord out of the basin slightly toward your side, clear Mid wave before starting, and save Hard CC strictly for the enemy Jungler at 20% Lord HP.',
         placements: buildPlacements(allyMap, enemyMap),
         zones: [
           {
             id: 'lord-pit',
-            x: lordOriented.x,
-            y: lordOriented.y,
+            x: lordPt.x,
+            y: lordPt.y,
             radius: 62,
             label: '8:00 FIRST LORD',
             tone: 'objective',
           },
           {
             id: 'lord-trap',
-            x: orient({ x: 695, y: 545 }, allySide).x,
-            y: orient({ x: 695, y: 545 }, allySide).y,
+            x: 540,
+            y: 565,
             radius: 36,
             label: 'Ambush Choke',
             tone: 'danger',
@@ -912,12 +1000,12 @@ export function generateStrategyTimeline(params: {
 
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: isOffense ? { x: 520, y: 140 } : { x: 260, y: 740 },
-          to: isOffense ? { x: 700, y: 120 } : { x: 165, y: 705 },
-          actionLabel: isOffense ? 'Sync Top Wave' : 'Defend Top Inhib',
+          from: isOffense ? { x: 515, y: 95 } : { x: 255, y: 745 },
+          to: isOffense ? { x: 695, y: 82 } : { x: 168, y: 705 },
+          actionLabel: isOffense ? 'Sync EXP Wave' : 'Defend EXP Inhib',
           roleOrder: isOffense
-            ? 'Sync Top minion wave to hit Enemy Top Inhibitor at the exact same second Enhanced Lord hits Mid/Bot!'
-            : 'Hold Top Inhibitor flank and zone enemy divers away from your high-ground carries.',
+            ? 'Sync EXP minion wave to hit Enemy EXP Inhibitor at the exact same second Enhanced Lord hits Mid/Gold!'
+            : 'Hold EXP Inhibitor flank and zone enemy divers away from your high-ground carries.',
         },
         Jungle: {
           from: isOffense ? { x: 640, y: 420 } : { x: 240, y: 760 },
@@ -928,24 +1016,24 @@ export function generateStrategyTimeline(params: {
             : 'Burn Enhanced Lord down BEFORE it charges into your Inhibitor turret; watch for enemy Assassin dive.',
         },
         Mid: {
-          from: isOffense ? { x: 660, y: 340 } : { x: 185, y: 815 },
-          to: isOffense ? { x: 760, y: 245 } : { x: 225, y: 775 },
+          from: isOffense ? { x: 660, y: 340 } : { x: 192, y: 808 },
+          to: isOffense ? { x: 758, y: 242 } : { x: 230, y: 770 },
           actionLabel: isOffense ? 'Siege Mid Inhib' : 'Instant Wave Clear',
           roleOrder: isOffense
             ? 'Poke enemy high-ground defenders off the tower; never dive fountain before Inhibitor falls.'
             : 'Focus 100% on clearing the minion wave FIRST — without minions, enemy team cannot hit your Inhibitor!',
         },
         Gold: {
-          from: isOffense ? { x: 710, y: 420 } : { x: 165, y: 835 },
-          to: isOffense ? { x: 790, y: 270 } : { x: 260, y: 835 },
+          from: isOffense ? { x: 710, y: 420 } : { x: 175, y: 832 },
+          to: isOffense ? { x: 788, y: 272 } : { x: 268, y: 828 },
           actionLabel: isOffense ? 'Hit Inhibitor (Max Range)' : 'DPS Lord Safely',
           roleOrder: isOffense
             ? 'Hit the Inhibitor Turret at max Malefic Gun / basic-attack range while Enhanced Lord tanks tower fire.'
             : 'Stay deep inside Base range and melt Lord + enemy frontline from safety.',
         },
         Roam: {
-          from: isOffense ? { x: 690, y: 310 } : { x: 230, y: 770 },
-          to: isOffense ? { x: 805, y: 220 } : { x: 275, y: 725 },
+          from: isOffense ? { x: 690, y: 310 } : { x: 235, y: 765 },
+          to: isOffense ? { x: 802, y: 222 } : { x: 278, y: 722 },
           actionLabel: isOffense ? 'Peel & Block Engage' : 'Counter-Engage Dive',
           roleOrder: isOffense
             ? 'Stand beside your Gold Laner to cancel enemy counter-engage while your squad takes the Inhibitor.'
@@ -953,16 +1041,42 @@ export function generateStrategyTimeline(params: {
         },
       };
 
+      // Enemy mirrors cleanly: when Ally is on Offense, Enemy defends own base; when Ally is on Defense, Enemy sieges Ally base!
       const enemyMap: Record<Lane, CoordPair> = {
-        EXP: { from: { x: 260, y: 740 }, to: { x: 185, y: 710 }, actionLabel: isOffense ? 'Defend Top' : 'Siege Top Wave', roleOrder: 'Enemy EXP manages side wave.' },
-        Jungle: { from: { x: 240, y: 760 }, to: { x: 255, y: 745 }, actionLabel: isOffense ? 'Clear Lord' : 'Dive High-Ground', roleOrder: 'Enemy Jungler contests high ground.' },
-        Mid: { from: { x: 185, y: 815 }, to: { x: 220, y: 780 }, actionLabel: isOffense ? 'Wave Clear' : 'Poke Inhib', roleOrder: 'Enemy Mid plays high ground.' },
-        Gold: { from: { x: 165, y: 835 }, to: { x: 245, y: 825 }, actionLabel: isOffense ? 'Hold Base' : 'Hit Inhib', roleOrder: 'Enemy Gold shoots turret/Lord.' },
-        Roam: { from: { x: 230, y: 770 }, to: { x: 270, y: 730 }, actionLabel: isOffense ? 'Peel Base' : 'Frontline Siege', roleOrder: 'Enemy Roam anchors formation.' },
+        EXP: {
+          from: isOffense ? { x: 255, y: 745 } : { x: 515, y: 95 },
+          to: isOffense ? { x: 175, y: 710 } : { x: 695, y: 85 },
+          actionLabel: isOffense ? 'Defend Inhib' : 'Siege EXP Wave',
+          roleOrder: 'Enemy EXP manages side wave.',
+        },
+        Jungle: {
+          from: isOffense ? { x: 240, y: 760 } : { x: 640, y: 420 },
+          to: isOffense ? { x: 255, y: 745 } : { x: 745, y: 270 },
+          actionLabel: isOffense ? 'Clear Lord' : 'Dive High-Ground',
+          roleOrder: 'Enemy Jungler contests high ground.',
+        },
+        Mid: {
+          from: isOffense ? { x: 192, y: 808 } : { x: 660, y: 340 },
+          to: isOffense ? { x: 225, y: 775 } : { x: 758, y: 242 },
+          actionLabel: isOffense ? 'Wave Clear' : 'Poke Inhib',
+          roleOrder: 'Enemy Mid plays high ground.',
+        },
+        Gold: {
+          from: isOffense ? { x: 175, y: 832 } : { x: 710, y: 420 },
+          to: isOffense ? { x: 252, y: 822 } : { x: 788, y: 272 },
+          actionLabel: isOffense ? 'Hold Base' : 'Hit Inhib',
+          roleOrder: 'Enemy Gold shoots turret/Lord.',
+        },
+        Roam: {
+          from: isOffense ? { x: 235, y: 765 } : { x: 690, y: 310 },
+          to: isOffense ? { x: 272, y: 728 } : { x: 802, y: 222 },
+          actionLabel: isOffense ? 'Peel Base' : 'Frontline Siege',
+          roleOrder: 'Enemy Roam anchors formation.',
+        },
       };
 
-      const inhibTarget = orient(
-        isOffense ? { x: 790, y: 210 } : { x: 210, y: 790 },
+      const inhibTarget = orientSide(
+        isOffense ? { x: 782, y: 218 } : { x: 218, y: 782 },
         allySide
       );
 
@@ -1004,16 +1118,20 @@ export function generateStrategyTimeline(params: {
 
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
-          from: { x: 560, y: 450 },
-          to: isSplit ? { x: 860, y: 240 } : { x: 720, y: 560 },
-          actionLabel: isSplit ? 'Backdoor / Side Pressure' : 'Zone Evolved Lord',
+          from: { x: 545, y: 445 },
+          to: isSplit
+            ? { x: 780, y: 88 }
+            : isOffense
+              ? { x: 820, y: 185 }
+              : { x: 645, y: 590 },
+          actionLabel: isSplit ? 'Backdoor / Side Pressure' : isOffense ? 'Flank Base Nexus' : 'Zone Evolved Lord',
           roleOrder: isSplit
             ? 'Threaten exposed Enemy Base via sidelane wave so enemies cannot commit all 5 to Evolved Lord!'
-            : 'Anchor the enemy flank entrance and zone enemy carries off Evolved Lord completely.',
+            : 'Anchor the enemy flank entrance and zone enemy carries off the decisive objective.',
         },
         Jungle: {
-          from: { x: 580, y: 560 },
-          to: isOffense ? { x: 830, y: 170 } : { x: 650, y: 650 },
+          from: { x: 575, y: 565 },
+          to: isOffense ? { x: 825, y: 155 } : { x: 682, y: 702 },
           waypoint: isOffense ? { x: 720, y: 310 } : undefined,
           actionLabel: isOffense ? 'End Game Push' : 'Evolved Lord Lock',
           roleOrder: isOffense
@@ -1021,23 +1139,23 @@ export function generateStrategyTimeline(params: {
             : 'Coordinate exact burst + Retribution with your squad at 18:00 Evolved Lord; 1 death means 60s timer = Game Over.',
         },
         Mid: {
-          from: { x: 560, y: 520 },
-          to: isOffense ? { x: 810, y: 210 } : { x: 590, y: 600 },
+          from: { x: 555, y: 525 },
+          to: isOffense ? { x: 798, y: 205 } : { x: 585, y: 635 },
           actionLabel: isOffense ? 'Zone Fountain' : 'Hold Burst Ultimate',
           roleOrder:
             'Keep Winter Crown / Immortality ready — one clean AoE combo in the 18:00 river fight closes the match.',
         },
         Gold: {
-          from: { x: 540, y: 590 },
-          to: isOffense ? { x: 845, y: 155 } : { x: 615, y: 715 },
+          from: { x: 545, y: 595 },
+          to: isOffense ? { x: 835, y: 185 } : { x: 640, y: 760 },
           actionLabel: isOffense ? 'Lock Base Crystal' : 'Win Final 5v5',
           roleOrder: isOffense
             ? 'Hit the Base Crystal directly once minions enter! Ignore bait tanks and end the game.'
             : 'Never step forward alone at 18:00 — stay glued to your Roam/Support until enemy engage spells are burned.',
         },
         Roam: {
-          from: { x: 605, y: 580 },
-          to: isOffense ? { x: 850, y: 205 } : { x: 700, y: 540 },
+          from: { x: 595, y: 585 },
+          to: isOffense ? { x: 842, y: 145 } : { x: 655, y: 625 },
           actionLabel: isOffense ? 'Conceal Final Engage' : 'Decisive Bush Vision',
           roleOrder:
             'Pop Conceal right as both teams converge — whoever lands the cleaner 5v5 engage wins the match.',
@@ -1045,17 +1163,41 @@ export function generateStrategyTimeline(params: {
       };
 
       const enemyMap: Record<Lane, CoordPair> = {
-        EXP: { from: { x: 440, y: 550 }, to: { x: 300, y: 440 }, actionLabel: 'Enemy Flank', roleOrder: 'Enemy EXP flanks.' },
-        Jungle: { from: { x: 420, y: 440 }, to: { x: 350, y: 355 }, actionLabel: 'Enemy Last Stand', roleOrder: 'Enemy Jungler contests.' },
-        Mid: { from: { x: 440, y: 480 }, to: { x: 410, y: 400 }, actionLabel: 'Enemy Burst', roleOrder: 'Enemy Mid holds ultimate.' },
-        Gold: { from: { x: 460, y: 410 }, to: { x: 385, y: 290 }, actionLabel: 'Enemy Carry', roleOrder: 'Enemy carry positions safely.' },
-        Roam: { from: { x: 395, y: 420 }, to: { x: 305, y: 460 }, actionLabel: 'Enemy Engage', roleOrder: 'Enemy Roam looks for game-winning set.' },
+        EXP: {
+          from: isOffense ? { x: 245, y: 755 } : { x: 255, y: 195 },
+          to: isOffense ? { x: 185, y: 815 } : { x: 580, y: 685 },
+          actionLabel: isOffense ? 'Defend Nexus' : 'Enemy Flank',
+          roleOrder: 'Enemy EXP defends/flanks.',
+        },
+        Jungle: {
+          from: isOffense ? { x: 230, y: 775 } : { x: 595, y: 735 },
+          to: isOffense ? { x: 175, y: 830 } : { x: 655, y: 720 },
+          actionLabel: 'Enemy Last Stand',
+          roleOrder: 'Enemy Jungler contests.',
+        },
+        Mid: {
+          from: isOffense ? { x: 205, y: 805 } : { x: 525, y: 575 },
+          to: isOffense ? { x: 162, y: 842 } : { x: 598, y: 640 },
+          actionLabel: 'Enemy Burst',
+          roleOrder: 'Enemy Mid holds ultimate.',
+        },
+        Gold: {
+          from: isOffense ? { x: 190, y: 825 } : { x: 820, y: 878 },
+          to: isOffense ? { x: 155, y: 855 } : { x: 745, y: 775 },
+          actionLabel: 'Enemy Carry',
+          roleOrder: 'Enemy carry positions safely.',
+        },
+        Roam: {
+          from: isOffense ? { x: 225, y: 785 } : { x: 555, y: 635 },
+          to: isOffense ? { x: 195, y: 805 } : { x: 585, y: 678 },
+          actionLabel: 'Enemy Engage',
+          roleOrder: 'Enemy Roam looks for game-winning set.',
+        },
       };
 
-      const targetPt = orient(
-        isOffense ? { x: 880, y: 120 } : { x: 660, y: 660 },
-        allySide
-      );
+      const targetPt = isOffense
+        ? orientSide({ x: 860, y: 112 }, allySide)
+        : { x: 712, y: 662 };
 
       return {
         id: 'evolved_lord',

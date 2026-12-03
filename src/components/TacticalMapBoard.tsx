@@ -11,7 +11,12 @@ import type {
   SimulationSnapshot,
   TeamSide,
 } from '../types/draft';
-import { formatMatchClock } from '../utils/matchSimulator';
+import {
+  flipMapCoord,
+  formatMatchClock,
+  LORD_PIT_BASE,
+  TURTLE_PIT_BASE,
+} from '../utils/matchSimulator';
 
 interface TacticalMapBoardProps {
   snapshot: SimulationSnapshot;
@@ -349,13 +354,13 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
     (tr) => tr.side === allySide && tr.standing
   );
   const allyMinions = snapshot.minions.filter((m) => m.side === allySide);
-  const allyBase = allySide === 'blue' ? { x: 82, y: 918 } : { x: 918, y: 82 };
+  const allyBase = allySide === 'blue' ? { x: 135, y: 865 } : { x: 865, y: 135 };
   const whatIf = snapshot.whatIfComparison;
   const showCustomImage = mapBgMode === 'custom' && Boolean(customMapImageUrl);
   const isTerrainMode = mapBgMode === 'terrain';
   const showMapPhoto = isTerrainMode || showCustomImage;
-  const turtlePit = snapshot.flippedLanes ? { x: 714, y: 662 } : { x: 338, y: 286 };
-  const lordPit = snapshot.flippedLanes ? { x: 286, y: 338 } : { x: 662, y: 714 };
+  const turtlePit = flipMapCoord(TURTLE_PIT_BASE, snapshot.flippedLanes);
+  const lordPit = flipMapCoord(LORD_PIT_BASE, snapshot.flippedLanes);
 
   const highDangerBushes = snapshot.ambushZones.filter(
     (b) => !b.isVisibleToAlly && b.dangerPct >= 38
@@ -532,8 +537,8 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             ))}
             {mapVariant === 'healing_turtle' && (
               <>
-                <circle cx="440" cy="440" r="82" fill="url(#fogVisionCutout)" />
-                <circle cx="560" cy="560" r="82" fill="url(#fogVisionCutout)" />
+                <circle cx="415" cy="365" r="82" fill="url(#fogVisionCutout)" />
+                <circle cx="600" cy="560" r="82" fill="url(#fogVisionCutout)" />
               </>
             )}
           </mask>
@@ -584,12 +589,12 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
         {/* Base Land of Dawn Backdrop */}
         <rect x="0" y="0" width="1000" height="1000" fill="url(#mapBgGrad)" />
 
-        {/* HIGH-RES LAND OF DAWN MAP IMAGE (Default Terrain View — auto-mirrors pixel-perfectly when EXP/Gold is flipped!) */}
+        {/* AUTHENTIC MLBB SANCTUM ISLAND MAP IMAGE (auto-mirrors cleanly when EXP/Gold is flipped!) */}
         {isTerrainMode && (
           <g>
             <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
               <image
-                href="/maps/land-of-dawn.jpg"
+                href="/maps/land-of-dawn.jpg?v=sanctum2"
                 x="0"
                 y="0"
                 width="1000"
@@ -598,7 +603,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               />
             </g>
             {/* Subtle dark broadcast contrast tint so hero icons, creep silhouettes, and arrows pop crisply */}
-            <rect x="0" y="0" width="1000" height="1000" fill="#060A14" fillOpacity="0.14" />
+            <rect x="0" y="0" width="1000" height="1000" fill="#060A14" fillOpacity="0.16" />
           </g>
         )}
 
@@ -664,15 +669,15 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
 
             {/* 3 Stone Lane Corridors */}
             <g stroke="#243451" strokeLinecap="round" strokeLinejoin="round" fill="none">
-              <polyline points="78,840 78,78 840,78" strokeWidth="54" opacity="0.76" />
-              <polyline points="160,922 922,922 922,160" strokeWidth="54" opacity="0.76" />
+              <polyline points="68,840 68,68 840,68" strokeWidth="54" opacity="0.76" />
+              <polyline points="160,932 932,932 932,160" strokeWidth="54" opacity="0.76" />
               <line x1="150" y1="850" x2="850" y2="150" strokeWidth="52" opacity="0.76" />
             </g>
 
             {/* Lane Center Guidelines */}
             <g stroke="#475D82" strokeWidth="2" strokeDasharray="8 8" fill="none" opacity="0.42">
-              <polyline points="78,840 78,78 840,78" />
-              <polyline points="160,922 922,922 922,160" />
+              <polyline points="68,840 68,68 840,68" />
+              <polyline points="160,932 932,932 932,160" />
               <line x1="150" y1="850" x2="850" y2="150" />
             </g>
 
@@ -719,8 +724,8 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               strokeDasharray="6 5"
             />
             {[
-              { x: 440, y: 440 },
-              { x: 560, y: 560 },
+              { x: 415, y: 365 },
+              { x: 600, y: 560 },
             ].map((w, i) => (
               <g key={`wisp-${i}`}>
                 <circle cx={w.x} cy={w.y} r="13" fill="#38BDF8" fillOpacity="0.22" stroke="#38BDF8" strokeWidth="1.6" />
