@@ -1,0 +1,1015 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  Crown,
+  Eye,
+  EyeOff,
+  Play,
+  Plus,
+  Search,
+  Shield,
+  ShieldAlert,
+  Sparkles,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import type {
+  ActiveTarget,
+  BanMode,
+  DraftAnalysisResult,
+  DraftSlot,
+  Hero,
+  Lane,
+  PickOrder,
+  RankBracket,
+  SoloQVerdict,
+  TeamSide,
+} from '../types/draft';
+import { LANES } from '../data/metaLoader';
+import { isTrapPick } from '../utils/draftCalculator';
+import {
+  getGlobalTurn,
+  getRoleTailoredBans,
+  getSoloQRecommendations,
+} from '../utils/soloQueueEngine';
+import {
+  DAMAGE_BADGE,
+  HeroAvatar,
+  LANE_COLORS,
+  LaneIcon,
+  TierBadge,
+} from './HeroAvatar';
+
+interface SoloQueueAssistantProps {
+  heroes: Hero[];
+  heroMap: Map<string, Hero>;
+  bracket: RankBracket;
+  banMode: BanMode;
+  blueSlots: DraftSlot[];
+  redSlots: DraftSlot[];
+  blueBans: (string | null)[];
+  redBans: (string | null)[];
+  analysis: DraftAnalysisResult;
+  mySide: TeamSide;
+  myPickOrder: PickOrder;
+  myLane: Lane | 'ALL';
+  soloTarget: ActiveTarget;
+  onChangeMySide: (side: TeamSide) => void;
+  onChangeMyPickOrder: (order: PickOrder) => void;
+  onChangeMyLane: (lane: Lane | 'ALL') => void;
+  onSelectSoloTarget: (target: ActiveTarget) => void;
+  onAssignHeroToTarget: (heroId: string, overrideTarget?: ActiveTarget) => void;
+  onClearPick: (side: TeamSide, index: number) => void;
+  onClearBan: (side: TeamSide, index: number) => void;
+  onChangeSlotLane: (side: TeamSide, index: number, lane: Lane) => void;
+  onSimulateLobby: () => void;
+  onResetLobby: () => void;
+}
+
+const PICK_ORDERS: PickOrder[] = [1, 2, 3, 4, 5];
+
+const VERDICT_STYLE: Record<SoloQVerdict, string> = {
+  'Safe Blind Pick': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/45',
+  'Hard Counter Pick': 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50',
+  'Comp Fixer': 'bg-violet-500/15 text-violet-300 border-violet-500/45',
+  'Solo Carry': 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/50',
+  'Meta Staple': 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+  'Risky Blind Pick': 'bg-[#FF2A5F]/18 text-[#FF2A5F] border-[#FF2A5F]/50',
+};
+
+export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
+  heroes,
+  heroMap,
+  bracket,
+  banMode,
+  blueSlots,
+  redSlots,
+  blueBans,
+  redBans,
+  analysis,
+  mySide,
+  myPickOrder,
+  myLane,
+  soloTarget,
+  onChangeMySide,
+  onChangeMyPickOrder,
+  onChangeMyLane,
+  onSelectSoloTarget,
+  onAssignHeroToTarget,
+  onClearPick,
+  onClearBan,
+  onChangeSlotLane,
+  onSimulateLobby,
+  onResetLobby,
+}) => {
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [pickerLane, setPickerLane] = useState<Lane | 'ALL'>('ALL');
+
+  const activeBanPerSide = banMode / 2;
+  const enemySide: TeamSide = mySide === 'blue' ? 'red' : 'blue';
+  const allySlots = mySide === 'blue' ? blueSlots : redSlots;
+  const enemySlots = mySide === 'blue' ? redSlots : blueSlots;
+  const mySlotIndex = myPickOrder - 1;
+  const myCurrentHeroId = allySlots[mySlotIndex]?.heroId ?? null;
+  const myCurrentHero = myCurrentHeroId ? heroMap.get(myCurrentHeroId) ?? null : null;
+
+  const pickedHeroIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of blueSlots) if (s.heroId) set.add(s.heroId);
+    for (const s of redSlots) if (s.heroId) set.add(s.heroId);
+    return set;
+  }, [blueSlots, redSlots]);
+
+  const bannedHeroIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const id of blueBans.slice(0, activeBanPerSide)) if (id) set.add(id);
+    for (const id of redBans.slice(0, activeBanPerSide)) if (id) set.add(id);
+    return set;
+  }, [blueBans, redBans, activeBanPerSide]);
+
+  const { context, recommendations } = useMemo(
+    () =>
+      getSoloQRecommendations({
+        side: mySide,
+        pickOrder: myPickOrder,
+        lane: myLane,
+        blueSlots,
+        redSlots,
+        bannedIds: bannedHeroIds,
+        heroes,
+        bracket,
+        limit: 6,
+      }),
+    [mySide, myPickOrder, myLane, blueSlots, redSlots, bannedHeroIds, heroes, bracket]
+  );
+
+  const roleBans = useMemo(
+    () =>
+      getRoleTailoredBans({
+        lane: myLane,
+        bannedIds: bannedHeroIds,
+        pickedIds: pickedHeroIds,
+        heroes,
+        bracket,
+        limit: 4,
+      }),
+    [myLane, bannedHeroIds, pickedHeroIds, heroes, bracket]
+  );
+
+  // Quick-assign ban into the next open ban slot
+  const handleQuickBan = (heroId: string) => {
+    const myBans = mySide === 'blue' ? blueBans : redBans;
+    const otherBans = mySide === 'blue' ? redBans : blueBans;
+    const openMyIdx = myBans.slice(0, activeBanPerSide).findIndex((b) => !b);
+    if (openMyIdx !== -1) {
+      onAssignHeroToTarget(heroId, { type: 'ban', side: mySide, index: openMyIdx });
+      return;
+    }
+    const openOtherIdx = otherBans.slice(0, activeBanPerSide).findIndex((b) => !b);
+    if (openOtherIdx !== -1) {
+      onAssignHeroToTarget(heroId, { type: 'ban', side: enemySide, index: openOtherIdx });
+    }
+  };
+
+  const filteredPickerHeroes = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    return heroes
+      .filter((h) => {
+        if (pickerLane !== 'ALL' && !h.lanes.includes(pickerLane)) return false;
+        if (!q) return true;
+        return [h.name, h.title, ...h.roles, ...h.lanes, ...h.tags]
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+      })
+      .sort((a, b) => b.stats[bracket].winRate - a.stats[bracket].winRate);
+  }, [heroes, pickerSearch, pickerLane, bracket]);
+
+  const myWinProb = mySide === 'blue' ? analysis.blueWinProb : analysis.redWinProb;
+  const enemyWinProb = mySide === 'blue' ? analysis.redWinProb : analysis.blueWinProb;
+  const myWarnings = mySide === 'blue' ? analysis.blueWarnings : analysis.redWarnings;
+
+  const describeTarget = (target: ActiveTarget): string => {
+    if (!target) return 'Click any teammate, enemy, or ban slot to input a hero';
+    if (target.type === 'ban') {
+      return `${target.side === mySide ? 'My Team' : 'Enemy'} Ban #${target.index + 1}`;
+    }
+    if (target.side === mySide && target.index === mySlotIndex) {
+      return `YOUR PICK (S${myPickOrder} · ${allySlots[mySlotIndex]?.lane ?? 'Flex'})`;
+    }
+    const slot =
+      target.side === 'blue' ? blueSlots[target.index] : redSlots[target.index];
+    return `${target.side === mySide ? 'Teammate' : 'Enemy'} S${target.index + 1} (${
+      slot?.lane ?? 'Flex'
+    })`;
+  };
+
+  const renderSlotCard = (
+    slot: DraftSlot,
+    idx: number,
+    slotSide: TeamSide,
+    isMine: boolean
+  ) => {
+    const hero = slot.heroId ? heroMap.get(slot.heroId) ?? null : null;
+    const isMyTeam = slotSide === mySide;
+    const slotTurn = getGlobalTurn(slotSide, (idx + 1) as PickOrder);
+    const happensBeforeMe = slotTurn < context.globalTurn;
+    const isSelected =
+      soloTarget?.type === 'pick' &&
+      soloTarget.side === slotSide &&
+      soloTarget.index === idx;
+    const st = hero ? hero.stats[bracket] : null;
+    const trap = hero ? isTrapPick(hero, bracket) : false;
+
+    const accentBorder = isMine
+      ? 'border-[#F5B700] bg-[#F5B700]/[0.09] hud-glow-gold'
+      : isSelected
+        ? isMyTeam
+          ? 'border-[#00E5FF] bg-[#00E5FF]/12 hud-glow-blue'
+          : 'border-[#FF2A5F] bg-[#FF2A5F]/12 hud-glow-red'
+        : hero
+          ? trap
+            ? 'border-[#FF2A5F]/50 bg-[#1B121D]'
+            : 'border-slate-700/85 bg-[#151D2E]/90 hover:border-slate-500'
+          : happensBeforeMe
+            ? isMyTeam
+              ? 'border-[#00E5FF]/35 bg-[#0D1626] hover:border-[#00E5FF]'
+              : 'border-[#FF2A5F]/40 bg-[#1A1019] hover:border-[#FF2A5F]'
+            : 'border-dashed border-slate-800 bg-[#0B101C]/70 hover:border-slate-600';
+
+    return (
+      <div
+        key={`sq-${slotSide}-${idx}`}
+        onClick={() => onSelectSoloTarget({ type: 'pick', side: slotSide, index: idx })}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelectSoloTarget({ type: 'pick', side: slotSide, index: idx });
+          }
+        }}
+        className={`rounded-xl p-2.5 border transition-all cursor-pointer ${accentBorder}`}
+      >
+        <div className="flex items-center justify-between gap-1.5 mb-1.5">
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`font-mono-num text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                isMine
+                  ? 'bg-[#F5B700] text-[#0A0E17]'
+                  : isMyTeam
+                    ? 'bg-[#00E5FF]/15 text-[#00E5FF]'
+                    : 'bg-[#FF2A5F]/15 text-[#FF2A5F]'
+              }`}
+            >
+              S{idx + 1} · T{slotTurn}
+            </span>
+
+            {isMine ? (
+              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#F5B700]">
+                <UserCheck className="w-3 h-3" />
+                YOU
+              </span>
+            ) : happensBeforeMe ? (
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
+                  isMyTeam ? 'text-cyan-300/90' : 'text-rose-300/90'
+                }`}
+              >
+                <Eye className="w-3 h-3" />
+                {isMyTeam ? 'Picks Before You' : 'Revealed Before You'}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[10px] text-slate-500">
+                <EyeOff className="w-3 h-3" />
+                {isMyTeam ? 'After You / Show' : 'Hidden After You'}
+              </span>
+            )}
+          </div>
+
+          {/* Lane Picker */}
+          <div onClick={(e) => e.stopPropagation()}>
+            <div
+              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${LANE_COLORS[slot.lane]}`}
+            >
+              <LaneIcon lane={slot.lane} className="w-3 h-3" />
+              <select
+                aria-label={`Lane for ${slotSide} S${idx + 1}`}
+                value={slot.lane}
+                onChange={(e) =>
+                  onChangeSlotLane(slotSide, idx, e.target.value as Lane)
+                }
+                className="bg-transparent text-[10px] font-bold uppercase focus:outline-none cursor-pointer"
+              >
+                {LANES.map((l) => (
+                  <option key={l} value={l} className="bg-[#121826] text-slate-100">
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {hero && st ? (
+            <>
+              <HeroAvatar
+                hero={hero}
+                size="sm"
+                ringColor={isMine ? '#F5B700' : isMyTeam ? '#00E5FF' : '#FF2A5F'}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-display font-bold text-sm text-white truncate">
+                    {hero.name}
+                  </span>
+                  <TierBadge tier={st.tier} compact />
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5 text-[10px]">
+                  <span
+                    className={`px-1 rounded border font-mono-num font-bold ${DAMAGE_BADGE[hero.damageType].className}`}
+                  >
+                    {DAMAGE_BADGE[hero.damageType].short}
+                  </span>
+                  <span className="text-slate-400 truncate">
+                    {hero.roles.join('/')}
+                  </span>
+                  <span
+                    className={`ml-auto font-mono-num font-semibold ${
+                      st.winRate >= 52
+                        ? 'text-[#10B981]'
+                        : st.winRate < 46
+                          ? 'text-[#FF2A5F]'
+                          : 'text-slate-300'
+                    }`}
+                  >
+                    {st.winRate.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClearPick(slotSide, idx);
+                }}
+                className="p-1 rounded text-slate-500 hover:text-white hover:bg-slate-800 cursor-pointer"
+                aria-label={`Clear ${hero.name}`}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </>
+          ) : (
+            <div className="flex-1 flex items-center justify-between py-1">
+              <span className="text-xs text-slate-400">
+                {isMine
+                  ? 'Pick from recommendations →'
+                  : happensBeforeMe
+                    ? `Click to input ${isMyTeam ? 'teammate' : 'enemy'} pick`
+                    : `Optional (${isMyTeam ? 'pre-pick show' : 'later pick'})`}
+              </span>
+              <Plus className="w-4 h-4 text-slate-500" />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Solo-Q Lobby Configuration HUD */}
+      <section className="hud-panel rounded-xl p-4 border border-[#00E5FF]/25 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40 text-[10px] font-mono-num font-bold uppercase tracking-wider">
+                SOLO-Q COPILOT
+              </span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-white uppercase tracking-wide">
+                Live Ranked Pick-Order Assistant
+              </h2>
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Set your side, pick slot (S1–S5), and role, then enter teammate &amp; enemy picks as they happen to get pick-order-safe counter recommendations across all {heroes.length} MLBB heroes.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onSimulateLobby}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#F5B700] text-[#0A0E17] hover:brightness-110 transition-all shadow-[0_0_16px_rgba(245,183,0,0.25)] cursor-pointer"
+              title="Auto-fill realistic bans and picks up to your turn so you can test recommendations immediately"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              Simulate Lobby Up To My Turn
+            </button>
+            <button
+              type="button"
+              onClick={onResetLobby}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0D1320] border border-slate-700 text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer"
+            >
+              Clear Lobby
+            </button>
+          </div>
+        </div>
+
+        {/* 3-Step Selector Controls: Side | Pick Order | My Role */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
+          {/* 1. Side */}
+          <div className="rounded-xl bg-[#0B101D] border border-slate-800 p-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
+              1. My Team Side
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onChangeMySide('blue')}
+                className={`py-2 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                  mySide === 'blue'
+                    ? 'bg-[#00E5FF]/18 text-[#00E5FF] border-[#00E5FF]/60 shadow-[0_0_12px_rgba(0,229,255,0.2)]'
+                    : 'bg-[#121826] text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                Blue · First Pick
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeMySide('red')}
+                className={`py-2 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                  mySide === 'red'
+                    ? 'bg-[#FF2A5F]/18 text-[#FF2A5F] border-[#FF2A5F]/60 shadow-[0_0_12px_rgba(255,42,95,0.2)]'
+                    : 'bg-[#121826] text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                Red · Last Pick
+              </button>
+            </div>
+          </div>
+
+          {/* 2. Pick Order (1st..5th) */}
+          <div className="rounded-xl bg-[#0B101D] border border-slate-800 p-2.5">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                2. My Pick Slot
+              </span>
+              <span className="text-[10px] font-mono-num text-[#F5B700]">
+                Draft Turn #{context.globalTurn}/10
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              {PICK_ORDERS.map((order) => {
+                const active = myPickOrder === order;
+                const turn = getGlobalTurn(mySide, order);
+                const ordLabel =
+                  order === 1
+                    ? '1st'
+                    : order === 2
+                      ? '2nd'
+                      : order === 3
+                        ? '3rd'
+                        : `${order}th`;
+                return (
+                  <button
+                    key={order}
+                    type="button"
+                    onClick={() => onChangeMyPickOrder(order)}
+                    className={`py-1.5 px-1 rounded-lg border text-center transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#F5B700]/20 text-[#F5B700] border-[#F5B700]/70'
+                        : 'bg-[#121826] text-slate-400 border-slate-800 hover:text-white'
+                    }`}
+                    title={`S${order} (${ordLabel} Pick on ${mySide} side — Global Draft Turn #${turn})`}
+                  >
+                    <div className="font-mono-num text-xs font-bold leading-none">
+                      S{order}
+                    </div>
+                    <div className="text-[9px] opacity-80 mt-0.5">{ordLabel}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. My Role / Lane */}
+          <div className="rounded-xl bg-[#0B101D] border border-slate-800 p-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
+              3. My Role / Lane
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+              {LANES.map((lane) => {
+                const active = myLane === lane;
+                return (
+                  <button
+                    key={lane}
+                    type="button"
+                    onClick={() => onChangeMyLane(lane)}
+                    className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-lg border text-[10px] font-bold transition-all cursor-pointer ${
+                      active
+                        ? LANE_COLORS[lane]
+                        : 'bg-[#121826] text-slate-400 border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <LaneIcon lane={lane} className="w-3.5 h-3.5 mb-0.5" />
+                    <span>{lane === 'Jungle' ? 'JGL' : lane}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => onChangeMyLane('ALL')}
+                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-lg border text-[10px] font-bold transition-all cursor-pointer ${
+                  myLane === 'ALL'
+                    ? 'bg-emerald-500/18 text-emerald-300 border-emerald-500/50'
+                    : 'bg-[#121826] text-slate-400 border-slate-800 hover:text-white'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 mb-0.5" />
+                <span>FLEX</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Pick-Order Context Advisory Strip + Mini Live Odds */}
+        <div className="rounded-xl bg-[#0B101D] border border-slate-800/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <span
+              className={`shrink-0 px-2 py-1 rounded-md text-[10px] font-mono-num font-bold uppercase border ${
+                context.stage === 'blind_early'
+                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                  : context.stage === 'mid_draft'
+                    ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/40'
+                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+              }`}
+            >
+              {context.stageLabel}
+            </span>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {context.stageAdvice}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 bg-[#121826] border border-slate-800 rounded-lg px-3 py-1.5">
+            <span className="text-[10px] uppercase text-slate-400 font-semibold">
+              My Team Odds
+            </span>
+            <span
+              className={`font-mono-num text-sm font-bold ${
+                myWinProb >= 52
+                  ? 'text-[#10B981]'
+                  : myWinProb <= 48
+                    ? 'text-[#FF2A5F]'
+                    : 'text-slate-200'
+              }`}
+            >
+              {myWinProb.toFixed(1)}%
+            </span>
+            <span className="text-slate-600 text-xs">vs</span>
+            <span className="font-mono-num text-xs text-slate-400">
+              {enemyWinProb.toFixed(1)}%
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Main 3-Column Solo-Q Workspace: My Team | Smart Recommendations | Enemy Team */}
+      <div className="grid grid-cols-1 lg:grid-cols-[295px_minmax(0,1fr)_295px] xl:grid-cols-[320px_minmax(0,1fr)_320px] gap-4 items-start">
+        {/* Left: My Team Slots */}
+        <section className="hud-panel rounded-xl p-3 space-y-2">
+          <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
+            <h3 className="font-display text-base font-bold uppercase tracking-wider text-[#00E5FF] flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#00E5FF]" />
+              My Team ({mySide === 'blue' ? 'Blue' : 'Red'})
+            </h3>
+            <span className="text-[10px] font-mono-num text-slate-400">
+              {allySlots.filter((s) => s.heroId).length}/5 picked
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {allySlots.map((slot, idx) =>
+              renderSlotCard(slot, idx, mySide, idx === mySlotIndex)
+            )}
+          </div>
+
+          {myWarnings.length > 0 && (
+            <div className="pt-2 space-y-1.5">
+              {myWarnings.slice(0, 3).map((w) => (
+                <div
+                  key={w.id}
+                  className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 px-2.5 py-1.5 text-[10.5px] text-rose-200 flex items-start gap-1.5"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5 text-[#FF2A5F] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">{w.title}: </span>
+                    <span className="opacity-85">{w.detail}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Center: Pick-Order Smart Recommendations + Role Ban Advice + Bans Strip */}
+        <section className="space-y-3.5">
+          {/* Top 6 Recommendations For YOU */}
+          <div className="hud-panel rounded-xl p-4 border border-[#F5B700]/30">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                  <Crown className="w-4 h-4 text-[#F5B700]" />
+                  Best Picks For You —{' '}
+                  <span className="text-[#F5B700]">
+                    S{myPickOrder} {myLane === 'ALL' ? 'Flex' : myLane}
+                  </span>
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {myCurrentHero
+                    ? `Currently locked: ${myCurrentHero.name} — click another card to swap instantly.`
+                    : `Scored for ${context.stageLabel}: ${
+                        context.stage === 'blind_early'
+                          ? 'heavy weight on Blind-Pick Safety & Flex Meta'
+                          : context.stage === 'late_counter'
+                            ? 'heavy weight on Direct Counters & Comp Gaps'
+                            : 'balanced Counter, Synergy & Blind Safety'
+                      }.`}
+                </p>
+              </div>
+              {myCurrentHero && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Locked: {myCurrentHero.name}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {recommendations.map((rec, idx) => {
+                const st = rec.hero.stats[bracket];
+                return (
+                  <div
+                    key={rec.hero.id}
+                    className="rounded-xl bg-[#0D1320]/95 border border-slate-700/85 hover:border-[#F5B700]/70 p-3 flex flex-col justify-between transition-all"
+                  >
+                    <div>
+                      <div className="flex items-start gap-2.5">
+                        <div className="relative">
+                          <HeroAvatar hero={rec.hero} size="md" />
+                          <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-[#F5B700] text-[#0A0E17] text-[10px] font-mono-num font-extrabold flex items-center justify-center shadow">
+                            #{idx + 1}
+                          </span>
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-display font-bold text-base text-white truncate">
+                              {rec.hero.name}
+                            </span>
+                            <span className="font-mono-num text-sm font-extrabold text-[#10B981]">
+                              {rec.totalScore}
+                              <span className="text-[10px] text-slate-500">/99</span>
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <TierBadge tier={st.tier} compact />
+                            <span
+                              className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${VERDICT_STYLE[rec.verdict]}`}
+                            >
+                              {rec.verdict}
+                            </span>
+                            <span className="text-[10px] font-mono-num text-slate-300 ml-auto">
+                              {st.winRate.toFixed(1)}% WR
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Mini Telemetry Meters */}
+                      <div className="grid grid-cols-3 gap-1.5 mt-2.5 text-[10px]">
+                        <div className="rounded bg-[#121826] border border-slate-800 px-2 py-1 text-center">
+                          <div className="text-slate-400">Blind Safe</div>
+                          <div
+                            className={`font-mono-num font-bold ${
+                              rec.blindSafetyScore >= 75
+                                ? 'text-emerald-400'
+                                : rec.blindSafetyScore < 58
+                                  ? 'text-[#FF2A5F]'
+                                  : 'text-amber-300'
+                            }`}
+                          >
+                            {rec.blindSafetyScore}%
+                          </div>
+                        </div>
+                        <div className="rounded bg-[#121826] border border-slate-800 px-2 py-1 text-center">
+                          <div className="text-slate-400">Counter</div>
+                          <div className="font-mono-num font-bold text-[#00E5FF]">
+                            {rec.counterScore}
+                          </div>
+                        </div>
+                        <div className="rounded bg-[#121826] border border-slate-800 px-2 py-1 text-center">
+                          <div className="text-slate-400">Team Fit</div>
+                          <div className="font-mono-num font-bold text-violet-300">
+                            {rec.synergyScore}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Reasons & Open Threat Warnings */}
+                      <div className="mt-2 space-y-1">
+                        <div className="flex flex-wrap gap-1">
+                          {rec.reasons.map((r) => (
+                            <span
+                              key={r}
+                              className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-200 border border-slate-700/80"
+                            >
+                              {r}
+                            </span>
+                          ))}
+                        </div>
+                        {rec.openThreats.length > 0 && context.hiddenEnemiesAfterCount > 0 && (
+                          <div className="text-[10px] text-amber-300/90 flex items-center gap-1 pt-0.5">
+                            <AlertTriangle className="w-3 h-3 shrink-0" />
+                            <span className="truncate">
+                              Open counters: {rec.openThreats.join(', ')}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAssignHeroToTarget(rec.hero.id, {
+                          type: 'pick',
+                          side: mySide,
+                          index: mySlotIndex,
+                        })
+                      }
+                      className="mt-2.5 w-full py-1.5 rounded-lg text-xs font-bold bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/45 hover:bg-[#00E5FF] hover:text-[#0A0E17] transition-colors cursor-pointer"
+                    >
+                      Lock {rec.hero.name} As My Pick
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Role-Tailored Ban Recommendations + Active Ban Slots */}
+          <div className="hud-panel rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Ban className="w-4 h-4 text-[#FF2A5F]" />
+                <h3 className="font-display text-sm font-bold uppercase tracking-widest text-slate-200">
+                  Suggested Bans For Your Role ({myLane === 'ALL' ? 'Flex' : myLane})
+                </h3>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                Click to add to lobby bans
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {roleBans.map((b) => (
+                <button
+                  key={b.hero.id}
+                  type="button"
+                  onClick={() => handleQuickBan(b.hero.id)}
+                  className="text-left rounded-lg p-2 bg-[#0D1320] border border-[#FF2A5F]/30 hover:border-[#FF2A5F] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <HeroAvatar hero={b.hero} size="xs" />
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-xs text-white truncate">
+                        {b.hero.name}
+                      </div>
+                      <div className="text-[9.5px] font-mono-num text-[#FF2A5F]">
+                        {b.banRate.toFixed(0)}% Ban
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-[9.5px] text-slate-400 mt-1 line-clamp-1">
+                    {b.reason}
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {/* Active Lobby Bans Bar */}
+            <div className="pt-2.5 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                { label: 'Blue Bans', side: 'blue' as TeamSide, list: blueBans },
+                { label: 'Red Bans', side: 'red' as TeamSide, list: redBans },
+              ].map((group) => (
+                <div key={group.side}>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1">
+                    <Shield className="w-3 h-3" />
+                    {group.label}
+                  </div>
+                  <div
+                    className={`grid gap-1.5 ${
+                      activeBanPerSide === 5 ? 'grid-cols-5' : 'grid-cols-3'
+                    }`}
+                  >
+                    {group.list.slice(0, activeBanPerSide).map((banId, idx) => {
+                      const h = banId ? heroMap.get(banId) ?? null : null;
+                      const sel =
+                        soloTarget?.type === 'ban' &&
+                        soloTarget.side === group.side &&
+                        soloTarget.index === idx;
+                      return (
+                        <div
+                          key={`sq-ban-${group.side}-${idx}`}
+                          onClick={() =>
+                            onSelectSoloTarget({
+                              type: 'ban',
+                              side: group.side,
+                              index: idx,
+                            })
+                          }
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onSelectSoloTarget({
+                                type: 'ban',
+                                side: group.side,
+                                index: idx,
+                              });
+                            }
+                          }}
+                          className={`relative group rounded-lg p-1 border flex flex-col items-center justify-center min-h-[46px] cursor-pointer ${
+                            sel
+                              ? 'border-[#FF2A5F] bg-[#FF2A5F]/15'
+                              : h
+                                ? 'border-slate-700 bg-[#121826]'
+                                : 'border-dashed border-slate-800 bg-[#0A0E17]/60 hover:border-slate-600'
+                          }`}
+                        >
+                          {h ? (
+                            <>
+                              <HeroAvatar hero={h} size="xs" banned />
+                              <span className="text-[8.5px] text-slate-400 truncate max-w-full mt-0.5">
+                                {h.name}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onClearBan(group.side, idx);
+                                }}
+                                className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-slate-900 border border-slate-600 text-slate-300 hover:bg-[#FF2A5F] hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer"
+                                aria-label={`Remove ${h.name} ban`}
+                              >
+                                <X className="w-2.5 h-2.5" />
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-[9px] font-mono-num text-slate-500">
+                              B{idx + 1}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Right: Enemy Team Slots */}
+        <section className="hud-panel rounded-xl p-3 space-y-2">
+          <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
+            <h3 className="font-display text-base font-bold uppercase tracking-wider text-[#FF2A5F] flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#FF2A5F]" />
+              Enemy Team ({enemySide === 'blue' ? 'Blue' : 'Red'})
+            </h3>
+            <span className="text-[10px] font-mono-num text-slate-400">
+              {enemySlots.filter((s) => s.heroId).length}/5 picked
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {enemySlots.map((slot, idx) =>
+              renderSlotCard(slot, idx, enemySide, false)
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Fast 133-Hero Lobby Input Picker */}
+      <section className="hud-panel rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <h3 className="font-display text-base font-bold uppercase tracking-wider text-white">
+              Quick Input Hero Picker ({heroes.length} MLBB Heroes)
+            </h3>
+            <div className="text-xs text-[#00E5FF] font-semibold mt-0.5">
+              Assigning to: {describeTarget(soloTarget)}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+            <div className="relative min-w-[210px] flex-1 max-w-sm">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={pickerSearch}
+                onChange={(e) => setPickerSearch(e.target.value)}
+                placeholder="Type any hero name (e.g. Lukas, Kalea, Hirara, Fanny)..."
+                className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => setPickerLane('ALL')}
+                className={`px-2 py-1 rounded text-[11px] font-semibold border cursor-pointer ${
+                  pickerLane === 'ALL'
+                    ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/45'
+                    : 'bg-[#0D1320] text-slate-400 border-slate-800'
+                }`}
+              >
+                All
+              </button>
+              {LANES.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => setPickerLane(pickerLane === l ? 'ALL' : l)}
+                  className={`px-2 py-1 rounded text-[11px] font-semibold border cursor-pointer ${
+                    pickerLane === l
+                      ? LANE_COLORS[l]
+                      : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
+                  }`}
+                >
+                  {l === 'Jungle' ? 'JGL' : l}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2 max-h-[340px] overflow-y-auto pr-1">
+          {filteredPickerHeroes.map((hero) => {
+            const st = hero.stats[bracket];
+            const taken = pickedHeroIds.has(hero.id) || bannedHeroIds.has(hero.id);
+            const banned = bannedHeroIds.has(hero.id);
+            const trap = isTrapPick(hero, bracket);
+
+            return (
+              <button
+                key={`picker-${hero.id}`}
+                type="button"
+                disabled={taken || !soloTarget}
+                onClick={() => {
+                  onAssignHeroToTarget(hero.id);
+                  setPickerSearch('');
+                }}
+                className={`relative text-left rounded-lg p-2 border transition-all flex items-center gap-2 ${
+                  taken
+                    ? 'bg-[#0A0E17]/60 border-slate-800/60 opacity-40 cursor-not-allowed'
+                    : trap
+                      ? 'bg-[#19111B] border-[#FF2A5F]/40 hover:border-[#FF2A5F] cursor-pointer'
+                      : 'bg-[#121826] border-slate-800 hover:border-[#00E5FF] cursor-pointer'
+                }`}
+              >
+                <HeroAvatar hero={hero} size="xs" banned={banned} />
+                <div className="min-w-0 flex-1">
+                  <div className="font-display font-bold text-xs text-white truncate leading-tight">
+                    {hero.name}
+                  </div>
+                  <div className="flex items-center justify-between text-[9.5px] font-mono-num mt-0.5">
+                    <span
+                      className={
+                        st.tier === 'SS'
+                          ? 'text-[#F5B700] font-bold'
+                          : st.tier === 'Trap'
+                            ? 'text-[#FF2A5F] font-bold'
+                            : 'text-slate-400'
+                      }
+                    >
+                      {st.tier}
+                    </span>
+                    <span className="text-slate-300">{st.winRate.toFixed(0)}%</span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+};

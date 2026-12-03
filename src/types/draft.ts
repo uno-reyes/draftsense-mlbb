@@ -18,6 +18,59 @@ export type TeamSide = 'blue' | 'red';
 
 export type BanMode = 6 | 10;
 
+export type AppMode = 'arena' | 'soloq';
+
+export type PickOrder = 1 | 2 | 3 | 4 | 5;
+
+export type SoloQStage = 'blind_early' | 'mid_draft' | 'late_counter';
+
+export type SoloQVerdict =
+  | 'Safe Blind Pick'
+  | 'Hard Counter Pick'
+  | 'Comp Fixer'
+  | 'Solo Carry'
+  | 'Meta Staple'
+  | 'Risky Blind Pick';
+
+export interface SoloQPickContext {
+  side: TeamSide;
+  pickOrder: PickOrder;
+  globalTurn: number;
+  stage: SoloQStage;
+  stageLabel: string;
+  stageAdvice: string;
+  enemiesBeforeCount: number;
+  hiddenEnemiesAfterCount: number;
+  alliesBeforeCount: number;
+  allyTurnsBefore: number[];
+  enemyTurnsBefore: number[];
+}
+
+export interface SoloQRecommendation {
+  hero: Hero;
+  totalScore: number;
+  metaScore: number;
+  blindSafetyScore: number;
+  counterScore: number;
+  synergyScore: number;
+  carryScore: number;
+  isTrap: boolean;
+  isFlex: boolean;
+  verdict: SoloQVerdict;
+  reasons: string[];
+  countersMatched: string[];
+  openThreats: string[];
+  bannedCounters: string[];
+  fillsGap: string | null;
+}
+
+export interface SoloQBanSuggestion {
+  hero: Hero;
+  reason: string;
+  banRate: number;
+  winRate: number;
+}
+
 export type HeroTag =
   | 'Anti-Dash'
   | 'High-Mobility'

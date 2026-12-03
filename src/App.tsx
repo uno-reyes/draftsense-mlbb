@@ -9,12 +9,14 @@ import {
 } from 'lucide-react';
 import type {
   ActiveTarget,
+  AppMode,
   BanMode,
   DeepCoachResponse,
   DraftSlot,
   Hero,
   Lane,
   MetaDataset,
+  PickOrder,
   RankBracket,
   TeamSide,
 } from './types/draft';
@@ -34,12 +36,17 @@ import {
   generateDeepCoachBreakdown,
   getSavedGeminiConfig,
 } from './utils/geminiCoach';
+import {
+  buildSimulatedSoloQLobby,
+  getGlobalTurn,
+} from './utils/soloQueueEngine';
 import { Header } from './components/Header';
 import { DraftPhaseBanner } from './components/DraftPhaseBanner';
 import { TeamColumn } from './components/TeamColumn';
 import { CenterAnalytics } from './components/CenterAnalytics';
 import { TacticalReport } from './components/TacticalReport';
 import { HeroPool } from './components/HeroPool';
+import { SoloQueueAssistant } from './components/SoloQueueAssistant';
 import { AISettingsModal } from './components/AISettingsModal';
 
 type MobileTab = 'draft' | 'pool' | 'analytics';
@@ -56,10 +63,72 @@ function createInitialBans(): (string | null)[] {
   return [null, null, null, null, null];
 }
 
+function findNextSoloTarget(
+  mySide: TeamSide,
+  myPickOrder: PickOrder,
+  blueSlots: DraftSlot[],
+  redSlots: DraftSlot[]
+): ActiveTarget {
+  const myTurn = getGlobalTurn(mySide, myPickOrder);
+  const preTurnSlots: { turn: number; side: TeamSide; index: number }[] = [];
+
+  for (let idx = 0; idx < 5; idx++) {
+    const order = (idx + 1) as PickOrder;
+    const bTurn = getGlobalTurn('blue', order);
+    const rTurn = getGlobalTurn('red', order);
+    if (bTurn < myTurn && !blueSlots[idx]?.heroId) {
+      preTurnSlots.push({ turn: bTurn, side: 'blue', index: idx });
+    }
+    if (rTurn < myTurn && !redSlots[idx]?.heroId) {
+      preTurnSlots.push({ turn: rTurn, side: 'red', index: idx });
+    }
+  }
+
+  preTurnSlots.sort((a, b) => a.turn - b.turn);
+  if (preTurnSlots.length > 0) {
+    return {
+      type: 'pick',
+      side: preTurnSlots[0].side,
+      index: preTurnSlots[0].index,
+    };
+  }
+
+  // All pre-turn picks filled — focus player's own slot if empty
+  const mySlots = mySide === 'blue' ? blueSlots : redSlots;
+  if (!mySlots[myPickOrder - 1]?.heroId) {
+    return { type: 'pick', side: mySide, index: myPickOrder - 1 };
+  }
+
+  // Otherwise focus next remaining empty pick in turn order
+  const postTurnSlots: { turn: number; side: TeamSide; index: number }[] = [];
+  for (let idx = 0; idx < 5; idx++) {
+    const order = (idx + 1) as PickOrder;
+    if (!blueSlots[idx]?.heroId) {
+      postTurnSlots.push({
+        turn: getGlobalTurn('blue', order),
+        side: 'blue',
+        index: idx,
+      });
+    }
+    if (!redSlots[idx]?.heroId) {
+      postTurnSlots.push({
+        turn: getGlobalTurn('red', order),
+        side: 'red',
+        index: idx,
+      });
+    }
+  }
+  postTurnSlots.sort((a, b) => a.turn - b.turn);
+  return postTurnSlots.length > 0
+    ? { type: 'pick', side: postTurnSlots[0].side, index: postTurnSlots[0].index }
+    : { type: 'pick', side: mySide, index: myPickOrder - 1 };
+}
+
 export function App() {
   const [dataset, setDataset] = useState<MetaDataset | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [appMode, setAppMode] = useState<AppMode>('arena');
   const [bracket, setBracket] = useState<RankBracket>('mythical_glory');
   const [banMode, setBanMode] = useState<BanMode>(10);
   const [blueBans, setBlueBans] = useState<(string | null)[]>(createInitialBans);
@@ -75,12 +144,24 @@ export function App() {
   const [presetCursor, setPresetCursor] = useState(0);
   const [activePresetLabel, setActivePresetLabel] = useState<string | null>(null);
 
-  // Mobile tab navigation
+  // Solo-Q Assistant state
+  const [mySide, setMySide] = useState<TeamSide>('blue');
+  const [myPickOrder, setMyPickOrder] = useState<PickOrder>(3);
+  const [myLane, setMyLane] = useState<Lane | 'ALL'>('Gold');
+  const [soloTarget, setSoloTarget] = useState<ActiveTarget>({
+    type: 'pick',
+    side: 'blue',
+    index: 0,
+  });
+
+  // Mobile tab navigation (5v5 Arena)
   const [mobileTab, setMobileTab] = useState<MobileTab>('draft');
 
   // Deep AI Coach state
   const [aiModalOpen, setAiModalOpen] = useState(false);
-  const [hasGeminiKey, setHasGeminiKey] = useState(() => Boolean(getSavedGeminiConfig().apiKey));
+  const [hasGeminiKey, setHasGeminiKey] = useState(() =>
+    Boolean(getSavedGeminiConfig().apiKey)
+  );
   const [deepCoach, setDeepCoach] = useState<DeepCoachResponse | null>(null);
   const [deepCoachLoading, setDeepCoachLoading] = useState(false);
   const [deepCoachNotice, setDeepCoachNotice] = useState<string | null>(null);
@@ -93,7 +174,9 @@ export function App() {
       })
       .catch((err) => {
         if (mounted) {
-          setLoadError(err instanceof Error ? err.message : 'Unable to load meta data.');
+          setLoadError(
+            err instanceof Error ? err.message : 'Unable to load meta data.'
+          );
         }
       });
     return () => {
@@ -164,7 +247,7 @@ export function App() {
     return list[activeTarget.index]?.lane ?? null;
   }, [activeTarget, blueSlots, redSlots]);
 
-  // Smart Top 5 Recommended Picks for currently active Pick slot
+  // Smart Top 5 Recommended Picks for currently active Pick slot (5v5 Arena)
   const recommendations = useMemo(() => {
     if (!activeTarget || activeTarget.type !== 'pick' || !activeLane) return [];
     return getTopRecommendations(
@@ -188,7 +271,7 @@ export function App() {
     bracket,
   ]);
 
-  // Top 5 Priority Bans for currently active Ban slot
+  // Top 5 Priority Bans for currently active Ban slot (5v5 Arena)
   const banRecommendations = useMemo(() => {
     if (!activeTarget || activeTarget.type !== 'ban') return [];
     return getTopBanRecommendations(
@@ -204,6 +287,22 @@ export function App() {
   const invalidateDeepCoach = () => {
     setDeepCoach(null);
     setDeepCoachNotice(null);
+  };
+
+  const handleChangeSlotLane = (side: TeamSide, index: number, newLane: Lane) => {
+    const updater = (prev: DraftSlot[]) => {
+      const currentLane = prev[index].lane;
+      const existingIdx = prev.findIndex((s, i) => i !== index && s.lane === newLane);
+      return prev.map((slot, i) => {
+        if (i === index) return { ...slot, lane: newLane };
+        if (i === existingIdx) return { ...slot, lane: currentLane };
+        return slot;
+      });
+    };
+
+    if (side === 'blue') setBlueSlots(updater);
+    else setRedSlots(updater);
+    invalidateDeepCoach();
   };
 
   const handleSelectHero = (heroId: string) => {
@@ -240,9 +339,7 @@ export function App() {
     setActivePresetLabel(null);
     invalidateDeepCoach();
 
-    // Advance to next open slot cleanly
     if (autoAdvance) {
-      // If user clicked directly into pick slots without filling bans, advance to next empty pick first
       const filledAnyPick =
         nextBlueSlots.some((s) => s.heroId) || nextRedSlots.some((s) => s.heroId);
       const upcoming =
@@ -253,10 +350,12 @@ export function App() {
                 !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
             ) ??
             draftSequence.find(
-              (st) => !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
+              (st) =>
+                !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
             )
           : draftSequence.find(
-              (st) => !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
+              (st) =>
+                !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
             );
 
       setActiveTarget(
@@ -267,9 +366,79 @@ export function App() {
     }
   };
 
+  // Solo-Q hero assignment with smart pre-turn slot progression
+  const handleSoloAssignHero = (heroId: string, overrideTarget?: ActiveTarget) => {
+    const target = overrideTarget ?? soloTarget;
+    if (!target) return;
+
+    // Allow swapping player's own locked hero cleanly via recommendation button
+    const isReplacingOwnSlot =
+      target.type === 'pick' &&
+      target.side === mySide &&
+      target.index === myPickOrder - 1;
+    const currentSlotHeroId =
+      target.type === 'pick'
+        ? (target.side === 'blue' ? blueSlots : redSlots)[target.index]?.heroId
+        : null;
+
+    if (bannedHeroIds.has(heroId)) return;
+    if (pickedHeroIds.has(heroId) && !(isReplacingOwnSlot && currentSlotHeroId === heroId)) {
+      return;
+    }
+
+    let nextBlueSlots = blueSlots;
+    let nextRedSlots = redSlots;
+
+    if (target.type === 'ban') {
+      if (target.side === 'blue') {
+        setBlueBans((prev) => prev.map((id, i) => (i === target.index ? heroId : id)));
+      } else {
+        setRedBans((prev) => prev.map((id, i) => (i === target.index ? heroId : id)));
+      }
+    } else {
+      const pickedHero = heroMap.get(heroId);
+      const applySlot = (prev: DraftSlot[]) => {
+        const updated = prev.map((slot, i) =>
+          i === target.index ? { ...slot, heroId } : slot
+        );
+        // If assigning player's own pick and myLane is ALL (Flex), sync slot lane to hero primary lane
+        if (isReplacingOwnSlot && myLane === 'ALL' && pickedHero) {
+          const desiredLane = pickedHero.lanes[0];
+          const oldLane = updated[target.index].lane;
+          const swapIdx = updated.findIndex(
+            (s, i) => i !== target.index && s.lane === desiredLane
+          );
+          return updated.map((slot, i) => {
+            if (i === target.index) return { ...slot, lane: desiredLane };
+            if (i === swapIdx) return { ...slot, lane: oldLane };
+            return slot;
+          });
+        }
+        return updated;
+      };
+
+      if (target.side === 'blue') {
+        nextBlueSlots = applySlot(blueSlots);
+        setBlueSlots(nextBlueSlots);
+      } else {
+        nextRedSlots = applySlot(redSlots);
+        setRedSlots(nextRedSlots);
+      }
+    }
+
+    setActivePresetLabel(null);
+    invalidateDeepCoach();
+
+    // Advance soloTarget smoothly to the next empty pre-turn slot
+    if (!overrideTarget && target.type === 'pick') {
+      setSoloTarget(
+        findNextSoloTarget(mySide, myPickOrder, nextBlueSlots, nextRedSlots)
+      );
+    }
+  };
+
   const handleSelectSlot = (target: ActiveTarget) => {
     setActiveTarget(target);
-    // On mobile screens, selecting an empty slot smoothly opens the Hero Pool tab
     if (typeof window !== 'undefined' && window.innerWidth < 1024 && target) {
       const filled = isStepFilled(target);
       if (!filled) {
@@ -289,6 +458,7 @@ export function App() {
       );
     }
     setActiveTarget({ type: 'pick', side, index });
+    setSoloTarget({ type: 'pick', side, index });
     setActivePresetLabel(null);
     invalidateDeepCoach();
   };
@@ -300,27 +470,17 @@ export function App() {
       setRedBans((prev) => prev.map((id, i) => (i === index ? null : id)));
     }
     setActiveTarget({ type: 'ban', side, index });
+    setSoloTarget({ type: 'ban', side, index });
     setActivePresetLabel(null);
     invalidateDeepCoach();
   };
 
-  const handleChangeSlotLane = (side: TeamSide, index: number, newLane: Lane) => {
-    const updater = (prev: DraftSlot[]) => {
-      const currentLane = prev[index].lane;
-      const existingIdx = prev.findIndex((s, i) => i !== index && s.lane === newLane);
-      return prev.map((slot, i) => {
-        if (i === index) return { ...slot, lane: newLane };
-        if (i === existingIdx) return { ...slot, lane: currentLane };
-        return slot;
-      });
-    };
-
-    if (side === 'blue') setBlueSlots(updater);
-    else setRedSlots(updater);
-    invalidateDeepCoach();
-  };
-
   const handleQuickFill = () => {
+    if (appMode === 'soloq') {
+      handleSimulateSoloLobby();
+      return;
+    }
+
     const preset = QUICK_FILL_PRESETS[presetCursor % QUICK_FILL_PRESETS.length];
     setPresetCursor((c) => (c + 1) % QUICK_FILL_PRESETS.length);
 
@@ -345,37 +505,80 @@ export function App() {
     invalidateDeepCoach();
   };
 
+  const handleSimulateSoloLobby = () => {
+    if (heroes.length === 0) return;
+    const effectiveLane: Lane = myLane === 'ALL' ? 'Gold' : myLane;
+    const sim = buildSimulatedSoloQLobby({
+      side: mySide,
+      pickOrder: myPickOrder,
+      myLane: effectiveLane,
+      heroes,
+      bracket,
+    });
+    setBlueBans(sim.blueBans);
+    setRedBans(sim.redBans);
+    setBlueSlots(sim.blueSlots);
+    setRedSlots(sim.redSlots);
+    setSoloTarget({ type: 'pick', side: mySide, index: myPickOrder - 1 });
+    setActivePresetLabel(null);
+    invalidateDeepCoach();
+  };
+
+  const handleChangeSoloConfig = (
+    nextSide: TeamSide,
+    nextOrder: PickOrder,
+    nextLane: Lane | 'ALL'
+  ) => {
+    setMySide(nextSide);
+    setMyPickOrder(nextOrder);
+    setMyLane(nextLane);
+    if (nextLane !== 'ALL') {
+      handleChangeSlotLane(nextSide, nextOrder - 1, nextLane);
+    }
+    setSoloTarget(findNextSoloTarget(nextSide, nextOrder, blueSlots, redSlots));
+  };
+
   const handleSwapSides = () => {
     setBlueSlots(redSlots);
     setRedSlots(blueSlots);
     setBlueBans(redBans);
     setRedBans(blueBans);
+    setMySide((s) => (s === 'blue' ? 'red' : 'blue'));
     if (activeTarget) {
       setActiveTarget({
         ...activeTarget,
         side: activeTarget.side === 'blue' ? 'red' : 'blue',
       });
     }
+    if (soloTarget) {
+      setSoloTarget({
+        ...soloTarget,
+        side: soloTarget.side === 'blue' ? 'red' : 'blue',
+      });
+    }
     invalidateDeepCoach();
   };
 
   const handleReset = () => {
+    const freshBlue = createInitialSlots();
+    const freshRed = createInitialSlots();
     setBlueBans(createInitialBans());
     setRedBans(createInitialBans());
-    setBlueSlots(createInitialSlots());
-    setRedSlots(createInitialSlots());
+    setBlueSlots(freshBlue);
+    setRedSlots(freshRed);
     setActiveTarget({ type: 'ban', side: 'blue', index: 0 });
+    setSoloTarget(findNextSoloTarget(mySide, myPickOrder, freshBlue, freshRed));
     setActivePresetLabel(null);
     invalidateDeepCoach();
   };
 
   const handleBanModeChange = (mode: BanMode) => {
     setBanMode(mode);
-    if (
-      activeTarget?.type === 'ban' &&
-      activeTarget.index >= mode / 2
-    ) {
+    if (activeTarget?.type === 'ban' && activeTarget.index >= mode / 2) {
       setActiveTarget({ type: 'pick', side: 'blue', index: 0 });
+    }
+    if (soloTarget?.type === 'ban' && soloTarget.index >= mode / 2) {
+      setSoloTarget(findNextSoloTarget(mySide, myPickOrder, blueSlots, redSlots));
     }
   };
 
@@ -438,6 +641,13 @@ export function App() {
   return (
     <div className="min-h-screen esports-grid-bg text-slate-100 flex flex-col">
       <Header
+        appMode={appMode}
+        onAppModeChange={(m) => {
+          setAppMode(m);
+          if (m === 'soloq') {
+            setSoloTarget(findNextSoloTarget(mySide, myPickOrder, blueSlots, redSlots));
+          }
+        }}
         bracket={bracket}
         onBracketChange={(b) => {
           setBracket(b);
@@ -452,145 +662,200 @@ export function App() {
         hasGeminiKey={hasGeminiKey}
         lastUpdated={dataset.lastUpdated}
         patchVersion={dataset.patchVersion}
+        heroCount={heroes.length}
         activePresetLabel={activePresetLabel}
       />
 
-      {/* Mobile Compact Scoreboard & Tab Navigation */}
-      <div className="lg:hidden sticky top-[61px] z-30 bg-[#0A0E17]/95 backdrop-blur-md border-b border-slate-800 px-3 py-2 space-y-2">
-        {/* Live Mini Win-Rate Bar */}
-        <div className="flex items-center gap-2 text-xs font-mono-num font-bold">
-          <span className="text-[#00E5FF]">{analysis.blueWinProb.toFixed(1)}%</span>
-          <div className="flex-1 h-2 rounded-full bg-[#FF2A5F]/80 overflow-hidden">
-            <div
-              className="h-full bg-[#00E5FF] transition-all duration-300"
-              style={{ width: `${analysis.blueWinProb}%` }}
-            />
+      {/* Mobile Compact Scoreboard & Tab Navigation (5v5 Arena Mode) */}
+      {appMode === 'arena' && (
+        <div className="lg:hidden sticky top-[61px] z-30 bg-[#0A0E17]/95 backdrop-blur-md border-b border-slate-800 px-3 py-2 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-mono-num font-bold">
+            <span className="text-[#00E5FF]">{analysis.blueWinProb.toFixed(1)}%</span>
+            <div className="flex-1 h-2 rounded-full bg-[#FF2A5F]/80 overflow-hidden">
+              <div
+                className="h-full bg-[#00E5FF] transition-all duration-300"
+                style={{ width: `${analysis.blueWinProb}%` }}
+              />
+            </div>
+            <span className="text-[#FF2A5F]">{analysis.redWinProb.toFixed(1)}%</span>
           </div>
-          <span className="text-[#FF2A5F]">{analysis.redWinProb.toFixed(1)}%</span>
-        </div>
 
-        {/* Mobile Tab Switcher */}
-        <div className="grid grid-cols-3 gap-1.5" role="tablist">
-          {[
-            { id: 'draft' as MobileTab, label: 'Draft Arena', icon: Users },
-            { id: 'pool' as MobileTab, label: 'Hero Pool', icon: LayoutGrid },
-            { id: 'analytics' as MobileTab, label: 'Analytics & Coach', icon: BrainCircuit },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = mobileTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setMobileTab(tab.id)}
-                className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50'
-                    : 'bg-[#121826] text-slate-400 border-slate-800'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+          <div className="grid grid-cols-3 gap-1.5" role="tablist">
+            {[
+              { id: 'draft' as MobileTab, label: 'Draft Arena', icon: Users },
+              { id: 'pool' as MobileTab, label: 'Hero Pool', icon: LayoutGrid },
+              { id: 'analytics' as MobileTab, label: 'Analytics & Coach', icon: BrainCircuit },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = mobileTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMobileTab(tab.id)}
+                  className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50'
+                      : 'bg-[#121826] text-slate-400 border-slate-800'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main Workspace */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
-        {/* Interactive Ranked Draft Turn Banner */}
-        <DraftPhaseBanner
-          activeTarget={activeTarget}
-          nextStep={nextStep}
-          completedSteps={completedSteps}
-          totalSteps={draftSequence.length}
-          blueSlots={blueSlots}
-          redSlots={redSlots}
-          autoAdvance={autoAdvance}
-          onToggleAutoAdvance={() => setAutoAdvance((v) => !v)}
-        />
-
-        {/* Desktop 3-Column Esports Draft Arena (Blue | Center Analytics | Red) */}
-        <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_300px] xl:grid-cols-[350px_minmax(0,1fr)_350px] gap-4 items-start">
-          {/* Blue Team Column */}
-          <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
-            <TeamColumn
-              side="blue"
-              slots={blueSlots}
-              bans={blueBans}
-              banMode={banMode}
+        {appMode === 'soloq' ? (
+          <>
+            <SoloQueueAssistant
+              heroes={heroes}
               heroMap={heroMap}
               bracket={bracket}
-              activeTarget={activeTarget}
-              archetype={tacticalReport.blueArchetype}
-              warnings={analysis.blueWarnings}
-              damageMix={analysis.blueDamageMix}
-              winProb={analysis.blueWinProb}
-              onSelectSlot={handleSelectSlot}
+              banMode={banMode}
+              blueSlots={blueSlots}
+              redSlots={redSlots}
+              blueBans={blueBans}
+              redBans={redBans}
+              analysis={analysis}
+              mySide={mySide}
+              myPickOrder={myPickOrder}
+              myLane={myLane}
+              soloTarget={soloTarget}
+              onChangeMySide={(side) =>
+                handleChangeSoloConfig(side, myPickOrder, myLane)
+              }
+              onChangeMyPickOrder={(order) =>
+                handleChangeSoloConfig(mySide, order, myLane)
+              }
+              onChangeMyLane={(lane) =>
+                handleChangeSoloConfig(mySide, myPickOrder, lane)
+              }
+              onSelectSoloTarget={setSoloTarget}
+              onAssignHeroToTarget={handleSoloAssignHero}
               onClearPick={handleClearPick}
               onClearBan={handleClearBan}
               onChangeSlotLane={handleChangeSlotLane}
+              onSimulateLobby={handleSimulateSoloLobby}
+              onResetLobby={handleReset}
             />
-          </div>
 
-          {/* Center Analytics Column */}
-          <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
-            <CenterAnalytics analysis={analysis} report={tacticalReport} />
-          </div>
-
-          {/* Red Team Column */}
-          <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
-            <TeamColumn
-              side="red"
-              slots={redSlots}
-              bans={redBans}
-              banMode={banMode}
-              heroMap={heroMap}
-              bracket={bracket}
+            {/* Full Tactical & Win-Rate Analytics synced with Solo-Q Lobby */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div className="lg:col-span-5">
+                <CenterAnalytics analysis={analysis} report={tacticalReport} />
+              </div>
+              <div className="lg:col-span-7">
+                <TacticalReport
+                  report={tacticalReport}
+                  deepCoach={deepCoach}
+                  deepCoachLoading={deepCoachLoading}
+                  deepCoachNotice={deepCoachNotice}
+                  hasAnyPicks={hasAnyPicks}
+                  hasGeminiKey={hasGeminiKey}
+                  onGenerateDeepCoach={handleGenerateDeepCoach}
+                  onOpenAISettings={() => setAiModalOpen(true)}
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Interactive Ranked Draft Turn Banner */}
+            <DraftPhaseBanner
               activeTarget={activeTarget}
-              archetype={tacticalReport.redArchetype}
-              warnings={analysis.redWarnings}
-              damageMix={analysis.redDamageMix}
-              winProb={analysis.redWinProb}
-              onSelectSlot={handleSelectSlot}
-              onClearPick={handleClearPick}
-              onClearBan={handleClearBan}
-              onChangeSlotLane={handleChangeSlotLane}
+              nextStep={nextStep}
+              completedSteps={completedSteps}
+              totalSteps={draftSequence.length}
+              blueSlots={blueSlots}
+              redSlots={redSlots}
+              autoAdvance={autoAdvance}
+              onToggleAutoAdvance={() => setAutoAdvance((v) => !v)}
             />
-          </div>
-        </div>
 
-        {/* Searchable, Role-Filterable Hero Pool + Top 5 Smart Picks */}
-        <div className={mobileTab === 'pool' ? 'block' : 'hidden lg:block'}>
-          <HeroPool
-            heroes={heroes}
-            bracket={bracket}
-            activeTarget={activeTarget}
-            activeLane={activeLane}
-            pickedHeroIds={pickedHeroIds}
-            bannedHeroIds={bannedHeroIds}
-            recommendations={recommendations}
-            banRecommendations={banRecommendations}
-            onSelectHero={handleSelectHero}
-          />
-        </div>
+            {/* Desktop 3-Column Esports Draft Arena (Blue | Center Analytics | Red) */}
+            <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_300px] xl:grid-cols-[350px_minmax(0,1fr)_350px] gap-4 items-start">
+              <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
+                <TeamColumn
+                  side="blue"
+                  slots={blueSlots}
+                  bans={blueBans}
+                  banMode={banMode}
+                  heroMap={heroMap}
+                  bracket={bracket}
+                  activeTarget={activeTarget}
+                  archetype={tacticalReport.blueArchetype}
+                  warnings={analysis.blueWarnings}
+                  damageMix={analysis.blueDamageMix}
+                  winProb={analysis.blueWinProb}
+                  onSelectSlot={handleSelectSlot}
+                  onClearPick={handleClearPick}
+                  onClearBan={handleClearBan}
+                  onChangeSlotLane={handleChangeSlotLane}
+                />
+              </div>
 
-        {/* "Why They Are Winning" Tactical Breakdown & Deep AI Coach */}
-        <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
-          <TacticalReport
-            report={tacticalReport}
-            deepCoach={deepCoach}
-            deepCoachLoading={deepCoachLoading}
-            deepCoachNotice={deepCoachNotice}
-            hasAnyPicks={hasAnyPicks}
-            hasGeminiKey={hasGeminiKey}
-            onGenerateDeepCoach={handleGenerateDeepCoach}
-            onOpenAISettings={() => setAiModalOpen(true)}
-          />
-        </div>
+              <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
+                <CenterAnalytics analysis={analysis} report={tacticalReport} />
+              </div>
+
+              <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
+                <TeamColumn
+                  side="red"
+                  slots={redSlots}
+                  bans={redBans}
+                  banMode={banMode}
+                  heroMap={heroMap}
+                  bracket={bracket}
+                  activeTarget={activeTarget}
+                  archetype={tacticalReport.redArchetype}
+                  warnings={analysis.redWarnings}
+                  damageMix={analysis.redDamageMix}
+                  winProb={analysis.redWinProb}
+                  onSelectSlot={handleSelectSlot}
+                  onClearPick={handleClearPick}
+                  onClearBan={handleClearBan}
+                  onChangeSlotLane={handleChangeSlotLane}
+                />
+              </div>
+            </div>
+
+            {/* Searchable, Role-Filterable Hero Pool + Top 5 Smart Picks */}
+            <div className={mobileTab === 'pool' ? 'block' : 'hidden lg:block'}>
+              <HeroPool
+                heroes={heroes}
+                bracket={bracket}
+                activeTarget={activeTarget}
+                activeLane={activeLane}
+                pickedHeroIds={pickedHeroIds}
+                bannedHeroIds={bannedHeroIds}
+                recommendations={recommendations}
+                banRecommendations={banRecommendations}
+                onSelectHero={handleSelectHero}
+              />
+            </div>
+
+            {/* "Why They Are Winning" Tactical Breakdown & Deep AI Coach */}
+            <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
+              <TacticalReport
+                report={tacticalReport}
+                deepCoach={deepCoach}
+                deepCoachLoading={deepCoachLoading}
+                deepCoachNotice={deepCoachNotice}
+                hasAnyPicks={hasAnyPicks}
+                hasGeminiKey={hasGeminiKey}
+                onGenerateDeepCoach={handleGenerateDeepCoach}
+                onOpenAISettings={() => setAiModalOpen(true)}
+              />
+            </div>
+          </>
+        )}
       </main>
 
       {/* Footer Telemetry Strip */}
@@ -600,12 +865,13 @@ export function App() {
             <Activity className="w-3.5 h-3.5 text-[#00E5FF]" />
             <span>
               <strong className="text-slate-300">DraftSense MLBB</strong> — Deterministic
-              Win-Rate Model (40% Meta · 30% Counter Matrix · 30% 5-Pillar Comp)
+              Win-Rate Model (40% Meta · 30% Counter Matrix · 30% 5-Pillar Comp) &amp;
+              Solo-Q Pick-Order Copilot
             </span>
           </div>
           <div>
             Data Pipeline: <code className="text-slate-400">/public/data/meta_heroes.json</code> ·{' '}
-            {heroes.length} Heroes · Source: {dataset.source}
+            {heroes.length} MLBB Heroes · Source: {dataset.source}
           </div>
         </div>
       </footer>

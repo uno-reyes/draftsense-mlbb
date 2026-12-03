@@ -17,7 +17,8 @@ An interactive, dark-mode esports **Mobile Legends: Bang Bang (MLBB)** Meta Draf
   - Power Spike Timeline (**Early 0–6m**, **Mid 6–12m**, **Late 12+m**)
   - 3 Actionable Winning Tactics (Win Condition, Key Threat & Target Priority + Counter Items, Execution/Counterplay)
   - Optional **Deep AI Coach Breakdown** via `@google/genai` (configure via `.env` or in-app AI Coach settings modal) with a rich built-in rule-based tactical fallback.
-- **Automated Meta Data Pipeline:** Loads `/public/data/meta_heroes.json` (64 MLBB heroes) at runtime and ships with `scripts/update_meta.py` + `.github/workflows/update_meta.yml` for automated daily updates.
+- **Complete 133-Hero MLBB Roster (`public/data/meta_heroes.json`):** Includes every official Mobile Legends: Bang Bang hero through Season 41 (#1 Miya → #133 Hirara, including Lukas, Kalea, Zetian, Obsidia, Sora, Marcel, and Hirara), with automated daily updates via `scripts/update_meta.py` + `.github/workflows/update_meta.yml`.
+- **Solo-Q Live Ranked Assistant (`Solo-Q Assistant` mode):** Pick your side (`Blue First Pick` or `Red Last Pick`), exact pick slot (`S1` 1st through `S5` 5th), and role (`EXP`, `Jungle`, `Mid`, `Gold`, `Roam`, or `Flex`), enter teammate & enemy picks/bans as they occur, and get **pick-order-aware** recommendations (Blind-Pick Safety + Flex value on early picks, Hard Counters + Comp Fixers on late/last picks, plus role-tailored ban suggestions and a one-click **Simulate Lobby Up To My Turn** button).
 
 ## Quick Start
 

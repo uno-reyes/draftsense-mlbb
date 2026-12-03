@@ -7,12 +7,16 @@ import {
   Shield,
   Sparkles,
   Swords,
+  User,
+  Users,
   Zap,
 } from 'lucide-react';
-import type { BanMode, RankBracket } from '../types/draft';
+import type { AppMode, BanMode, RankBracket } from '../types/draft';
 import { BRACKET_OPTIONS, formatMetaTimestamp } from '../data/metaLoader';
 
 interface HeaderProps {
+  appMode: AppMode;
+  onAppModeChange: (m: AppMode) => void;
   bracket: RankBracket;
   onBracketChange: (b: RankBracket) => void;
   banMode: BanMode;
@@ -24,10 +28,13 @@ interface HeaderProps {
   hasGeminiKey: boolean;
   lastUpdated: string;
   patchVersion: string;
+  heroCount: number;
   activePresetLabel: string | null;
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  appMode,
+  onAppModeChange,
   bracket,
   onBracketChange,
   banMode,
@@ -39,6 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
   hasGeminiKey,
   lastUpdated,
   patchVersion,
+  heroCount,
   activePresetLabel,
 }) => {
   return (
@@ -65,9 +73,9 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5 text-[11px] text-slate-400">
                 <span className="inline-flex items-center gap-1 text-emerald-400/90 font-medium">
                   <Clock className="w-3 h-3" />
-                  Meta Last Updated: {formatMetaTimestamp(lastUpdated)}
+                  Meta Last Updated: {formatMetaTimestamp(lastUpdated)} · {heroCount} Heroes
                 </span>
-                {activePresetLabel && (
+                {activePresetLabel && appMode === 'arena' && (
                   <span className="hidden md:inline-flex items-center gap-1 text-[#00E5FF] font-medium">
                     • Preset: {activePresetLabel}
                   </span>
@@ -78,6 +86,37 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Controls Row */}
           <div className="flex flex-wrap items-center gap-2">
+            {/* App Mode Switcher: 5v5 Draft Arena vs Solo-Q Assistant */}
+            <div
+              className="inline-flex items-center rounded-lg bg-[#121826] p-0.5 border border-[#F5B700]/35"
+              role="group"
+              aria-label="Draft Mode Switcher"
+            >
+              <button
+                type="button"
+                onClick={() => onAppModeChange('arena')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                  appMode === 'arena'
+                    ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>5v5 Arena</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onAppModeChange('soloq')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                  appMode === 'soloq'
+                    ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55 shadow-[0_0_12px_rgba(245,183,0,0.2)]'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Solo-Q Assistant</span>
+              </button>
+            </div>
             {/* Rank Bracket Segmented Control */}
             <div
               className="inline-flex items-center rounded-lg bg-[#121826] p-0.5 border border-slate-700/80"
