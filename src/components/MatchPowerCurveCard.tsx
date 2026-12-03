@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Activity, Clock, Sparkles } from 'lucide-react';
 import type { MatchPowerCurve } from '../types/draft';
 
@@ -15,10 +15,11 @@ export const MatchPowerCurveCard: React.FC<MatchPowerCurveCardProps> = ({
   onSelectMinute,
   compact = false,
 }) => {
+  const gradId = `powerCurveGrad-${useId().replace(/:/g, '')}`;
   const w = 640;
   const h = compact ? 132 : 162;
-  const padL = 34;
-  const padR = 16;
+  const padL = 36;
+  const padR = 34;
   const padT = 16;
   const padB = 26;
   const innerW = w - padL - padR;
@@ -96,7 +97,7 @@ export const MatchPowerCurveCard: React.FC<MatchPowerCurveCardProps> = ({
       <div className="relative w-full rounded-lg bg-[#080C15] border border-slate-800/80 px-1 pt-1">
         <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto block select-none">
           <defs>
-            <linearGradient id="powerCurveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#00E5FF" stopOpacity="0.34" />
               <stop offset="50%" stopColor="#00E5FF" stopOpacity="0.06" />
               <stop offset="50%" stopColor="#FF2A5F" stopOpacity="0.06" />
@@ -131,7 +132,7 @@ export const MatchPowerCurveCard: React.FC<MatchPowerCurveCardProps> = ({
           })}
 
           {/* Shaded area between curve and 50% line */}
-          {areaPath && <path d={areaPath} fill="url(#powerCurveGrad)" />}
+          {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
 
           {/* Primary Win-Probability Line */}
           {linePath && (
@@ -188,7 +189,7 @@ export const MatchPowerCurveCard: React.FC<MatchPowerCurveCardProps> = ({
                   <text
                     x={x}
                     y={h - 8}
-                    textAnchor="middle"
+                    textAnchor={p.minute === 0 ? 'start' : p.minute === 18 ? 'end' : 'middle'}
                     className={`text-[8.5px] font-mono ${
                       isKeyObj ? 'fill-slate-300 font-bold' : 'fill-slate-500'
                     }`}

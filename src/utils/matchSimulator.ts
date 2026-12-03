@@ -855,12 +855,15 @@ function isHeroSpottedBySide(params: {
     spottedBy.push('Minion Wave');
   }
 
-  if (
-    mapVariant === 'healing_turtle' &&
-    (Math.hypot(target.x - 415, target.y - 365) <= 75 ||
-      Math.hypot(target.x - 600, target.y - 560) <= 75)
-  ) {
-    spottedBy.push('Revealing Wisp');
+  if (mapVariant === 'healing_turtle') {
+    const wispA = flipMapCoord({ x: 415, y: 365 }, flippedLanes);
+    const wispB = flipMapCoord({ x: 600, y: 560 }, flippedLanes);
+    if (
+      Math.hypot(target.x - wispA.x, target.y - wispA.y) <= 75 ||
+      Math.hypot(target.x - wispB.x, target.y - wispB.y) <= 75
+    ) {
+      spottedBy.push('Revealing Wisp');
+    }
   }
 
   return { spotted: spottedBy.length > 0, spottedBy, inBush };

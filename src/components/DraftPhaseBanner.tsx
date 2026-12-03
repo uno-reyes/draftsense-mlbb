@@ -178,8 +178,8 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
         </div>
       </div>
 
-      {/* Row 2: Interactive Clickable Draft Sequence Step Ribbon */}
-      <div className="flex items-center gap-1 overflow-x-auto pb-0.5 pt-1 border-t border-slate-800/80">
+      {/* Row 2: Interactive Clickable Draft Sequence Step Ribbon (wraps cleanly so all 20 steps stay visible!) */}
+      <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-slate-800/80">
         {draftSequence.map((st, idx) => {
           const hero = getStepHero(st);
           const isCurrent =

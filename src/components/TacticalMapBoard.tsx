@@ -368,9 +368,9 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
 
   return (
     <div className="relative w-full rounded-2xl overflow-hidden border border-slate-700/80 bg-[#080D18] shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
-      {/* Broadcast Top HUD Overlay Bar on Map */}
-      <div className="absolute top-2.5 left-2.5 right-2.5 z-10 pointer-events-none flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-2 rounded-lg bg-[#0A0E17]/90 border border-slate-700/80 px-2.5 py-1 backdrop-blur-sm">
+      {/* Broadcast Top HUD Header Bar (sits cleanly ABOVE the SVG so it NEVER overlaps EXP Lane, Turrets, or Clash Banners!) */}
+      <div className="px-3 py-2 bg-[#0A0F1C] border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex items-center gap-2 rounded-lg bg-[#0D1424] border border-slate-700/80 px-2.5 py-1">
           <span className="font-mono-num text-xs font-extrabold text-[#00E5FF]">
             {formatMatchClock(snapshot.timeSec)}
           </span>
@@ -386,28 +386,28 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
 
         {/* Live Mode / Vision / Drag Status Pill */}
         {pickClashMode ? (
-          <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF2A5F]/25 border border-[#FF2A5F]/75 px-2.5 py-1 text-[10.5px] font-bold text-rose-100 backdrop-blur-sm">
+          <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF2A5F]/25 border border-[#FF2A5F]/75 px-2.5 py-1 text-[10.5px] font-bold text-rose-100">
             Click anywhere on the map to simulate teamfight clash
           </div>
         ) : branchModeActive ? (
-          <div className="pointer-events-auto inline-flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-[#F5B700]/22 border border-[#F5B700]/75 text-[10px] font-bold text-[#F5B700] backdrop-blur-sm">
+          <div className="inline-flex items-center gap-2">
+            <span className="px-2.5 py-1 rounded-lg bg-[#F5B700]/22 border border-[#F5B700]/75 text-[10px] font-bold text-[#F5B700]">
               WHAT-IF ACTIVE · DRAG ANY OF THE 10 HEROES
             </span>
             {feedback.active && (
               <button
                 type="button"
                 onClick={onClearDrag}
-                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#0A0E17]/90 border border-slate-600 text-slate-200 hover:border-[#00E5FF] hover:text-[#00E5FF] cursor-pointer"
+                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#0D1424] border border-slate-600 text-slate-200 hover:border-[#00E5FF] hover:text-[#00E5FF] cursor-pointer"
               >
                 Reset
               </button>
             )}
           </div>
         ) : feedback.active ? (
-          <div className="pointer-events-auto inline-flex items-center gap-2">
+          <div className="inline-flex items-center gap-2">
             <span
-              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider border backdrop-blur-sm ${
+              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider border ${
                 feedback.isSpottedByEnemy
                   ? 'bg-[#FF2A5F]/25 text-rose-200 border-[#FF2A5F]/70'
                   : 'bg-emerald-500/25 text-emerald-200 border-emerald-400/70'
@@ -422,13 +422,13 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             <button
               type="button"
               onClick={onClearDrag}
-              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#0A0E17]/90 border border-slate-600 text-slate-200 hover:border-[#00E5FF] hover:text-[#00E5FF] cursor-pointer"
+              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#0D1424] border border-slate-600 text-slate-200 hover:border-[#00E5FF] hover:text-[#00E5FF] cursor-pointer"
             >
               Reset Pos
             </button>
           </div>
         ) : (
-          <div className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0A0E17]/85 border border-[#F5B700]/45 px-2.5 py-1 text-[10px] font-semibold text-[#F5B700] backdrop-blur-sm">
+          <div className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0D1424] border border-[#F5B700]/45 px-2.5 py-1 text-[10px] font-semibold text-[#F5B700]">
             Drag hero or enable What-If to move all 10 heroes · F Fog · C Clash
           </div>
         )}
@@ -536,10 +536,10 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               />
             ))}
             {mapVariant === 'healing_turtle' && (
-              <>
+              <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
                 <circle cx="415" cy="365" r="82" fill="url(#fogVisionCutout)" />
                 <circle cx="600" cy="560" r="82" fill="url(#fogVisionCutout)" />
-              </>
+              </g>
             )}
           </mask>
 
@@ -694,9 +694,16 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </>
         )}
 
-        {/* Standard River & Sidelane Bushes (drawn only in Vector mode; Map Image already renders authentic bushes!) */}
+        {/* Standard River & Sidelane Bushes (drawn only in Vector mode; mirrors cleanly on Flip!) */}
         {!showMapPhoto && (
-          <g fill="#15803D" fillOpacity="0.28" stroke="#22C55E" strokeWidth="1.3" strokeOpacity="0.52">
+          <g
+            transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}
+            fill="#15803D"
+            fillOpacity="0.28"
+            stroke="#22C55E"
+            strokeWidth="1.3"
+            strokeOpacity="0.52"
+          >
             <ellipse cx="420" cy="310" rx="28" ry="15" transform="rotate(-35 420 310)" />
             <ellipse cx="580" cy="690" rx="28" ry="15" transform="rotate(-35 580 690)" />
             <ellipse cx="410" cy="485" rx="24" ry="13" transform="rotate(45 410 485)" />
@@ -710,7 +717,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </g>
         )}
 
-        {/* MAP VARIANT SPECIAL OVERLAYS */}
+        {/* MAP VARIANT SPECIAL OVERLAYS (all mirrored cleanly when EXP/Gold is flipped!) */}
         {mapVariant === 'healing_turtle' && (
           <g pointerEvents="none">
             <circle
@@ -723,20 +730,29 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               strokeWidth="2.2"
               strokeDasharray="6 5"
             />
-            {[
-              { x: 415, y: 365 },
-              { x: 600, y: 560 },
-            ].map((w, i) => (
-              <g key={`wisp-${i}`}>
-                <circle cx={w.x} cy={w.y} r="13" fill="#38BDF8" fillOpacity="0.22" stroke="#38BDF8" strokeWidth="1.6" />
-                <circle cx={w.x} cy={w.y} r="4" fill="#E0F2FE" />
-              </g>
-            ))}
+            <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
+              {[
+                { x: 415, y: 365 },
+                { x: 600, y: 560 },
+              ].map((w, i) => (
+                <g key={`wisp-${i}`}>
+                  <circle cx={w.x} cy={w.y} r="13" fill="#38BDF8" fillOpacity="0.22" stroke="#38BDF8" strokeWidth="1.6" />
+                  <circle cx={w.x} cy={w.y} r="4" fill="#E0F2FE" />
+                </g>
+              ))}
+            </g>
           </g>
         )}
 
         {mapVariant === 'dangerous_grass' && (
-          <g fill="#16A34A" fillOpacity="0.34" stroke="#4ADE80" strokeWidth="2" strokeDasharray="4 3">
+          <g
+            transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}
+            fill="#16A34A"
+            fillOpacity="0.34"
+            stroke="#4ADE80"
+            strokeWidth="2"
+            strokeDasharray="4 3"
+          >
             <ellipse cx="430" cy="480" rx="48" ry="26" transform="rotate(-45 430 480)" />
             <ellipse cx="570" cy="520" rx="48" ry="26" transform="rotate(-45 570 520)" />
             <ellipse cx="385" cy="395" rx="42" ry="22" transform="rotate(45 385 395)" />
@@ -747,7 +763,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
         )}
 
         {mapVariant === 'broken_walls' && (
-          <g>
+          <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
             {[
               { x1: 280, y1: 375, x2: 335, y2: 335 },
               { x1: 720, y1: 625, x2: 665, y2: 665 },
@@ -1346,32 +1362,40 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               stroke="#FFFFFF"
               strokeWidth="2"
             />
-            <rect
-              x={clashResult.center.x - 95}
-              y={clashResult.center.y - clashResult.radius - 28}
-              width="190"
-              height="24"
-              rx="6"
-              fill="#0A0E17"
-              fillOpacity="0.95"
-              stroke={
-                clashResult.call === 'ENGAGE'
-                  ? '#10B981'
-                  : clashResult.call === 'CONTEST'
-                    ? '#F5B700'
-                    : '#FF2A5F'
-              }
-              strokeWidth="1.8"
-            />
-            <text
-              x={clashResult.center.x}
-              y={clashResult.center.y - clashResult.radius - 12}
-              textAnchor="middle"
-              fill="#FFFFFF"
-              className="text-[10.5px] font-mono font-extrabold"
-            >
-              CLASH: BLUE {clashResult.blueWinPct}% · RED {clashResult.redWinPct}%
-            </text>
+            {(() => {
+              const bannerX = Math.max(104, Math.min(896, clashResult.center.x));
+              const bannerY = Math.max(54, clashResult.center.y - clashResult.radius - 28);
+              return (
+                <>
+                  <rect
+                    x={bannerX - 95}
+                    y={bannerY}
+                    width="190"
+                    height="24"
+                    rx="6"
+                    fill="#0A0E17"
+                    fillOpacity="0.95"
+                    stroke={
+                      clashResult.call === 'ENGAGE'
+                        ? '#10B981'
+                        : clashResult.call === 'CONTEST'
+                          ? '#F5B700'
+                          : '#FF2A5F'
+                    }
+                    strokeWidth="1.8"
+                  />
+                  <text
+                    x={bannerX}
+                    y={bannerY + 16}
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    className="text-[10.5px] font-mono font-extrabold"
+                  >
+                    CLASH: BLUE {clashResult.blueWinPct}% · RED {clashResult.redWinPct}%
+                  </text>
+                </>
+              );
+            })()}
           </g>
         )}
 

@@ -749,14 +749,14 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                   }`}
                 >
                   {/* Card Top Row */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80">
-                    <div className="flex items-center gap-2.5">
+                  <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-800/80">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <HeroAvatar
                         hero={plan.hero}
                         size="md"
                         ringColor={plan.isUserHero ? '#F5B700' : isBlue ? '#00E5FF' : '#FF2A5F'}
                       />
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-display text-base font-bold text-white">
                             {plan.hero.name}
@@ -782,19 +782,19 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                                 : 'RED'}
                           </span>
                         </div>
-                        <div className="text-[10.5px] text-slate-400 mt-0.5">
-                          {plan.emblem}
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          {plan.hero.roles.join(' / ')} · {plan.hero.damageType}
                         </div>
                       </div>
                     </div>
 
                     {/* Battle Spell Badge */}
-                    <div className="text-right">
+                    <div className="text-right shrink-0 max-w-[210px]">
                       <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-500/15 border border-indigo-400/40 text-indigo-200 text-xs font-bold">
-                        <Shield className="w-3 h-3" />
-                        {plan.battleSpell}
+                        <Shield className="w-3 h-3 shrink-0" />
+                        <span>{plan.battleSpell}</span>
                       </div>
-                      <div className="text-[9.5px] text-slate-400 mt-0.5 max-w-[200px] truncate">
+                      <div className="text-[9.5px] text-slate-400 mt-0.5 leading-snug">
                         {plan.battleSpellReason}
                       </div>
                     </div>

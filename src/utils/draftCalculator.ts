@@ -418,7 +418,7 @@ export function evaluateTeamComposition(
       h.roles.includes('Marksman') ||
       h.tags.includes('Split-Push') ||
       h.tags.includes('Poke-Zone') ||
-      ['bane', 'natan', 'harith', 'zhask', 'chang_e', 'popol_and_kupa'].includes(h.id)
+      ['bane', 'natan', 'harith', 'zhask', 'change', 'popol_and_kupa'].includes(h.id)
   );
   const hasObjSecure = heroes.some((h) => h.tags.includes('Objective-Secure'));
   let objectiveSiege =

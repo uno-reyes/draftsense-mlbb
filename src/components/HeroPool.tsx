@@ -41,6 +41,7 @@ interface HeroPoolProps {
   banRecommendations: Hero[];
   smartBans?: SmartBanRecommendation[];
   blueFirstPickTip?: string | null;
+  disableSpeedDraft?: boolean;
   onSelectHero: (heroId: string) => void;
 }
 
@@ -60,6 +61,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   banRecommendations,
   smartBans = [],
   blueFirstPickTip = null,
+  disableSpeedDraft = false,
   onSelectHero,
 }) => {
   const [search, setSearch] = useState('');
@@ -69,8 +71,9 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   const [hideTraps, setHideTraps] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Speed-Draft Hotkey: Press '/' anywhere in Arena to focus instant hero search!
+  // Speed-Draft Hotkey: Press '/' anywhere in Arena to focus instant hero search without leaking '/'!
   useEffect(() => {
+    if (disableSpeedDraft) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -82,15 +85,18 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       ) {
         return;
       }
-      if (e.key === '/') {
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        e.stopPropagation();
+        requestAnimationFrame(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        });
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [disableSpeedDraft]);
 
   const recRankMap = useMemo(() => {
     const map = new Map<string, { rank: number; rec: PickRecommendation }>();
@@ -366,7 +372,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               ref={searchInputRef}
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value.replace(/^\/+/, ''))}
               onKeyDown={handleSpeedDraftSubmit}
               placeholder="Speed-Draft: press '/' to search, Enter to lock hero instantly..."
               className="w-full pl-9 pr-32 py-2 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"

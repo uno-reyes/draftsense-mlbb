@@ -86,6 +86,7 @@ interface StrategyPlaybookHubProps {
   blueWinProb: number;
   powerCurve?: MatchPowerCurve;
   initialSimState?: InitialStrategySimState | null;
+  disableShortcuts?: boolean;
   onQuickFill: () => void;
   onCopyShareLink: (simState: InitialStrategySimState) => Promise<boolean>;
 }
@@ -116,6 +117,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   blueWinProb,
   powerCurve,
   initialSimState,
+  disableShortcuts = false,
   onQuickFill,
   onCopyShareLink,
 }) => {
@@ -299,7 +301,9 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
   // Pro-Coach Keyboard Shortcuts
   useEffect(() => {
+    if (disableShortcuts) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -337,7 +341,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [disableShortcuts]);
 
   // Compute real reactive 6-item build plans for all 10 heroes so live built items & actives feed the map!
   const heroBuildsByKey = useMemo(() => {
@@ -713,14 +717,20 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               </button>
             </div>
 
-            {/* Flip EXP / Gold Side Toggle (Mirrored MLBB Map Support) */}
+            {/* Flip EXP / Gold Side Toggle (Mirrored MLBB Map Support — mirrors Clash, Drag & What-If routes cleanly!) */}
             <button
               type="button"
               onClick={() => {
-                setFlippedLanes((prev) => {
-                  const next = !prev;
-                  if (clashPoint) {
-                    setClashPoint(flipMapCoord(clashPoint, true));
+                setFlippedLanes((prev) => !prev);
+                setClashPoint((cp) => (cp ? flipMapCoord(cp, true) : null));
+                setDraggedPos((dp) => (dp ? flipMapCoord(dp, true) : null));
+                setWhatIfBranches((prev) => {
+                  const next: Record<string, WhatIfWaypoint[]> = {};
+                  for (const [k, list] of Object.entries(prev)) {
+                    next[k] = list.map((wp) => {
+                      const pt = flipMapCoord({ x: wp.x, y: wp.y }, true);
+                      return { timeSec: wp.timeSec, x: pt.x, y: pt.y };
+                    });
                   }
                   return next;
                 });

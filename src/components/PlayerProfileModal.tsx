@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Ban,
@@ -75,6 +75,18 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   const [logResult, setLogResult] = useState<'win' | 'loss'>('win');
   const [logPhase, setLogPhase] = useState<'early' | 'mid' | 'late'>('mid');
   const [logNote, setLogNote] = useState('');
+
+  // Keep Match Log pre-fill synced to the active draft whenever modal opens
+  useEffect(() => {
+    if (!open) return;
+    setLogSide(mySide);
+    if (defaultDraftedSlot?.heroId) {
+      setLogHeroId(defaultDraftedSlot.heroId);
+      setLogLane(defaultDraftedSlot.lane);
+    } else if (myLane !== 'ALL') {
+      setLogLane(myLane);
+    }
+  }, [open, mySide, myLane, defaultDraftedSlot?.heroId, defaultDraftedSlot?.lane]);
 
   const calibration = useMemo(() => computeMatchLogCalibration(profile), [profile]);
 

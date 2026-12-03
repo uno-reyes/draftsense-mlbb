@@ -158,7 +158,7 @@ export function App() {
   const [blueSlots, setBlueSlots] = useState<DraftSlot[]>(createInitialSlots);
   const [redSlots, setRedSlots] = useState<DraftSlot[]>(createInitialSlots);
   const [activeTarget, setActiveTarget] = useState<ActiveTarget>({
-    type: 'pick',
+    type: 'ban',
     side: 'blue',
     index: 0,
   });
@@ -655,10 +655,14 @@ export function App() {
 
   const handleBanModeChange = (mode: BanMode) => {
     setBanMode(mode);
-    if (activeTarget?.type === 'ban' && activeTarget.index >= mode / 2) {
+    const maxPerSide = mode / 2;
+    // Clear hidden excess ban slots cleanly so switching 10B -> 6B -> 10B can never collide with picked heroes
+    setBlueBans((prev) => prev.map((id, i) => (i >= maxPerSide ? null : id)));
+    setRedBans((prev) => prev.map((id, i) => (i >= maxPerSide ? null : id)));
+    if (activeTarget?.type === 'ban' && activeTarget.index >= maxPerSide) {
       setActiveTarget({ type: 'pick', side: 'blue', index: 0 });
     }
-    if (soloTarget?.type === 'ban' && soloTarget.index >= mode / 2) {
+    if (soloTarget?.type === 'ban' && soloTarget.index >= maxPerSide) {
       setSoloTarget(findNextSoloTarget(mySide, myPickOrder, blueSlots, redSlots));
     }
   };
@@ -815,6 +819,11 @@ export function App() {
         onAppModeChange={(m) => {
           setAppMode(m);
           if (m === 'soloq') {
+            const slotsForMySide = mySide === 'blue' ? blueSlots : redSlots;
+            const mySlot = slotsForMySide[myPickOrder - 1];
+            if (myLane !== 'ALL' && mySlot && !mySlot.heroId && mySlot.lane !== myLane) {
+              handleChangeSlotLane(mySide, myPickOrder - 1, myLane);
+            }
             setSoloTarget(findNextSoloTarget(mySide, myPickOrder, blueSlots, redSlots));
           }
         }}
@@ -930,6 +939,7 @@ export function App() {
               blueWinProb={analysis.blueWinProb}
               powerCurve={powerCurve}
               initialSimState={sharedSimState}
+              disableShortcuts={profileModalOpen || aiModalOpen}
               onQuickFill={handleQuickFill}
               onCopyShareLink={handleCopyShareLink}
             />
@@ -1088,6 +1098,7 @@ export function App() {
                 banRecommendations={banRecommendations}
                 smartBans={smartBanResult.bans}
                 blueFirstPickTip={smartBanResult.blueFirstPickTip}
+                disableSpeedDraft={profileModalOpen || aiModalOpen}
                 onSelectHero={handleSelectHero}
               />
             </div>

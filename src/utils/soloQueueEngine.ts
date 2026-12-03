@@ -474,8 +474,18 @@ export function getRoleTailoredBans(params: {
   heroes: Hero[];
   bracket: RankBracket;
   limit?: number;
+  playerProfile?: PlayerProfile | null;
 }): SoloQBanSuggestion[] {
-  const { lane, bannedIds, pickedIds, heroes, bracket, limit = 4 } = params;
+  const { lane, bannedIds, pickedIds, heroes, bracket, limit = 4, playerProfile } = params;
+
+  const mainIds = new Set<string>(
+    playerProfile
+      ? Object.values(playerProfile.heroPool)
+          .filter((e) => e.tag === 'main')
+          .map((e) => e.heroId)
+      : []
+  );
+  const heroMap = new Map(heroes.map((h) => [h.id, h]));
 
   const laneThreatRoles: Record<Lane, (h: Hero) => boolean> = {
     Gold: (h) =>
@@ -514,7 +524,24 @@ export function getRoleTailoredBans(params: {
         (matchesRoleThreat ? 14 : 0);
 
       let reason = `High-priority meta threat (${st.banRate.toFixed(1)}% ban rate)`;
-      if (lane !== 'ALL' && matchesRoleThreat) {
+      let poolAdj = 0;
+
+      // Never suggest banning the user's own tagged Main hero; boost counters to their Mains!
+      if (mainIds.has(hero.id)) {
+        poolAdj -= 45;
+      } else {
+        for (const mId of mainIds) {
+          const emp = hero.empiricalCounters?.[mId];
+          const mainHero = heroMap.get(mId);
+          if (typeof emp === 'number' && emp >= 1.8 && mainHero) {
+            poolAdj += emp * 7;
+            reason = `Protects your ${mainHero.name} (-${emp.toFixed(1)}% GMS WR)`;
+            break;
+          }
+        }
+      }
+
+      if (poolAdj === 0 && lane !== 'ALL' && matchesRoleThreat) {
         if (hero.tags.includes('Cleanse') && lane === 'Roam') {
           reason = 'Negates engage roamers completely';
         } else if (hero.tags.includes('Anti-Projectile') && lane === 'Gold') {
@@ -530,7 +557,7 @@ export function getRoleTailoredBans(params: {
 
       return {
         hero,
-        score,
+        score: score + poolAdj,
         reason,
         banRate: st.banRate,
         winRate: st.winRate,

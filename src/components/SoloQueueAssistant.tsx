@@ -159,8 +159,9 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         heroes,
         bracket,
         limit: 4,
+        playerProfile,
       }),
-    [myLane, bannedHeroIds, pickedHeroIds, heroes, bracket]
+    [myLane, bannedHeroIds, pickedHeroIds, heroes, bracket, playerProfile]
   );
 
   const enemyNextForecast = useMemo(
@@ -811,7 +812,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                           {p.probability.toFixed(0)}%
                         </span>
                       </div>
-                      <div className="text-[9.5px] text-slate-400 truncate">
+                      <div className="text-[9.5px] text-slate-400 leading-snug line-clamp-2 mt-0.5">
                         {p.predictedLane} · {p.reasons[0]}
                       </div>
                     </div>
@@ -854,7 +855,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="text-[9.5px] text-slate-400 mt-1 line-clamp-1">
+                  <div className="text-[9.5px] text-slate-400 mt-1 leading-snug line-clamp-2">
                     {b.reason}
                   </div>
                 </button>

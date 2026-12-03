@@ -17,6 +17,11 @@
     color: #f1f5f9;
     overflow-x: hidden;
   }
+
+  button {
+    user-select: none;
+    -webkit-user-select: none;
+  }
 }
 
 .font-display {
