@@ -162,6 +162,93 @@ export interface StrategyEventFrame {
   zones: MapZoneCallout[];
 }
 
+export type EnemyMentality =
+  | 'aggressive'
+  | 'objective'
+  | 'defensive'
+  | 'balanced';
+
+export interface CreepCampState {
+  id: string;
+  name: string;
+  shortLabel: string;
+  kind: 'purple_buff' | 'orange_buff' | 'jungle' | 'crab' | 'litho' | 'turtle' | 'lord';
+  side: TeamSide | 'neutral';
+  x: number;
+  y: number;
+  alive: boolean;
+  respawnInSec: number;
+  goldValue: number;
+  expValue: number;
+}
+
+export interface MinionDot {
+  id: string;
+  side: TeamSide;
+  lane: 'EXP' | 'Mid' | 'Gold';
+  x: number;
+  y: number;
+}
+
+export interface SimHeroState {
+  key: string;
+  side: TeamSide;
+  lane: Lane;
+  hero: Hero | null;
+  isUserHero: boolean;
+  isDragged: boolean;
+  x: number;
+  y: number;
+  from: MapCoordinate;
+  to: MapCoordinate;
+  waypoint?: MapCoordinate;
+  level: number;
+  gold: number;
+  exp: number;
+  expToNextPct: number;
+  itemsCompleted: number;
+  sightRadius: number;
+  actionLabel: string;
+  roleOrder: string;
+  reactionProb?: number; // 0-100 probability of reactive move toward/away from user
+  reactionTag?: string;  // e.g. "78% GANK", "82% DEFEND", "64% PEEL"
+}
+
+export interface ExperimentalFeedback {
+  active: boolean;
+  inBush: boolean;
+  isSpottedByEnemy: boolean;
+  spottedBy: string[];
+  gankRiskPct: number;
+  ambushOpportunityPct: number;
+  objectiveSwingPct: number;
+  goldRateDelta: number; // +/- gold/min from experimental positioning
+  expRateDelta: number;  // +/- exp/min from experimental positioning
+  enemyMentalitySummary: string;
+  tacticalVerdict: string;
+  reactiveAgents: {
+    heroName: string;
+    side: TeamSide;
+    lane: Lane;
+    probability: number;
+    action: string;
+  }[];
+}
+
+export interface SimulationSnapshot {
+  timeSec: number;
+  activeEventId: StrategyEventId;
+  activeFrame: StrategyEventFrame;
+  creeps: CreepCampState[];
+  minions: MinionDot[];
+  heroes: SimHeroState[];
+  blueTotalGold: number;
+  redTotalGold: number;
+  blueTotalExp: number;
+  redTotalExp: number;
+  feedback: ExperimentalFeedback;
+}
+
 export type PickOrder = 1 | 2 | 3 | 4 | 5;
 
 export type SoloQStage = 'blind_early' | 'mid_draft' | 'late_counter';

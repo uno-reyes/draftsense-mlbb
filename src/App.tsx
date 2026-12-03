@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -47,9 +47,18 @@ import { CenterAnalytics } from './components/CenterAnalytics';
 import { TacticalReport } from './components/TacticalReport';
 import { HeroPool } from './components/HeroPool';
 import { SoloQueueAssistant } from './components/SoloQueueAssistant';
-import { BuildsAndLaningHub } from './components/BuildsAndLaningHub';
-import { StrategyPlaybookHub } from './components/StrategyPlaybookHub';
 import { AISettingsModal } from './components/AISettingsModal';
+
+const BuildsAndLaningHub = lazy(() =>
+  import('./components/BuildsAndLaningHub').then((m) => ({
+    default: m.BuildsAndLaningHub,
+  }))
+);
+const StrategyPlaybookHub = lazy(() =>
+  import('./components/StrategyPlaybookHub').then((m) => ({
+    default: m.StrategyPlaybookHub,
+  }))
+);
 
 type MobileTab = 'draft' | 'pool' | 'analytics';
 
@@ -715,26 +724,45 @@ export function App() {
       {/* Main Workspace */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
         {appMode === 'builds' ? (
-          <BuildsAndLaningHub
-            heroes={heroes}
-            heroMap={heroMap}
-            bracket={bracket}
-            blueSlots={blueSlots}
-            redSlots={redSlots}
-            bannedHeroIds={bannedHeroIds}
-            userSide={mySide}
-            userSlotIndex={myPickOrder - 1}
-            onQuickFill={handleQuickFill}
-          />
+          <Suspense
+            fallback={
+              <div className="hud-panel rounded-xl p-10 flex items-center justify-center gap-2 text-sm text-slate-300">
+                <Loader2 className="w-5 h-5 text-[#00E5FF] animate-spin" />
+                Loading Builds &amp; Laning Engine...
+              </div>
+            }
+          >
+            <BuildsAndLaningHub
+              heroes={heroes}
+              heroMap={heroMap}
+              bracket={bracket}
+              blueSlots={blueSlots}
+              redSlots={redSlots}
+              bannedHeroIds={bannedHeroIds}
+              userSide={mySide}
+              userSlotIndex={myPickOrder - 1}
+              onQuickFill={handleQuickFill}
+            />
+          </Suspense>
         ) : appMode === 'strategy' ? (
-          <StrategyPlaybookHub
-            heroMap={heroMap}
-            blueSlots={blueSlots}
-            redSlots={redSlots}
-            allySide={mySide}
-            userSlotIndex={myPickOrder - 1}
-            onQuickFill={handleQuickFill}
-          />
+          <Suspense
+            fallback={
+              <div className="hud-panel rounded-xl p-10 flex items-center justify-center gap-2 text-sm text-slate-300">
+                <Loader2 className="w-5 h-5 text-[#00E5FF] animate-spin" />
+                Loading Live Strategy Map Simulator...
+              </div>
+            }
+          >
+            <StrategyPlaybookHub
+              heroMap={heroMap}
+              blueSlots={blueSlots}
+              redSlots={redSlots}
+              allySide={mySide}
+              userSlotIndex={myPickOrder - 1}
+              blueWinProb={analysis.blueWinProb}
+              onQuickFill={handleQuickFill}
+            />
+          </Suspense>
         ) : appMode === 'soloq' ? (
           <>
             <SoloQueueAssistant
