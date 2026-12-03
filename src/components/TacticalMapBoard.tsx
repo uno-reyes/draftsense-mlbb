@@ -354,7 +354,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
     (tr) => tr.side === allySide && tr.standing
   );
   const allyMinions = snapshot.minions.filter((m) => m.side === allySide);
-  const allyBase = allySide === 'blue' ? { x: 135, y: 865 } : { x: 865, y: 135 };
+  const allyBase = allySide === 'blue' ? { x: 150, y: 850 } : { x: 850, y: 150 };
   const whatIf = snapshot.whatIfComparison;
   const showCustomImage = mapBgMode === 'custom' && Boolean(customMapImageUrl);
   const isTerrainMode = mapBgMode === 'terrain';
@@ -537,8 +537,8 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             ))}
             {mapVariant === 'healing_turtle' && (
               <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
-                <circle cx="415" cy="365" r="82" fill="url(#fogVisionCutout)" />
-                <circle cx="600" cy="560" r="82" fill="url(#fogVisionCutout)" />
+                <circle cx="405" cy="405" r="82" fill="url(#fogVisionCutout)" />
+                <circle cx="595" cy="595" r="82" fill="url(#fogVisionCutout)" />
               </g>
             )}
           </mask>
@@ -594,7 +594,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           <g>
             <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
               <image
-                href="/maps/land-of-dawn.jpg?v=sanctum2"
+                href="/maps/land-of-dawn.jpg?v=sanctum3"
                 x="0"
                 y="0"
                 width="1000"
@@ -732,8 +732,8 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             />
             <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
               {[
-                { x: 415, y: 365 },
-                { x: 600, y: 560 },
+                { x: 405, y: 405 },
+                { x: 595, y: 595 },
               ].map((w, i) => (
                 <g key={`wisp-${i}`}>
                   <circle cx={w.x} cy={w.y} r="13" fill="#38BDF8" fillOpacity="0.22" stroke="#38BDF8" strokeWidth="1.6" />
@@ -1668,7 +1668,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-            Turtle / Lord · All 18 Creeps
+            Turtle / Lord · All 16 Creeps
           </span>
         </div>
         <span className="text-[10px] font-mono-num text-slate-500">

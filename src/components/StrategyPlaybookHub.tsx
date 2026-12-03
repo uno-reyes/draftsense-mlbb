@@ -1123,7 +1123,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               title="Toggle all 18 Land of Dawn creep icons (Bear, Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord)"
             >
               <Sparkles className="w-3 h-3" />
-              Creeps (18)
+              Creeps (16)
             </button>
 
             <button

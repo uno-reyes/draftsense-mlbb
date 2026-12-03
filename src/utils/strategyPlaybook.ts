@@ -408,9 +408,9 @@ export function generateStrategyTimeline(params: {
             : 'Take EXP lane brush control, hit Level 2 first, and keep HP high for 2:00 Turtle.',
         },
         Jungle: {
-          from: { x: 278, y: 468 },
-          to: isInvade ? { x: 540, y: 215 } : { x: 415, y: 385 },
-          waypoint: isInvade ? { x: 415, y: 365 } : { x: 350, y: 430 },
+          from: { x: 268, y: 495 },
+          to: isInvade ? { x: 528, y: 255 } : { x: 405, y: 405 },
+          waypoint: isInvade ? { x: 405, y: 405 } : { x: 345, y: 445 },
           actionLabel: isInvade ? 'Invade Enemy Buff' : 'Buff → Litho 0:43',
           roleOrder: isInvade
             ? 'Secure your first Buff then immediately invade enemy Top-side Buff with Mid + Roam backup.'
@@ -452,8 +452,8 @@ export function generateStrategyTimeline(params: {
           roleOrder: 'Enemy EXP contests wave 1 in EXP lane.',
         },
         Jungle: {
-          from: { x: 278, y: 468 },
-          to: enemyInvades ? { x: 535, y: 225 } : { x: 410, y: 390 },
+          from: { x: 268, y: 495 },
+          to: enemyInvades ? { x: 528, y: 255 } : { x: 405, y: 405 },
           actionLabel: enemyInvades ? 'Enemy Buff Invade!' : 'Enemy Buff Path',
           roleOrder: 'Enemy Jungler clears buff toward Lithowanderer.',
         },
@@ -479,13 +479,13 @@ export function generateStrategyTimeline(params: {
       };
 
       const invadeTarget =
-        allySide === 'blue' ? { x: 558, y: 195 } : { x: 278, y: 468 };
+        allySide === 'blue' ? { x: 528, y: 255 } : { x: 268, y: 495 };
 
       const zones: MapZoneCallout[] = [
         {
           id: 'litho-zone',
-          x: 415,
-          y: 365,
+          x: 405,
+          y: 405,
           radius: 42,
           label: '0:43 Lithowanderer',
           tone: 'objective',
@@ -527,7 +527,7 @@ export function generateStrategyTimeline(params: {
       const isScale = strategyId === 'highground_scale';
       const isDive = strategyId === 'dive_pickoff';
       const isUbe = strategyId === 'ube_sustain';
-      const turtlePt = { x: 328, y: 258 };
+      const turtlePt = { x: 310, y: 310 };
 
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
@@ -658,9 +658,9 @@ export function generateStrategyTimeline(params: {
             'Hold EXP side 1v1 and force enemy Jungler to show top if they want to protect their turret.',
         },
         Jungle: {
-          from: { x: 480, y: 742 },
+          from: { x: 472, y: 745 },
           to: isOffense ? { x: 855, y: 742 } : { x: 675, y: 862 },
-          waypoint: { x: 648, y: 792 },
+          waypoint: { x: 635, y: 775 },
           actionLabel: isOffense ? '4-Man Dive Gold' : 'Counter-Gank Gold',
           roleOrder: isOffense
             ? 'Rotate straight down to Gold Lane at 3:15 to dive enemy Marksman and harvest Golden Turret plates before 5:00!'
@@ -885,7 +885,7 @@ export function generateStrategyTimeline(params: {
     (() => {
       const isSplit = strategyId === 'split_four_one';
       const isDive = strategyId === 'dive_pickoff';
-      const lordPt = { x: 712, y: 662 };
+      const lordPt = { x: 690, y: 690 };
 
       const allyMap: Record<Lane, CoordPair> = {
         EXP: {
@@ -1196,8 +1196,8 @@ export function generateStrategyTimeline(params: {
       };
 
       const targetPt = isOffense
-        ? orientSide({ x: 860, y: 112 }, allySide)
-        : { x: 712, y: 662 };
+        ? orientSide({ x: 850, y: 150 }, allySide)
+        : { x: 690, y: 690 };
 
       return {
         id: 'evolved_lord',
