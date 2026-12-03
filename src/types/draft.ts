@@ -761,11 +761,20 @@ export type HeroTag =
   | 'Anti-Projectile'
   | 'Objective-Secure';
 
+export type MetaSignalType =
+  | 'meta_titan'
+  | 'pro_staple'
+  | 'high_skill'
+  | 'sleeper_counter'
+  | 'overpicked_trap';
+
 export interface BracketStats {
   winRate: number;
   pickRate: number;
   banRate: number;
   tier: Tier;
+  powerIndex?: number; // Unified Multi-Signal Power Index (0-100: Bayesian WR + Demand Quality + 4-Region MPL)
+  metaSignal?: MetaSignalType;
 }
 
 export interface HeroAttributes {
@@ -821,6 +830,7 @@ export interface Hero {
     bans: number;
     winRate: number;
     contestRate: number; // % of MPL games picked or banned
+    totalGames?: number; // Total live pro tournament games aggregated across MPL ID/PH/MY/KH
     mplLanes?: Partial<Record<Lane, { picks: number; winRate: number }>>;
   };
 }

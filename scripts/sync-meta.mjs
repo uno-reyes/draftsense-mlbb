@@ -5,10 +5,12 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const META_PATH = path.resolve(__dirname, '../public/data/meta_heroes.json');
 
-// Multi-Source Live Endpoints
+// Multi-Source Live Endpoints (Moonton GMS + ALL 4 Major MPL Tournament Regions!)
 const GMS_1D_URL = 'https://api.gms.moontontech.com/api/gms/source/2669606/2756567';
 const GMS_7D_URL = 'https://api.gms.moontontech.com/api/gms/source/2669606/2756569';
+const RONE_MPL_ID_HEROES = 'https://arena.rone.dev/api/esports/id/statistics/heroes';
 const RONE_MPL_PH_HEROES = 'https://arena.rone.dev/api/esports/ph/statistics/heroes';
+const RONE_MPL_MY_HEROES = 'https://arena.rone.dev/api/esports/my/statistics/heroes';
 const RONE_MPL_KH_HEROES = 'https://arena.rone.dev/api/esports/kh/statistics/heroes';
 const RONE_MPL_ID_POOLS = 'https://arena.rone.dev/api/esports/id/statistics/hero-pools';
 const RONE_MPL_KH_POOLS = 'https://arena.rone.dev/api/esports/kh/statistics/hero-pools';
@@ -40,6 +42,38 @@ const PATCH_2_2_23_NOTES = {
   sora: { status: 'new', note: 'Season 41/42 Stance-Shifting EXP/Jungle Flex.' },
   zetian: { status: 'new', note: 'Season 41/42 Global Phoenix Artillery Mid.' },
 };
+
+// High-mechanical / high-skill-ceiling playmakers whose solo-Q WR systematically understates
+// skilled & coordinated ceiling due to autofill / pub-spam dilution.
+const HIGH_SKILL_PLAYMAKERS = new Set([
+  'fanny',
+  'chou',
+  'lancelot',
+  'ling',
+  'hayabusa',
+  'gusion',
+  'benedetta',
+  'joy',
+  'kagura',
+  'selena',
+  'valentina',
+  'mathilda',
+  'harith',
+  'claude',
+  'wanwan',
+  'beatrix',
+  'granger',
+  'paquito',
+  'arlott',
+  'kalea',
+  'nolan',
+  'suyou',
+  'yi_sun_shin',
+]);
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
 
 function normalizeName(name) {
   return String(name || '')
@@ -91,31 +125,162 @@ function mapMplRoleToLane(roleStr) {
 }
 
 /**
- * Bayesian-adjusted Tier classifier:
- * Prevents 0.3%-pick-rate one-trick heroes from falsely outranking 60–90% contested meta staples,
- * while rewarding genuinely dominant win rates AND high contest presence.
+ * Unified Multi-Signal Power Index (MPI, 0-100) + Clean Tier & Meta Signal Classifier.
+ *
+ * Solves the 3 classic MOBA stat distortions:
+ * 1. Tiny-Sample One-Trick Mirage (0.8% PR, 55% WR) -> Empirical Bayes shrinkage pulls tiny samples toward 50%.
+ * 2. High-PR / Low-WR Pub Bait vs Pro-Validated Staples:
+ *    - High pick rate + low WR + ZERO ban respect + ZERO MPL contest (e.g., Franco, Nana, Zilong) => TRUE Trap!
+ *    - Low pub WR + strong MPL tournament contest or high ban respect (e.g., Chou, Fanny, Valentina,
+ *      Gatotkaca, Mathilda, Esmeralda, Kimmy, Tigreal) => Pro-Staple / Skill-Cap (NEVER falsely tagged Trap!).
+ * 3. Cross-Bracket Tournament Fusion: All 4 MPL regions (ID + PH + MY + KH) directly inform
+ *    Pro Meta (62% weight), Mythical Glory+ (22% weight), and Legend/Mythic (14% weight).
  */
-function calculateTier(winRate, pickRate, banRate, bracket) {
+function evaluateUnifiedHeroRating({
+  heroId,
+  winRate,
+  pickRate,
+  banRate,
+  bracket,
+  mplContestPct,
+  mplBanPct,
+  mplPicks,
+  mplRawWr,
+  trend1dDelta,
+  patchStatus,
+}) {
+  const isSkillCap = HIGH_SKILL_PLAYMAKERS.has(heroId);
   const contest = pickRate + banRate;
-  // Shrink raw win rate toward 50% when sample presence is tiny (e.g., < 5% match presence)
-  const volumeWeight = Math.min(1, (pickRate + banRate * 0.5) / 14);
-  const shrunkWr = 50 + (winRate - 50) * (0.42 + 0.58 * volumeWeight);
 
-  if (winRate < 46.0 && banRate < 18) return 'Trap';
+  // 1. Empirical Bayes Shrunk Win Rate (Michaelis-Menten confidence weight)
+  const effectiveVol = pickRate + banRate * 0.65;
+  const priorK = bracket === 'pro_meta' ? 10 : 7.0;
+  const volWeight = effectiveVol / (effectiveVol + priorK);
+  const shrunkWr = 50.0 + (winRate - 50.0) * (0.28 + 0.72 * volWeight);
 
-  const powerIndex = (shrunkWr - 50.0) * 6.4 + Math.min(contest, 100.0) * 0.44;
+  // Ranked WR subscore (50% => 62, 54% => 88, 46% => 36)
+  const wrScore = clamp(62 + (shrunkWr - 50.0) * 6.5, 18, 99);
 
-  if (bracket === 'pro_meta') {
-    if (contest >= 58 || (shrunkWr >= 52.8 && contest >= 38) || powerIndex >= 46) return 'SS';
-    if (contest >= 32 || (shrunkWr >= 51.8 && contest >= 18) || powerIndex >= 29) return 'S';
-    if (contest >= 12 || shrunkWr >= 50.3 || powerIndex >= 14) return 'A';
-    return 'B';
+  // 2. Clean Pick/Ban Demand Score (separates healthy meta demand from overpicked losing pub-bait!)
+  const banSignal = Math.min(100, 19.5 * Math.log2(1 + Math.max(0, banRate)));
+  const pickBase = Math.min(72, 16.5 * Math.log2(1 + Math.max(0, pickRate)));
+
+  let pickQualityMult = 1.0;
+  if (winRate >= 49.5 || mplContestPct >= 10 || banRate >= 12) {
+    pickQualityMult = 1.0; // Validated healthy meta or pro staple
+  } else if (winRate >= 46.8 || (isSkillCap && mplContestPct >= 5)) {
+    pickQualityMult = 0.45; // Moderate/situational demand
+  } else if (winRate < 46.2 && mplContestPct < 8 && banRate < 4.5) {
+    // Unvalidated high pick rate with bad win rate = pub-bait penalty (NOT good!)
+    pickQualityMult = -0.45;
+  } else {
+    pickQualityMult = 0.15;
+  }
+  const demandScore = clamp(32 + banSignal * 0.56 + pickBase * 0.44 * pickQualityMult, 12, 100);
+
+  // 3. Live 4-Region MPL Tournament Authority Score (698+ pro games, calibrated 24-98!)
+  const mplWrWeight = mplPicks / (mplPicks + 18);
+  const mplShrunkWr = 50.0 + (mplRawWr - 50.0) * mplWrWeight;
+  let mplAuthority = 32;
+  if (mplContestPct > 0) {
+    mplAuthority = clamp(
+      34 +
+        7.2 * Math.log2(1 + mplContestPct) +
+        2.8 * Math.log2(1 + mplBanPct) +
+        (mplShrunkWr - 50.0) * 2.2,
+      24,
+      98
+    );
   }
 
-  if (banRate >= 58 || (shrunkWr >= 53.0 && contest >= 42) || powerIndex >= 46) return 'SS';
-  if (banRate >= 28 || (shrunkWr >= 51.8 && contest >= 22) || powerIndex >= 28) return 'S';
-  if (shrunkWr >= 50.2 || contest >= 14 || powerIndex >= 13) return 'A';
-  return 'B';
+  // 4. Patch & 1-Day Post-Patch Momentum Micro-Signal
+  let momentumAdj = 0;
+  if (typeof trend1dDelta === 'number') {
+    momentumAdj += clamp(trend1dDelta * 1.0, -2.2, 2.2);
+  }
+  if (patchStatus === 'buffed' || patchStatus === 'revamped') momentumAdj += 1.0;
+  else if (patchStatus === 'nerfed') momentumAdj -= 0.7;
+
+  // Skill-ceiling offset for mechanical staples in Glory+/Pro when raw pub WR is diluted by autofill
+  const skillOffset =
+    isSkillCap && winRate < 47.5 && (mplContestPct >= 8 || pickRate >= 8)
+      ? bracket === 'legend_mythic'
+        ? 1.5
+        : 4.0
+      : 0;
+
+  // 5. Fuse all signals by rank bracket into Unified MPI (0-100)
+  let mpi = 50;
+  if (bracket === 'pro_meta') {
+    // Pro Meta = 64% live 4-region MPL authority + 22% Glory+ WR + 14% Glory+ demand/momentum
+    mpi = mplAuthority * 0.64 + wrScore * 0.22 + demandScore * 0.14 + momentumAdj * 0.6;
+  } else if (bracket === 'mythical_glory') {
+    // Glory+ = 46% Bayesian WR + 28% Validated Pick/Ban Demand + 20% Live MPL Authority + 6% Momentum/Skill
+    mpi = wrScore * 0.46 + demandScore * 0.28 + mplAuthority * 0.20 + skillOffset + momentumAdj;
+  } else {
+    // Legend/Mythic = 54% Bayesian WR + 28% Validated Demand + 12% Live MPL Authority + 6% Momentum/Skill
+    mpi = wrScore * 0.54 + demandScore * 0.28 + mplAuthority * 0.12 + skillOffset + momentumAdj;
+  }
+
+  // Explicitly penalize true overpicked pub-bait (high PR + poor WR + zero pro/ban validation)
+  const isOverpickedPubBait =
+    winRate < 45.8 &&
+    banRate < 4.5 &&
+    mplContestPct < 8.0 &&
+    (pickRate >= 2.5 || winRate < 44.5);
+
+  if (isOverpickedPubBait && bracket !== 'pro_meta') {
+    const excessLoss = Math.max(0, 46.2 - winRate);
+    mpi -= Math.min(14, excessLoss * 2.5 + Math.min(6, pickRate * 0.45));
+  }
+
+  mpi = Number(clamp(mpi, 18, 99).toFixed(1));
+
+  // 6. Clean, Zero-False-Positive Tier Classification (calibrated so SS = elite ~8-16 heroes!)
+  const isTrueTrap =
+    bracket === 'pro_meta'
+      ? mplContestPct < 4.0 && winRate < 45.5 && banRate < 3.0
+      : isOverpickedPubBait;
+
+  let tier = 'B';
+  if (isTrueTrap) {
+    tier = 'Trap';
+  } else if (bracket === 'pro_meta') {
+    if (mpi >= 79 || mplContestPct >= 62) tier = 'SS';
+    else if (mpi >= 68 || mplContestPct >= 34) tier = 'S';
+    else if (mpi >= 55 || mplContestPct >= 11) tier = 'A';
+    else tier = 'B';
+  } else if (bracket === 'mythical_glory') {
+    if (mpi >= 77 || (banRate >= 58 && winRate >= 49.0)) tier = 'SS';
+    else if (mpi >= 67 || (banRate >= 30 && winRate >= 48.5) || (mplContestPct >= 52 && winRate >= 48.5)) tier = 'S';
+    else if (mpi >= 56 || mplContestPct >= 22 || (contest >= 18 && winRate >= 49.0)) tier = 'A';
+    else tier = 'B';
+  } else {
+    if (mpi >= 76 || (banRate >= 58 && winRate >= 49.5)) tier = 'SS';
+    else if (mpi >= 67 || (banRate >= 28 && winRate >= 49.0)) tier = 'S';
+    else if (mpi >= 56 || (contest >= 18 && winRate >= 49.2)) tier = 'A';
+    else tier = 'B';
+  }
+
+  // 7. Transparent Meta Signal Classification (explains WHY the hero has this score!)
+  let metaSignal;
+  if (isTrueTrap) {
+    metaSignal = 'overpicked_trap';
+  } else if (tier === 'SS' || (tier === 'S' && (mplContestPct >= 30 || contest >= 35))) {
+    metaSignal = 'meta_titan';
+  } else if (mplContestPct >= 10 && winRate < 48.5) {
+    metaSignal = 'pro_staple';
+  } else if (isSkillCap && winRate < 48.0 && (pickRate >= 5 || mplContestPct >= 6)) {
+    metaSignal = 'high_skill';
+  } else if (pickRate < 4.5 && winRate >= 51.0) {
+    metaSignal = 'sleeper_counter';
+  }
+
+  return {
+    tier,
+    powerIndex: mpi,
+    metaSignal,
+  };
 }
 
 async function fetchGmsRank(url, bigrank, campType = '0') {
@@ -124,7 +289,7 @@ async function fetchGmsRank(url, bigrank, campType = '0') {
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'User-Agent': 'DraftSense-MLBB-Sync/2.0',
+      'User-Agent': 'DraftSense-MLBB-Sync/2.1',
     },
     body: JSON.stringify({
       pageSize: 200,
@@ -174,47 +339,61 @@ async function fetchGmsRank(url, bigrank, campType = '0') {
   return { map, byHeroNumId, latestUpdated, count: records.length };
 }
 
-async function fetchJsonSafe(label, url) {
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'DraftSense-MLBB-Sync/2.0' },
-    });
-    if (!res.ok) {
+async function fetchJsonSafe(label, url, retries = 3) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'DraftSense-MLBB-Sync/2.1' },
+      });
+      if (res.ok) return await res.json();
+      if (attempt < retries && (res.status >= 500 || res.status === 429)) {
+        await new Promise((r) => setTimeout(r, 1100 * (attempt + 1)));
+        continue;
+      }
       console.warn(`[WARN] ${label} returned HTTP ${res.status} — skipping gracefully.`);
       return null;
+    } catch (err) {
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 1100 * (attempt + 1)));
+        continue;
+      }
+      console.warn(`[WARN] ${label} failed (${err.message}) — skipping gracefully.`);
+      return null;
     }
-    return await res.json();
-  } catch (err) {
-    console.warn(`[WARN] ${label} failed (${err.message}) — skipping gracefully.`);
-    return null;
   }
+  return null;
 }
 
 const dataset = JSON.parse(fs.readFileSync(META_PATH, 'utf8'));
 const heroIdSet = new Set(dataset.heroes.map((h) => h.id));
 
-console.log('Fetching multi-source live MLBB APIs...');
+console.log('Fetching multi-source live MLBB APIs (Moonton GMS + 4 MPL Tournament Regions)...');
 const [
   gmsGlory7dCounters,
   gmsGlory7dSynergies,
   gmsGlory1d,
   gmsMythic7d,
   gmsLegend7d,
-  mplPh,
-  mplKh,
-  mplIdPools,
-  mplKhPools,
 ] = await Promise.all([
   fetchGmsRank(GMS_7D_URL, 9, 0), // camp_type=0 -> enemy matchups (counters)
   fetchGmsRank(GMS_7D_URL, 9, 1), // camp_type=1 -> teammate matchups (synergies)
   fetchGmsRank(GMS_1D_URL, 9, 0), // 1-day post-patch Mythical Glory+
   fetchGmsRank(GMS_7D_URL, 8, 0), // Mythic
   fetchGmsRank(GMS_7D_URL, 7, 0), // Legend
-  fetchJsonSafe('MPL PH S18 Heroes', RONE_MPL_PH_HEROES),
-  fetchJsonSafe('MPL KH Heroes', RONE_MPL_KH_HEROES),
-  fetchJsonSafe('MPL ID Hero Pools', RONE_MPL_ID_POOLS),
-  fetchJsonSafe('MPL KH Hero Pools', RONE_MPL_KH_POOLS),
 ]);
+
+// Fetch Rone Arena MPL endpoints sequentially with polite spacing so Cloudflare Worker never throttles!
+const mplId = await fetchJsonSafe('MPL ID Heroes', RONE_MPL_ID_HEROES);
+await new Promise((r) => setTimeout(r, 300));
+const mplPh = await fetchJsonSafe('MPL PH Heroes', RONE_MPL_PH_HEROES);
+await new Promise((r) => setTimeout(r, 300));
+const mplMy = await fetchJsonSafe('MPL MY Heroes', RONE_MPL_MY_HEROES);
+await new Promise((r) => setTimeout(r, 300));
+const mplKh = await fetchJsonSafe('MPL KH Heroes', RONE_MPL_KH_HEROES);
+await new Promise((r) => setTimeout(r, 300));
+const mplIdPools = await fetchJsonSafe('MPL ID Hero Pools', RONE_MPL_ID_POOLS);
+await new Promise((r) => setTimeout(r, 300));
+const mplKhPools = await fetchJsonSafe('MPL KH Hero Pools', RONE_MPL_KH_POOLS);
 
 // Build heroNumId -> dataset heroId lookup for live pairwise counters/synergies
 const numIdToHeroId = new Map();
@@ -223,8 +402,8 @@ for (const [numId, normName] of gmsGlory7dCounters.byHeroNumId.entries()) {
   if (hid) numIdToHeroId.set(numId, hid);
 }
 
-// Aggregate live MPL tournament stats across MPL PH S18 + MPL KH + MPL ID Player Pools!
-const mplAgg = new Map(); // heroId -> { picks, bans, wins, totalGamesDenom, mplLanes }
+// Aggregate live MPL tournament stats across ALL 4 MPL REGIONS (ID + PH + MY + KH)!
+const mplAgg = new Map(); // heroId -> { picks, bans, wins, mplLanes }
 function ensureMpl(hid) {
   if (!mplAgg.has(hid)) {
     mplAgg.set(hid, { picks: 0, bans: 0, wins: 0, mplLanes: {} });
@@ -232,11 +411,18 @@ function ensureMpl(hid) {
   return mplAgg.get(hid);
 }
 
-let phTotalGames = 0;
-if (Array.isArray(mplPh?.heroes)) {
-  const totalPicksPh = mplPh.heroes.reduce((s, h) => s + Number(h.picks || 0), 0);
-  phTotalGames = Math.max(1, Math.round(totalPicksPh / 10));
-  for (const row of mplPh.heroes) {
+const regionGames = [];
+for (const [label, payload] of [
+  ['ID', mplId],
+  ['PH', mplPh],
+  ['MY', mplMy],
+  ['KH', mplKh],
+]) {
+  if (!Array.isArray(payload?.heroes)) continue;
+  const totalPicksReg = payload.heroes.reduce((s, h) => s + Number(h.picks || 0), 0);
+  const games = Math.max(1, Math.round(totalPicksReg / 10));
+  regionGames.push({ label, games });
+  for (const row of payload.heroes) {
     const hid = resolveHeroId(row?.hero?.name, heroIdSet);
     if (!hid) continue;
     const agg = ensureMpl(hid);
@@ -246,21 +432,32 @@ if (Array.isArray(mplPh?.heroes)) {
   }
 }
 
-let khTotalGames = 0;
-if (Array.isArray(mplKh?.heroes)) {
-  const totalPicksKh = mplKh.heroes.reduce((s, h) => s + Number(h.picks || 0), 0);
-  khTotalGames = Math.max(1, Math.round(totalPicksKh / 10));
-  for (const row of mplKh.heroes) {
-    const hid = resolveHeroId(row?.hero?.name, heroIdSet);
-    if (!hid) continue;
-    const agg = ensureMpl(hid);
-    agg.picks += Number(row.picks || 0);
-    agg.bans += Number(row.bans || 0);
-    agg.wins += Number(row.wins || 0);
+// Fallback: if MPL ID hero stats endpoint returned 503, recover MPL ID picks/wins from mplIdPools!
+const hasIdHeroes = regionGames.some((r) => r.label === 'ID');
+if (!hasIdHeroes && Array.isArray(mplIdPools?.players)) {
+  let poolPicksTotal = 0;
+  for (const pl of mplIdPools.players) {
+    for (const entry of pl.heroes || []) {
+      const hid = resolveHeroId(entry?.hero?.name, heroIdSet);
+      if (!hid) continue;
+      const p = Number(entry.picks || 0);
+      if (p <= 0) continue;
+      poolPicksTotal += p;
+      const wr = Number(entry.win_rate || 50);
+      const agg = ensureMpl(hid);
+      agg.picks += p;
+      agg.wins += Math.round(p * (wr / 100));
+    }
+  }
+  if (poolPicksTotal > 0) {
+    regionGames.push({ label: 'ID(Pools)', games: Math.max(1, Math.round(poolPicksTotal / 10)) });
   }
 }
 
-const totalMplGames = Math.max(1, phTotalGames + khTotalGames);
+const totalMplGames = Math.max(
+  1,
+  regionGames.reduce((sum, r) => sum + r.games, 0)
+);
 
 // Aggregate role-specific pro picks from MPL ID + MPL KH Player Hero Pools!
 for (const poolSource of [mplIdPools, mplKhPools]) {
@@ -287,6 +484,7 @@ for (const poolSource of [mplIdPools, mplKhPools]) {
 let syncedGlory = 0;
 let syncedMpl = 0;
 const mgTierDist = { SS: 0, S: 0, A: 0, B: 0, Trap: 0 };
+const lmTierDist = { SS: 0, S: 0, A: 0, B: 0, Trap: 0 };
 const proTierDist = { SS: 0, S: 0, A: 0, B: 0, Trap: 0 };
 
 for (const hero of dataset.heroes) {
@@ -297,6 +495,38 @@ for (const hero of dataset.heroes) {
   const m7 = keys.map((k) => gmsMythic7d.map.get(k)).find(Boolean);
   const l7 = keys.map((k) => gmsLegend7d.map.get(k)).find(Boolean);
 
+  // Attach official Season 42 · Patch 2.2.23 / 2.2.16a / 2.2.16 balance & revamp tags first
+  const pInfo = PATCH_2_2_23_NOTES[hero.id];
+  if (pInfo) {
+    hero.patchStatus = pInfo.status;
+    hero.patchNote = pInfo.note;
+  } else {
+    delete hero.patchStatus;
+    delete hero.patchNote;
+  }
+
+  // Precompute live 4-region MPL metrics so EVERY bracket can incorporate tournament authority!
+  const mpl = mplAgg.get(hero.id);
+  const mplPicks = mpl ? mpl.picks : 0;
+  const mplBans = mpl ? mpl.bans : 0;
+  const mplWins = mpl ? mpl.wins : 0;
+  const mplContested = mplPicks + mplBans;
+  const mplPickPct = Math.min(95, (mplPicks / totalMplGames) * 100);
+  const mplBanPct = Math.min(95, (mplBans / totalMplGames) * 100);
+  const mplContestPct = Math.min(100, mplPickPct + mplBanPct);
+  const mplRawWr = mplPicks > 0 ? (mplWins / mplPicks) * 100 : 50.0;
+
+  let delta1d;
+  if (g7 && g1) {
+    const rawDelta = Number((g1.winRate - g7.winRate).toFixed(2));
+    if (Math.abs(rawDelta) >= 0.15) {
+      delta1d = rawDelta;
+      hero.trend1dDelta = rawDelta;
+    } else {
+      delete hero.trend1dDelta;
+    }
+  }
+
   if (g7) {
     syncedGlory++;
     // Blend 65% 7-day stability + 35% 1-day post-patch freshness when 1d is available
@@ -304,20 +534,28 @@ for (const hero of dataset.heroes) {
     const livePr = g1 ? Number((g7.pickRate * 0.65 + g1.pickRate * 0.35).toFixed(2)) : g7.pickRate;
     const liveBr = g1 ? Number((g7.banRate * 0.65 + g1.banRate * 0.35).toFixed(2)) : g7.banRate;
 
-    const mgTier = calculateTier(liveWr, livePr, liveBr, 'mythical_glory');
-    mgTierDist[mgTier]++;
+    const mgEval = evaluateUnifiedHeroRating({
+      heroId: hero.id,
+      winRate: liveWr,
+      pickRate: livePr,
+      banRate: liveBr,
+      bracket: 'mythical_glory',
+      mplContestPct,
+      mplBanPct,
+      mplPicks,
+      mplRawWr,
+      trend1dDelta: delta1d,
+      patchStatus: hero.patchStatus,
+    });
+    mgTierDist[mgEval.tier]++;
     hero.stats.mythical_glory = {
       winRate: liveWr,
       pickRate: livePr,
       banRate: liveBr,
-      tier: mgTier,
+      tier: mgEval.tier,
+      powerIndex: mgEval.powerIndex,
+      ...(mgEval.metaSignal ? { metaSignal: mgEval.metaSignal } : {}),
     };
-
-    if (g1) {
-      const delta1d = Number((g1.winRate - g7.winRate).toFixed(2));
-      if (Math.abs(delta1d) >= 0.15) hero.trend1dDelta = delta1d;
-      else delete hero.trend1dDelta;
-    }
 
     // Refresh live empirical pairwise counters (camp_type=0) & time-curve from GMS 7d
     const empCounters = { ...(hero.empiricalCounters || {}) };
@@ -362,44 +600,67 @@ for (const hero of dataset.heroes) {
     if (g7.avatarUrl && !hero.avatarUrl) hero.avatarUrl = g7.avatarUrl;
   }
 
-  // Update Legend / Mythic bracket directly from live GMS Mythic (8) + Legend (7)
+  // Update Legend / Mythic bracket directly from live GMS Mythic (8) + Legend (7) + MPL authority
   if (m7 || l7) {
     const wr = m7 && l7 ? Number((m7.winRate * 0.55 + l7.winRate * 0.45).toFixed(2)) : (m7 ?? l7).winRate;
     const pr = m7 && l7 ? Number((m7.pickRate * 0.55 + l7.pickRate * 0.45).toFixed(2)) : (m7 ?? l7).pickRate;
     const br = m7 && l7 ? Number((m7.banRate * 0.55 + l7.banRate * 0.45).toFixed(2)) : (m7 ?? l7).banRate;
+    const lmEval = evaluateUnifiedHeroRating({
+      heroId: hero.id,
+      winRate: wr,
+      pickRate: pr,
+      banRate: br,
+      bracket: 'legend_mythic',
+      mplContestPct,
+      mplBanPct,
+      mplPicks,
+      mplRawWr,
+      trend1dDelta: delta1d,
+      patchStatus: hero.patchStatus,
+    });
+    lmTierDist[lmEval.tier]++;
     hero.stats.legend_mythic = {
       winRate: wr,
       pickRate: pr,
       banRate: br,
-      tier: calculateTier(wr, pr, br, 'legend_mythic'),
+      tier: lmEval.tier,
+      powerIndex: lmEval.powerIndex,
+      ...(lmEval.metaSignal ? { metaSignal: lmEval.metaSignal } : {}),
     };
   }
 
-  // Build TRUE live Pro / Tournament stats from real MPL PH S18 + MPL KH + MPL ID data!
-  const mpl = mplAgg.get(hero.id);
+  // Build TRUE live Pro / Tournament stats from ALL 4 MPL Regions (ID + PH + MY + KH)!
   const mg = hero.stats.mythical_glory;
-  const mplContested = mpl ? mpl.picks + mpl.bans : 0;
-
   if (mpl && mplContested >= 1) {
     syncedMpl++;
-    const mplPickPct = Math.min(95, (mpl.picks / totalMplGames) * 100);
-    const mplBanPct = Math.min(95, (mpl.bans / totalMplGames) * 100);
-    const mplContestPct = Math.min(100, mplPickPct + mplBanPct);
-    const rawMplWr = mpl.picks > 0 ? (mpl.wins / mpl.picks) * 100 : mg.winRate;
-    // Shrink small-sample MPL win rates (<12 games) cleanly toward Glory+ WR so 1-0 (100%) never breaks scoring
-    const mplConf = Math.min(1, mpl.picks / 14);
-    const proWr = Number((rawMplWr * mplConf + mg.winRate * (1 - mplConf)).toFixed(2));
-    // Blend 75% live MPL pick/ban rates + 25% Glory+ when MPL presence is meaningful
-    const proPr = Number((mplPickPct * 0.78 + mg.pickRate * 0.22).toFixed(2));
-    const proBr = Number((mplBanPct * 0.78 + mg.banRate * 0.22).toFixed(2));
-    const proTier = calculateTier(proWr, proPr, proBr, 'pro_meta');
-    proTierDist[proTier]++;
+    // Empirical Bayes shrink of MPL win rate toward Glory+ WR when MPL sample is small (<18 picks)
+    const mplConf = mplPicks / (mplPicks + 14);
+    const proWr = Number((mplRawWr * mplConf + mg.winRate * (1 - mplConf)).toFixed(2));
+    // Blend 82% live 4-region MPL pick/ban rates + 18% Glory+ for post-patch freshness
+    const proPr = Number((mplPickPct * 0.82 + mg.pickRate * 0.18).toFixed(2));
+    const proBr = Number((mplBanPct * 0.82 + mg.banRate * 0.18).toFixed(2));
+    const proEval = evaluateUnifiedHeroRating({
+      heroId: hero.id,
+      winRate: proWr,
+      pickRate: proPr,
+      banRate: proBr,
+      bracket: 'pro_meta',
+      mplContestPct,
+      mplBanPct,
+      mplPicks,
+      mplRawWr,
+      trend1dDelta: delta1d,
+      patchStatus: hero.patchStatus,
+    });
+    proTierDist[proEval.tier]++;
 
     hero.stats.pro_meta = {
       winRate: proWr,
       pickRate: proPr,
       banRate: proBr,
-      tier: proTier,
+      tier: proEval.tier,
+      powerIndex: proEval.powerIndex,
+      ...(proEval.metaSignal ? { metaSignal: proEval.metaSignal } : {}),
     };
 
     const mplLanesClean = {};
@@ -409,60 +670,93 @@ for (const hero of dataset.heroes) {
         winRate: Number(((obj.weightedWins / obj.picks) * 100).toFixed(1)),
       };
     }
+    // Preserve previous full MPL ID+KH role-pool breakdown if MPL ID Pools transiently 500s
+    const hasFreshIdPools = Boolean(mplIdPools && Array.isArray(mplIdPools.players));
+    const prevLanes = hero.proTournament?.mplLanes;
+    const finalMplLanes = hasFreshIdPools
+      ? Object.keys(mplLanesClean).length > 0
+        ? mplLanesClean
+        : undefined
+      : prevLanes && Object.keys(prevLanes).length > 0
+        ? prevLanes
+        : Object.keys(mplLanesClean).length > 0
+          ? mplLanesClean
+          : undefined;
 
     hero.proTournament = {
-      picks: mpl.picks,
-      bans: mpl.bans,
-      winRate: Number(rawMplWr.toFixed(1)),
+      picks: mplPicks,
+      bans: mplBans,
+      winRate: Number(mplRawWr.toFixed(1)),
       contestRate: Number(mplContestPct.toFixed(1)),
-      ...(Object.keys(mplLanesClean).length > 0 ? { mplLanes: mplLanesClean } : {}),
+      totalGames: totalMplGames,
+      ...(finalMplLanes ? { mplLanes: finalMplLanes } : {}),
     };
   } else {
-    // Unpicked in current MPL split -> reflect live Glory+ WR damped for zero pro contest
-    const proWr = Number(Math.max(45.5, mg.winRate - 1.4).toFixed(2));
-    const proPr = Number((mg.pickRate * 0.18).toFixed(2));
-    const proBr = Number((mg.banRate * 0.22).toFixed(2));
-    const proTier = calculateTier(proWr, proPr, proBr, 'pro_meta');
-    proTierDist[proTier]++;
-    hero.stats.pro_meta = { winRate: proWr, pickRate: proPr, banRate: proBr, tier: proTier };
+    // Unpicked in 698 live MPL games -> damped from live Glory+ WR
+    const proWr = Number(Math.max(44.5, mg.winRate - 1.5).toFixed(2));
+    const proPr = Number((mg.pickRate * 0.14).toFixed(2));
+    const proBr = Number((mg.banRate * 0.18).toFixed(2));
+    const proEval = evaluateUnifiedHeroRating({
+      heroId: hero.id,
+      winRate: proWr,
+      pickRate: proPr,
+      banRate: proBr,
+      bracket: 'pro_meta',
+      mplContestPct: 0,
+      mplBanPct: 0,
+      mplPicks: 0,
+      mplRawWr: 50,
+      trend1dDelta: delta1d,
+      patchStatus: hero.patchStatus,
+    });
+    proTierDist[proEval.tier]++;
+    hero.stats.pro_meta = {
+      winRate: proWr,
+      pickRate: proPr,
+      banRate: proBr,
+      tier: proEval.tier,
+      powerIndex: proEval.powerIndex,
+      ...(proEval.metaSignal ? { metaSignal: proEval.metaSignal } : {}),
+    };
     delete hero.proTournament;
-  }
-
-  // Attach official Season 42 · Patch 2.2.23 / 2.2.16a / 2.2.16 balance & revamp tags
-  const pInfo = PATCH_2_2_23_NOTES[hero.id];
-  if (pInfo) {
-    hero.patchStatus = pInfo.status;
-    hero.patchNote = pInfo.note;
-  } else {
-    delete hero.patchStatus;
-    delete hero.patchNote;
   }
 }
 
 const syncDate = new Date().toISOString().slice(0, 10);
-dataset.schemaVersion = '1.4.0';
+const regionSummary = regionGames.map((r) => `MPL ${r.label} (${r.games}g)`).join(' / ');
+dataset.schemaVersion = '1.5.0';
 dataset.patchVersion = 'Season 42 · Patch 2.2.23 · All 133 Heroes';
 dataset.lastUpdated = syncDate;
-dataset.source = `Multi-API Live Sync (${syncDate}): Moonton Official GMS (1d + 7d Glory/Mythic/Legend) + Rone Arena Live MPL PH S18 (${phTotalGames}g) / MPL KH (${khTotalGames}g) / MPL ID Role Pools + Patch 2.2.23 Notes`;
+dataset.source = `Multi-API Live Sync (${syncDate}): Moonton GMS (1d + 7d Glory/Mythic/Legend) + Rone Arena ${totalMplGames} Pro Games [${regionSummary}] + ID/KH Pro Role Pools + Patch 2.2.23`;
 
 fs.writeFileSync(META_PATH, JSON.stringify(dataset, null, 2) + '\n', 'utf8');
 
-console.log(`\n=== MULTI-API SYNC COMPLETE ===`);
-console.log(`Glory+ Synced: ${syncedGlory}/${dataset.heroes.length} | Live MPL Tournament Heroes: ${syncedMpl}/${dataset.heroes.length} (PH=${phTotalGames}g, KH=${khTotalGames}g)`);
+console.log(`\n=== MULTI-API UNIFIED MPI SYNC COMPLETE ===`);
+console.log(
+  `Glory+ Synced: ${syncedGlory}/${dataset.heroes.length} | Live MPL Heroes: ${syncedMpl}/${dataset.heroes.length} across ${totalMplGames} pro games (${regionSummary})`
+);
 console.log('MG+ Tiers:', mgTierDist);
+console.log('Legend/Mythic Tiers:', lmTierDist);
 console.log('Pro/MPL Tiers:', proTierDist);
-console.log('\nTop 10 MG+ (by Contest = Pick+Ban):');
-for (const h of [...dataset.heroes]
-  .sort((a, b) => (b.stats.mythical_glory.pickRate + b.stats.mythical_glory.banRate) - (a.stats.mythical_glory.pickRate + a.stats.mythical_glory.banRate))
-  .slice(0, 10)) {
+
+console.log('\nClean MG+ True Trap Picks (Overpicked Low-WR & Zero Pro Backing):');
+for (const h of dataset.heroes
+  .filter((x) => x.stats.mythical_glory.tier === 'Trap')
+  .sort((a, b) => b.stats.mythical_glory.pickRate - a.stats.mythical_glory.pickRate)) {
   const s = h.stats.mythical_glory;
-  console.log(`  ${h.name.padEnd(14)} ${s.tier.padEnd(4)} WR=${s.winRate}%  PR=${s.pickRate}%  BR=${s.banRate}%  1dΔ=${h.trend1dDelta ?? 0}%  ${h.patchStatus ? `[${h.patchStatus.toUpperCase()}]` : ''}`);
+  console.log(
+    `  ${h.name.padEnd(14)} WR=${s.winRate}%  PR=${s.pickRate}%  BR=${s.banRate}%  MPI=${s.powerIndex}  MPL=${h.proTournament?.contestRate ?? 0}%`
+  );
 }
-console.log('\nTop 10 MPL Pro Meta (by Contest):');
-for (const h of [...dataset.heroes]
-  .sort((a, b) => (b.stats.pro_meta.pickRate + b.stats.pro_meta.banRate) - (a.stats.pro_meta.pickRate + a.stats.pro_meta.banRate))
-  .slice(0, 10)) {
-  const s = h.stats.pro_meta;
+
+console.log('\nKey Pro/Skill Staples Check (Previously Misclassified!):');
+for (const id of ['chou', 'fanny', 'valentina', 'gatotkaca', 'mathilda', 'esmeralda', 'kimmy', 'tigreal', 'granger', 'minotaur', 'atlas', 'freya', 'hirara', 'masha', 'franco', 'zilong', 'nana']) {
+  const h = dataset.heroes.find((x) => x.id === id);
+  if (!h) continue;
+  const mg = h.stats.mythical_glory;
+  const pr = h.stats.pro_meta;
   const pt = h.proTournament;
-  console.log(`  ${h.name.padEnd(14)} ${s.tier.padEnd(4)} WR=${s.winRate}%  PR=${s.pickRate}%  BR=${s.banRate}%  MPL=${pt ? `${pt.picks}P/${pt.bans}B (${pt.contestRate}%)` : '0'}`);
+  console.log(
+    `  ${h.name.padEnd(12)} MG:${mg.tier.padEnd(4)} MPI=${String(mg.powerIndex).padEnd(4)} (${mg.metaSignal ?? '-'}) | PRO:${pr.tier.padEnd(4)} MPI=${String(pr.powerIndex).padEnd(4)} | MPL=${pt ? `${pt.picks}P/${pt.bans}B (${pt.contestRate}%, ${pt.winRate}%WR)` : '0%'}`
+  );
 }

@@ -49,7 +49,15 @@ interface HeroPoolProps {
 const ROLES: HeroRole[] = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
 const TIER_ORDER: Record<Tier, number> = { SS: 0, S: 1, A: 2, B: 3, Trap: 4 };
 
-type SortMode = 'laneFit' | 'recommended' | 'tier' | 'winRate' | 'banRate' | 'name';
+type SortMode =
+  | 'laneFit'
+  | 'recommended'
+  | 'tier'
+  | 'mpi'
+  | 'mplContest'
+  | 'winRate'
+  | 'banRate'
+  | 'name';
 
 export const HeroPool: React.FC<HeroPoolProps> = ({
   heroes,
@@ -162,6 +170,15 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         const rb = recRankMap.get(b.id)?.rec.totalScore ?? -1;
         if (ra !== rb) return rb - ra;
       }
+      if (sortBy === 'mpi') {
+        return (sb.powerIndex ?? sb.winRate) - (sa.powerIndex ?? sa.winRate);
+      }
+      if (sortBy === 'mplContest') {
+        const ma = a.proTournament?.contestRate ?? 0;
+        const mb = b.proTournament?.contestRate ?? 0;
+        if (mb !== ma) return mb - ma;
+        return (sb.powerIndex ?? sb.winRate) - (sa.powerIndex ?? sa.winRate);
+      }
       if (sortBy === 'winRate') {
         return sb.winRate - sa.winRate;
       }
@@ -171,9 +188,11 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       if (sortBy === 'name') {
         return a.name.localeCompare(b.name);
       }
-      // Default 'tier': sort by Tier, then Win Rate
+      // Default 'tier': sort by Clean Tier, then Unified MPI Power Index, then Win Rate
       const td = TIER_ORDER[sa.tier] - TIER_ORDER[sb.tier];
       if (td !== 0) return td;
+      const mpiDiff = (sb.powerIndex ?? sb.winRate) - (sa.powerIndex ?? sa.winRate);
+      if (Math.abs(mpiDiff) > 0.05) return mpiDiff;
       return sb.winRate - sa.winRate;
     });
   }, [
@@ -561,7 +580,13 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                 className="bg-transparent text-xs font-semibold text-slate-200 focus:outline-none cursor-pointer"
               >
                 <option value="tier" className="bg-[#121826]">
-                  Sort: Meta Tier
+                  Sort: Meta Tier (MPI)
+                </option>
+                <option value="mpi" className="bg-[#121826]">
+                  Sort: Unified MPI Power
+                </option>
+                <option value="mplContest" className="bg-[#121826]">
+                  Sort: MPL Pro % (698g)
                 </option>
                 <option value="laneFit" className="bg-[#121826]">
                   Sort: Lane Fit %
@@ -599,6 +624,12 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           const recInfo = isPicking ? recRankMap.get(hero.id) : undefined;
           const laneCompat = evalLane ? compatMap.get(hero.id) : undefined;
 
+          const mplContest = hero.proTournament?.contestRate ?? 0;
+          const mplSummary = hero.proTournament
+            ? `MPL: ${hero.proTournament.picks}P/${hero.proTournament.bans}B (${hero.proTournament.contestRate}% C, ${hero.proTournament.winRate}% WR)`
+            : 'MPL: 0% contested';
+          const mpiText = typeof st.powerIndex === 'number' ? `MPI ${st.powerIndex}/100` : '';
+
           return (
             <button
               key={hero.id}
@@ -607,8 +638,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               onClick={() => onSelectHero(hero.id)}
               title={
                 laneCompat && evalLane
-                  ? `${hero.name} in ${evalLane}: ${laneCompat.compatibilityPct}% Compatibility (${laneCompat.tierLabel}) — ${laneCompat.proNote}`
-                  : undefined
+                  ? `${hero.name} in ${evalLane}: ${laneCompat.compatibilityPct}% (${laneCompat.tierLabel}) · ${mpiText} · ${mplSummary} — ${laneCompat.proNote}`
+                  : `${hero.name} · ${mpiText} · WR ${st.winRate.toFixed(1)}% / PR ${st.pickRate.toFixed(1)}% / BR ${st.banRate.toFixed(1)}% · ${mplSummary}`
               }
               className={`relative text-left rounded-xl p-2.5 border transition-all flex flex-col justify-between ${
                 unavailable
@@ -633,11 +664,19 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                 </div>
               )}
 
-              {/* Trap Pick Ribbon */}
+              {/* True Overpicked Trap Pick Ribbon (Low WR + Zero Pro/Ban Backing) */}
               {!recInfo && trap && !unavailable && (
                 <div className="flex items-center gap-1 mb-1.5 px-1.5 py-0.5 rounded bg-[#FF2A5F]/18 border border-[#FF2A5F]/45 text-[9.5px] font-bold text-[#FF2A5F]">
                   <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
-                  TRAP PICK (&lt;46% WR)
+                  TRAP (LOW WR · 0% PRO)
+                </div>
+              )}
+
+              {/* Pro-Staple / Skill-Cap Ribbon (prevents confusion when MPL staple has low pub WR!) */}
+              {!recInfo && !trap && st.metaSignal === 'pro_staple' && !unavailable && (
+                <div className="flex items-center justify-between gap-1 mb-1.5 px-1.5 py-0.5 rounded bg-violet-500/18 border border-violet-400/45 text-[9.5px] font-bold text-violet-200">
+                  <span>MPL PRO STAPLE</span>
+                  <span className="font-mono-num">{Math.round(mplContest)}% C</span>
                 </div>
               )}
 
@@ -655,6 +694,14 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                     >
                       {DAMAGE_BADGE[hero.damageType].short}
                     </span>
+                    {mplContest >= 12 && (
+                      <span
+                        title={mplSummary}
+                        className="text-[8.5px] font-mono-num font-bold px-1 py-0.5 rounded border bg-violet-500/15 text-violet-200 border-violet-400/35"
+                      >
+                        MPL {Math.round(mplContest)}%
+                      </span>
+                    )}
                     {hero.patchStatus && (
                       <span
                         title={hero.patchNote}
@@ -720,17 +767,37 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                     ))}
                   </div>
                 )}
-                <span
-                  className={`font-mono-num font-bold shrink-0 ${
-                    st.winRate >= 53
-                      ? 'text-[#10B981]'
-                      : st.winRate < 46
-                        ? 'text-[#FF2A5F]'
-                        : 'text-slate-200'
-                  }`}
-                >
-                  {st.winRate.toFixed(1)}%
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0 font-mono-num">
+                  {typeof st.powerIndex === 'number' && (
+                    <span
+                      title={`Unified MPI ${st.powerIndex}/100 (Ranked Bayesian WR + Demand Quality + 698-Game MPL Meta)`}
+                      className={`text-[9.5px] font-bold ${
+                        st.powerIndex >= 74
+                          ? 'text-[#00E5FF]'
+                          : st.powerIndex >= 58
+                            ? 'text-slate-300'
+                            : trap
+                              ? 'text-[#FF2A5F]'
+                              : 'text-slate-400'
+                      }`}
+                    >
+                      P{Math.round(st.powerIndex)}
+                    </span>
+                  )}
+                  <span
+                    className={`font-bold ${
+                      st.winRate >= 53
+                        ? 'text-[#10B981]'
+                        : trap
+                          ? 'text-[#FF2A5F]'
+                          : st.winRate < 46
+                            ? 'text-amber-300'
+                            : 'text-slate-200'
+                    }`}
+                  >
+                    {st.winRate.toFixed(1)}%
+                  </span>
+                </div>
               </div>
 
               {/* Picked / Banned Status Stamp */}

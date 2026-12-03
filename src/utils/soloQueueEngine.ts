@@ -497,11 +497,16 @@ export function getSoloQRecommendations(params: {
           : -(84 - laneCompat.compatibilityPct) * 0.36;
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
-    // Preserve authentic off-meta surgical counter-drafting even when a counter hero is B-tier or out of raw meta!
+    // Preserve authentic off-meta & sleeper surgical counter-drafting even when a counter has lower pick volume!
+    const metaSig = candidate.stats[bracket].metaSignal;
     const isSurgicalOffMetaCounter =
       countersMatched.length >= 1 &&
       counterScore >= 72 &&
-      (candidate.stats[bracket].tier === 'B' || candidate.stats[bracket].tier === 'A' || trap);
+      (candidate.stats[bracket].tier === 'B' ||
+        candidate.stats[bracket].tier === 'A' ||
+        metaSig === 'sleeper_counter' ||
+        metaSig === 'pro_staple' ||
+        trap);
     const surgicalCounterLift = isSurgicalOffMetaCounter
       ? clamp(Math.round((counterScore - 64) * 0.45), 4, 14)
       : 0;
@@ -562,8 +567,16 @@ export function getSoloQRecommendations(params: {
       reasons.push(`Synergy w/ ${allySynergies.slice(0, 2).join(', ')}`);
     }
     const tier = candidate.stats[bracket].tier;
-    if (reasons.length < 2 && (tier === 'SS' || tier === 'S')) {
-      reasons.push(`${tier}-Tier (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`);
+    const mplContest = candidate.proTournament?.contestRate ?? 0;
+    if (reasons.length < 3 && candidate.stats[bracket].metaSignal === 'pro_staple' && mplContest >= 12) {
+      reasons.push(`MPL Pro Staple (${Math.round(mplContest)}% C)`);
+    } else if (reasons.length < 2 && (tier === 'SS' || tier === 'S')) {
+      const mpi = candidate.stats[bracket].powerIndex;
+      reasons.push(
+        mpi
+          ? `${tier}-Tier · MPI ${Math.round(mpi)} (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`
+          : `${tier}-Tier (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`
+      );
     }
     if (reasons.length === 0) {
       reasons.push(`${laneCompat.compatibilityPct}% ${effectiveLane} fit`);

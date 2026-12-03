@@ -43,13 +43,19 @@ export function clamp(value: number, min: number, max: number): number {
 
 export function isTrapPick(hero: Hero, bracket: RankBracket): boolean {
   const s = hero.stats[bracket];
-  return s.winRate < 46.0 || s.tier === 'Trap';
+  if (s.tier === 'Trap') return true;
+  // Clean Trap rule: only flag genuinely low-WR picks that ALSO lack MPL tournament backing & ban respect!
+  const mplContest = hero.proTournament?.contestRate ?? 0;
+  return s.winRate < 45.8 && s.banRate < 4.5 && mplContest < 8.0;
 }
 
 /**
- * Evaluates a single hero's normalized Base Meta Strength (0-100)
- * in the selected rank bracket, accounting for win rate, tier, draft presence,
- * and whether the hero is assigned to a viable lane.
+ * Evaluates a single hero's normalized Base Meta Strength (0-100) using our
+ * Unified Multi-Signal Power Index (MPI):
+ *   - Empirical Bayes shrunk Win Rate (eliminates tiny-sample 1-trick mirages)
+ *   - Clean Pick/Ban Demand Quality (penalizes unvalidated high-PR/low-WR pub bait, rewards ban respect)
+ *   - Live 4-Region MPL Tournament Authority (698 pro games across ID/PH/MY/KH!)
+ *   - Fresh 1-day post-patch momentum & All-Lane Compatibility %
  */
 export function getHeroMetaScore(
   hero: Hero,
@@ -57,34 +63,38 @@ export function getHeroMetaScore(
   assignedLane?: Lane
 ): number {
   const stats = hero.stats[bracket];
-  // Bayesian volume shrinkage: prevent tiny-sample (<4% presence) one-tricks from falsely beating
-  // 50-90% contested Patch 2.2.23 meta titans, while still rewarding high win rate + high contest!
-  const contest = stats.pickRate + stats.banRate;
-  const volumeWeight = Math.min(1, (stats.pickRate + stats.banRate * 0.6) / 18);
-  const shrunkWr = 50 + (stats.winRate - 50) * (0.48 + 0.52 * volumeWeight);
-
-  // Win rate mapped so 50% = 68, 55% = 94, 45% = 42, 41% = 22
-  const wrScore = clamp(68 + (shrunkWr - 50) * 5.2, 20, 100);
   const tierScore = TIER_BASE_SCORE[stats.tier];
-  // Contest bonus rewards genuinely contested meta staples (pick% + ban%)
-  const presenceBonus =
-    stats.winRate >= 47.5 || stats.banRate >= 35
-      ? clamp((stats.banRate * 0.55 + stats.pickRate * 0.45) * 0.16, 0, 10)
-      : -4;
 
-  // Fresh Patch 2.2.23 1-day post-patch momentum micro-signal (clamped ±2 pts)
-  const trendAdj =
-    typeof hero.trend1dDelta === 'number' ? clamp(hero.trend1dDelta * 1.4, -2.0, 2.0) : 0;
-
-  let combined = wrScore * 0.54 + tierScore * 0.46 + presenceBonus + trendAdj + (contest >= 65 ? 2 : 0);
+  let combined: number;
+  if (typeof stats.powerIndex === 'number' && Number.isFinite(stats.powerIndex)) {
+    // Use precomputed Unified Multi-Signal Power Index (fuses Bayesian WR + Demand + 698-Game MPL + Momentum)
+    combined = stats.powerIndex * 0.72 + tierScore * 0.28;
+  } else {
+    // Dynamic fallback computation matching the exact Unified MPI formula
+    const effectiveVol = stats.pickRate + stats.banRate * 0.65;
+    const volWeight = effectiveVol / (effectiveVol + (bracket === 'pro_meta' ? 10 : 7.0));
+    const shrunkWr = 50 + (stats.winRate - 50) * (0.28 + 0.72 * volWeight);
+    const wrScore = clamp(62 + (shrunkWr - 50) * 6.5, 18, 99);
+    const mplContest = hero.proTournament?.contestRate ?? 0;
+    const mplAuthority =
+      mplContest > 0 ? clamp(34 + 7.2 * Math.log2(1 + mplContest), 24, 96) : 32;
+    const mplWeight = bracket === 'pro_meta' ? 0.52 : bracket === 'mythical_glory' ? 0.2 : 0.12;
+    const trendAdj =
+      typeof hero.trend1dDelta === 'number' ? clamp(hero.trend1dDelta * 1.1, -2.2, 2.2) : 0;
+    combined =
+      wrScore * (0.58 - mplWeight * 0.45) +
+      tierScore * 0.34 +
+      mplAuthority * mplWeight +
+      trendAdj;
+  }
 
   if (assignedLane) {
     // Every hero CAN play every lane — scored smoothly via live MPL Tournament Flex & Kit Compatibility %!
     const compat = getHeroLaneCompatibility(hero, assignedLane, bracket);
     if (compat.compatibilityPct >= 90) {
-      combined += 1.5;
+      combined += 1.8;
     } else if (compat.compatibilityPct >= 82) {
-      combined += compat.isTournamentFlex ? 0.5 : 0;
+      combined += compat.isTournamentFlex ? 0.8 : 0;
     } else if (compat.compatibilityPct >= 70) {
       combined -= (82 - compat.compatibilityPct) * 0.25;
     } else {
@@ -1120,11 +1130,16 @@ export function getTopRecommendations(
     }
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
-    // Preserve authentic off-meta surgical counter-drafting! (e.g. Diggie/Lolita/Phoveus/Baxia/Franco/Esmeralda)
+    // Preserve authentic off-meta & sleeper surgical counter-drafting! (e.g. Diggie/Lolita/Phoveus/Baxia/Esmeralda)
+    const metaSig = candidate.stats[bracket].metaSignal;
     const isSurgicalOffMetaCounter =
       countersMatched.length >= 1 &&
       counterScore >= 72 &&
-      (candidate.stats[bracket].tier === 'B' || candidate.stats[bracket].tier === 'A' || trap);
+      (candidate.stats[bracket].tier === 'B' ||
+        candidate.stats[bracket].tier === 'A' ||
+        metaSig === 'sleeper_counter' ||
+        metaSig === 'pro_staple' ||
+        trap);
     const surgicalCounterLift = isSurgicalOffMetaCounter
       ? clamp(Math.round((counterScore - 64) * 0.42), 4, 13)
       : 0;
@@ -1174,8 +1189,16 @@ export function getTopRecommendations(
       reasons.push(`Synergy w/ ${allySynergies.slice(0, 2).join(', ')}`);
     }
     const tier = candidate.stats[bracket].tier;
-    if (reasons.length < 2 && (tier === 'SS' || tier === 'S')) {
-      reasons.push(`${tier}-Tier (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`);
+    const mplContest = candidate.proTournament?.contestRate ?? 0;
+    if (reasons.length < 3 && candidate.stats[bracket].metaSignal === 'pro_staple' && mplContest >= 12) {
+      reasons.push(`MPL Pro Staple (${Math.round(mplContest)}% C)`);
+    } else if (reasons.length < 2 && (tier === 'SS' || tier === 'S')) {
+      const mpi = candidate.stats[bracket].powerIndex;
+      reasons.push(
+        mpi
+          ? `${tier}-Tier · MPI ${Math.round(mpi)} (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`
+          : `${tier}-Tier (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`
+      );
     }
     if (reasons.length === 0) {
       reasons.push(`${laneCompat.compatibilityPct}% ${targetLane} fit`);
@@ -1274,7 +1297,17 @@ export function getSmartBanRecommendations(params: {
 
   const scored: SmartBanRecommendation[] = available.map((candidate) => {
     const st = candidate.stats[bracket];
-    const basePriority = st.banRate * 1.05 + Math.max(0, st.winRate - 49.5) * 4.2;
+    const mplGames = candidate.proTournament?.totalGames ?? 698;
+    const mplBanRate = candidate.proTournament
+      ? (candidate.proTournament.bans / Math.max(1, mplGames)) * 100
+      : 0;
+    const mplWeight = bracket === 'pro_meta' ? 0.55 : bracket === 'mythical_glory' ? 0.24 : 0.12;
+    const mpiBonus = typeof st.powerIndex === 'number' ? Math.max(0, st.powerIndex - 62) * 0.45 : 0;
+    const basePriority =
+      st.banRate * 1.0 +
+      mplBanRate * mplWeight +
+      Math.max(0, st.winRate - 49.5) * 3.8 +
+      mpiBonus;
 
     // Check if candidate empirically hard-counters our locked Allies
     let allyThreatBonus = 0;
