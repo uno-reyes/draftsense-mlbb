@@ -3,6 +3,7 @@ import type {
   Hero,
   Lane,
   PickOrder,
+  PlayerProfile,
   RankBracket,
   SoloQBanSuggestion,
   SoloQPickContext,
@@ -18,6 +19,7 @@ import {
   getHeroMetaScore,
   isTrapPick,
 } from './draftCalculator';
+import { getPersonalMasteryModifier } from './playerProfile';
 
 /**
  * Standard MLBB Ranked / Tournament Snake Draft Order (1-2-2-2-2-1):
@@ -143,7 +145,13 @@ function computeBlindSafety(
   const openThreats: { name: string; danger: number }[] = [];
   const bannedCounters: string[] = [];
 
-  for (const counterId of candidate.weakAgainst) {
+  // Combine curated weakAgainst + live empirical Moonton GMS hard counters (delta <= -1.8%)
+  const counterIds = new Set<string>(candidate.weakAgainst);
+  for (const [oppId, delta] of Object.entries(candidate.empiricalCounters ?? {})) {
+    if (delta <= -1.8) counterIds.add(oppId);
+  }
+
+  for (const counterId of counterIds) {
     const counterHero = heroMap.get(counterId);
     if (!counterHero) continue;
 
@@ -156,9 +164,11 @@ function computeBlindSafety(
     }
 
     const st = counterHero.stats[bracket];
+    const empDrop = candidate.empiricalCounters?.[counterId];
+    const empWeight = typeof empDrop === 'number' && empDrop < 0 ? Math.abs(empDrop) * 2.2 : 5.5;
     // Meta-viable open counters are far more dangerous than unplayed 43% WR heroes
-    const viability = st.winRate >= 50 ? 1.15 : st.winRate >= 47 ? 0.85 : 0.45;
-    const danger = (6 + st.pickRate * 0.35) * viability;
+    const viability = st.winRate >= 50 ? 1.18 : st.winRate >= 47 ? 0.85 : 0.45;
+    const danger = (empWeight + st.pickRate * 0.35) * viability;
     openThreats.push({ name: counterHero.name, danger });
   }
 
@@ -217,6 +227,7 @@ export function getSoloQRecommendations(params: {
   heroes: Hero[];
   bracket: RankBracket;
   limit?: number;
+  playerProfile?: PlayerProfile | null;
 }): { context: SoloQPickContext; recommendations: SoloQRecommendation[] } {
   const {
     side,
@@ -228,6 +239,7 @@ export function getSoloQRecommendations(params: {
     heroes,
     bracket,
     limit = 6,
+    playerProfile,
   } = params;
 
   const context = getSoloQPickContext(side, pickOrder);
@@ -380,8 +392,9 @@ export function getSoloQRecommendations(params: {
         carryScore * 0.1;
     }
 
+    const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
     const trapPenalty = trap ? 28 : 0;
-    const totalScore = clamp(Math.round(weighted - trapPenalty), 1, 99);
+    const totalScore = clamp(Math.round(weighted + mastery.scoreDelta - trapPenalty), 1, 99);
 
     // Verdict label
     let verdict: SoloQVerdict = 'Meta Staple';
@@ -398,6 +411,9 @@ export function getSoloQRecommendations(params: {
     }
 
     const reasons: string[] = [];
+    if (mastery.badgeText) {
+      reasons.push(mastery.badgeText);
+    }
     if (countersMatched.length > 0) {
       reasons.push(`Counters ${countersMatched.slice(0, 2).join(', ')}`);
     }

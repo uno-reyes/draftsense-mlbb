@@ -1,6 +1,8 @@
 import type {
   BuildItemRecommendation,
   DraftSlot,
+  EarlyComponentRush,
+  EmblemTalentSet,
   Hero,
   HeroBuildPlan,
   Lane,
@@ -259,6 +261,275 @@ function chooseBattleSpellAndEmblem(
         ? 'Mage Emblem · Agility + Bargain Hunter + Impure Rage'
         : 'Marksman Emblem · Swift + Weapons Master + Weakness Finder',
   };
+}
+
+function buildEmblemTalentSet(
+  hero: Hero,
+  lane: Lane,
+  threats: ThreatProfile
+): EmblemTalentSet {
+  const highEnemyBurst =
+    threats.magicBurstHeroes.length + threats.physSkillBurstHeroes.length >= 2;
+  const highEnemyTanks = threats.tankyHeroes.length >= 2;
+
+  if (lane === 'Jungle') {
+    const isTankJgl = hero.roles[0] === 'Tank' || hero.attributes.frontline >= 80;
+    const isMagicJgl = hero.damageType === 'Magic';
+    const emblemName = isTankJgl
+      ? 'Tank Emblem'
+      : isMagicJgl
+        ? 'Mage Emblem'
+        : 'Assassin Emblem';
+    const tier1 = isTankJgl
+      ? 'Vitality (+225 HP)'
+      : hero.attributes.mobility >= 80
+        ? 'Agility (+4% MS)'
+        : 'Rupture (+5 Adaptive Pen)';
+    const tier2 = 'Seasoned Hunter (+15% Turtle/Lord Dmg)';
+    const tier3 = isTankJgl
+      ? 'Concussive Blast (HP-scaling AoE)'
+      : hero.roles.includes('Assassin')
+        ? 'Killing Spree (Heal + MS on Kill)'
+        : 'Lethal Ignition (Combo Burn)';
+    return {
+      emblemName,
+      tier1Talent: tier1,
+      tier2Talent: tier2,
+      tier3Talent: tier3,
+      reason:
+        'Seasoned Hunter cuts Lv.4 clear by ~6s and boosts 2:00 Turtle & 8:00 Lord Retribution secure.',
+      jungleClearDeltaSec: -6,
+      riverMsBonus: tier1.startsWith('Agility') ? 14 : 0,
+      clashPowerBonus: 9,
+    };
+  }
+
+  if (lane === 'Roam') {
+    const isHealer = hero.tags.includes('Healer');
+    const emblemName = isHealer ? 'Support Emblem' : 'Tank Emblem';
+    const tier1 = isHealer ? 'Agility (+4% MS)' : 'Vitality (+225 HP)';
+    const tier2 =
+      highEnemyBurst && !isHealer
+        ? 'Tenacity (+15 Hybrid DEF <50% HP)'
+        : isHealer
+          ? 'Pull Yourself Together (-15% Spell/Active CD)'
+          : 'Wilderness Blessing (+10% River/Jungle MS)';
+    const tier3 = isHealer
+      ? 'Focusing Mark (+6% Ally Teamfight Dmg)'
+      : 'Concussive Blast (Wave & Brawl AoE)';
+    return {
+      emblemName,
+      tier1Talent: tier1,
+      tier2Talent: tier2,
+      tier3Talent: tier3,
+      reason: tier2.startsWith('Tenacity')
+        ? 'Tenacity prevents getting 100-0 bursted during front-line engages.'
+        : tier2.startsWith('Wilderness')
+          ? 'Wilderness Blessing lets you beat enemy Roam to river bushes 2–3s earlier.'
+          : 'Faster Flask/Spell cooldowns + Focusing Mark amplifies carry burst.',
+      riverMsBonus: tier2.startsWith('Wilderness') ? 26 : tier1.startsWith('Agility') ? 14 : 0,
+      clashPowerBonus: tier2.startsWith('Tenacity') ? 10 : 8,
+    };
+  }
+
+  if (lane === 'EXP') {
+    const isSustain = hero.attributes.sustain >= 76;
+    const emblemName = isSustain ? 'Fighter Emblem' : 'Assassin Emblem';
+    const tier1 = isSustain ? 'Firmness (+6 Hybrid DEF)' : 'Thrill (+16 Adaptive ATK)';
+    const tier2 = highEnemyBurst
+      ? 'Tenacity (+15 Hybrid DEF <50% HP)'
+      : isSustain
+        ? 'Festival of Blood (+Spell Vamp)'
+        : 'Master Assassin (+7% 1v1 Dmg)';
+    const tier3 = isSustain
+      ? 'Brave Smite (5% Max HP Heal on Skill)'
+      : 'Quantum Charge (Basic ATK MS + Heal)';
+    return {
+      emblemName,
+      tier1Talent: tier1,
+      tier2Talent: tier2,
+      tier3Talent: tier3,
+      reason: highEnemyBurst
+        ? 'Tenacity keeps you alive at low HP when diving enemy backline carries.'
+        : 'Maximizes 1v1 lane sustain & 2:00 Turtle zone control.',
+      riverMsBonus: 0,
+      clashPowerBonus: 9,
+    };
+  }
+
+  if (lane === 'Mid') {
+    const roamHeavy =
+      hero.attributes.mobility >= 68 || ['pharsa', 'luo_yi', 'novaria', 'valentina', 'kadita'].includes(hero.id);
+    const tier1 = highEnemyTanks ? 'Rupture (+5 Adaptive Pen)' : 'Agility (+4% MS)';
+    const tier2 = roamHeavy
+      ? 'Wilderness Blessing (+10% River/Jungle MS)'
+      : 'Bargain Hunter (-5% Item Cost)';
+    const tier3 =
+      hero.attributes.burst >= 84
+        ? 'Lethal Ignition (3-Hit Burst Burn)'
+        : 'Impure Rage (+% Max HP Skill Burn)';
+    return {
+      emblemName: 'Mage Emblem',
+      tier1Talent: tier1,
+      tier2Talent: tier2,
+      tier3Talent: tier3,
+      reason: roamHeavy
+        ? 'Wilderness Blessing accelerates side-lane Gold ganks & river bush rotations.'
+        : 'Bargain Hunter hits 2-item Mid power spike ~45s faster before 8:00 Lord.',
+      riverMsBonus: roamHeavy ? 26 : 12,
+      clashPowerBonus: 8,
+    };
+  }
+
+  // Gold Lane
+  const isMagicGold = hero.damageType === 'Magic';
+  const emblemName = isMagicGold ? 'Mage Emblem' : 'Marksman Emblem';
+  const tier1 = isMagicGold ? 'Agility (+4% MS)' : 'Swift (+10% Attack Speed)';
+  const tier2 =
+    threats.diveAssassins.length >= 2
+      ? 'Tenacity (+15 Hybrid DEF <50% HP)'
+      : isMagicGold
+        ? 'Bargain Hunter (-5% Item Cost)'
+        : 'Weapons Master (+5% Extra Item ATK)';
+  const tier3 = isMagicGold
+    ? 'Impure Rage (Skill Burn + Mana)'
+    : hero.attributes.sustainedDps >= 86
+      ? 'Weakness Finder (Slow + ASpd Debuff)'
+      : 'Quantum Charge (Kite MS + Heal)';
+  return {
+    emblemName,
+    tier1Talent: tier1,
+    tier2Talent: tier2,
+    tier3Talent: tier3,
+    reason:
+      threats.diveAssassins.length >= 2
+        ? 'Tenacity buys crucial extra split-seconds to press Flicker / Wind of Nature vs dive.'
+        : 'Accelerates Gold-lane scaling & late-game carry DPS.',
+    riverMsBonus: tier1.startsWith('Agility') ? 12 : 0,
+    clashPowerBonus: 9,
+  };
+}
+
+function chooseEarlyComponentRushes(
+  hero: Hero,
+  lane: Lane,
+  threats: ThreatProfile,
+  items: BuildItemRecommendation[]
+): EarlyComponentRush[] {
+  const rushes: EarlyComponentRush[] = [];
+  const itemNames = new Set(items.map((i) => i.name));
+
+  // 1. Offensive Early Snowball Component (Minute 1:45 - 3:30)
+  if (
+    (itemNames.has('Hunter Strike') || itemNames.has('Blade of the Heptaseas')) &&
+    (lane === 'Jungle' || lane === 'EXP' || hero.roles.includes('Assassin'))
+  ) {
+    rushes.push({
+      itemName: 'Fury Hammer',
+      costGold: 830,
+      buyMinute: '2:00 – 3:15',
+      buildsInto: itemNames.has('Hunter Strike') ? 'Hunter Strike' : 'Blade of the Heptaseas',
+      reason: '+12 flat Physical PEN right at 1st Turtle — melts squishy Lv.4 enemies before armor exists.',
+      triggeredBy: [],
+    });
+  } else if (
+    (itemNames.has('Corrosion Scythe') || itemNames.has('Feather of Heaven')) &&
+    (lane === 'Gold' || lane === 'Jungle')
+  ) {
+    rushes.push({
+      itemName: 'Swift Crossbow',
+      costGold: 1000,
+      buyMinute: '2:15 – 3:45',
+      buildsInto: itemNames.has('Corrosion Scythe') ? 'Corrosion Scythe' : 'Feather of Heaven',
+      reason: 'Huge early attack-speed + on-hit wave & Gold Plate shred spike.',
+      triggeredBy: [],
+    });
+  } else if (
+    (itemNames.has('Clock of Destiny') || itemNames.has('Wishing Lantern')) &&
+    (lane === 'Mid' || hero.damageType === 'Magic')
+  ) {
+    rushes.push({
+      itemName: 'Elegant Gem',
+      costGold: 700,
+      buyMinute: '1:45 – 2:45',
+      buildsInto: itemNames.has('Clock of Destiny') ? 'Clock of Destiny' : 'Wishing Lantern',
+      reason: 'Restores 20% HP & Mana on every level-up — win Mid wave prio without recalling before 2:00 Turtle.',
+      triggeredBy: [],
+    });
+  } else if (lane === 'Jungle' && hero.attributes.frontline >= 80) {
+    rushes.push({
+      itemName: 'Molten Essence',
+      costGold: 800,
+      buyMinute: '2:00 – 3:15',
+      buildsInto: 'Cursed Helmet',
+      reason: 'Accelerates Tank Jungler camp clear speed & adds AoE burn in 2:00 Turtle brawls.',
+      triggeredBy: [],
+    });
+  }
+
+  // 2. Reactive Anti-Burst / Anti-Lane Sub-Item Rush (Minute 2:30 - 4:30)
+  if (
+    threats.magicBurstHeroes.length >= 1 &&
+    (itemNames.has("Athena's Shield") || itemNames.has('Radiant Armor') || lane === 'Roam' || lane === 'EXP')
+  ) {
+    const names = threats.magicBurstHeroes.slice(0, 2).map((h) => h.name);
+    rushes.push({
+      itemName: 'Silence Robe',
+      costGold: 1020,
+      buyMinute: '2:45 – 4:15',
+      buildsInto: itemNames.has('Radiant Armor') ? 'Radiant Armor' : "Athena's Shield",
+      reason: `Instant +540 HP & +23 Magic DEF shuts down ${names.join(' & ')} Lv.4 one-shot combos before full item completes.`,
+      triggeredBy: names,
+    });
+  }
+
+  if (
+    threats.physSkillBurstHeroes.length >= 1 &&
+    (itemNames.has('Antique Cuirass') || lane === 'EXP' || lane === 'Roam' || lane === 'Gold')
+  ) {
+    const names = threats.physSkillBurstHeroes.slice(0, 2).map((h) => h.name);
+    rushes.push({
+      itemName: 'Dreadnaught Armor',
+      costGold: 730,
+      buyMinute: '2:30 – 4:00',
+      buildsInto: 'Antique Cuirass',
+      reason: `Cheap 730g passive cuts enemy physical skill ATK by up to 12% vs ${names.join(' & ')}!`,
+      triggeredBy: names,
+    });
+  }
+
+  if (
+    (threats.sustainHeroes.length >= 1 || threats.attackSpeedCritHeroes.length >= 1) &&
+    itemNames.has('Dominance Ice')
+  ) {
+    const names = threats.sustainHeroes
+      .concat(threats.attackSpeedCritHeroes)
+      .slice(0, 2)
+      .map((h) => h.name);
+    rushes.push({
+      itemName: 'Black Ice Shield',
+      costGold: 880,
+      buyMinute: '2:45 – 4:30',
+      buildsInto: 'Dominance Ice',
+      reason: `Early armor + attack-speed slow aura stabilizes lanes vs ${names.join(' & ')}.`,
+      triggeredBy: names,
+    });
+  } else if (
+    rushes.length < 2 &&
+    (lane === 'Gold' || lane === 'EXP') &&
+    threats.attackSpeedCritHeroes.length + threats.physSkillBurstHeroes.length >= 2
+  ) {
+    rushes.push({
+      itemName: 'Steel Legplates',
+      costGold: 530,
+      buyMinute: '1:45 – 3:00',
+      buildsInto: 'Blade Armor / Brute Force',
+      reason: '+35 cheap Physical DEF lets you trade aggressively and survive early 3:30 Gold dives.',
+      triggeredBy: threats.physSkillBurstHeroes.concat(threats.attackSpeedCritHeroes).slice(0, 2).map((h) => h.name),
+    });
+  }
+
+  return rushes.slice(0, 2);
 }
 
 /**
@@ -841,6 +1112,11 @@ export function buildHeroPlan(params: {
       ? `Rush ${items.find((i) => ['Dominance Ice', 'Glowing Wand', 'Sea Halberd'].includes(i.name))?.name ?? 'Anti-Heal'} by 6 mins before enemy sustain takes over.`
       : `Spike around ${items[1]?.name} + ${items[2]?.name} (approx. 6–8 mins) to control Turtle/Mid pressure.`;
 
+  const finalItems = items.slice(0, 6);
+  const emblemSet = buildEmblemTalentSet(hero, lane, threats);
+  const earlyComponentRushes = chooseEarlyComponentRushes(hero, lane, threats, finalItems);
+  const structuredEmblemLabel = `${emblemSet.emblemName} · ${emblemSet.tier1Talent.split(' (')[0]} + ${emblemSet.tier2Talent.split(' (')[0]} + ${emblemSet.tier3Talent.split(' (')[0]}`;
+
   return {
     hero,
     side,
@@ -848,8 +1124,10 @@ export function buildHeroPlan(params: {
     isUserHero,
     battleSpell: spell,
     battleSpellReason: spellReason,
-    emblem,
-    items: items.slice(0, 6),
+    emblem: structuredEmblemLabel || emblem,
+    emblemSet,
+    earlyComponentRushes,
+    items: finalItems,
     playstyleNote,
   };
 }

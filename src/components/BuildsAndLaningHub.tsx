@@ -800,6 +800,61 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                     </div>
                   </div>
 
+                  {/* Structured MLBB Emblem + 3-Tier Talents Strip */}
+                  {plan.emblemSet && (
+                    <div className="mt-2.5 rounded-lg bg-[#090E1A] border border-violet-500/30 px-2.5 py-2 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-violet-300">
+                          {plan.emblemSet.emblemName}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1 text-[9.5px]">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-200 border border-slate-700">
+                            T1: {plan.emblemSet.tier1Talent.split(' (')[0]}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-500/35 font-semibold">
+                            T2: {plan.emblemSet.tier2Talent.split(' (')[0]}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-violet-500/18 text-violet-200 border border-violet-400/40 font-semibold">
+                            T3: {plan.emblemSet.tier3Talent.split(' (')[0]}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-slate-400 leading-snug">
+                        {plan.emblemSet.reason}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Minute 2:00 - 4:30 Early Sub-Item Component Rushes */}
+                  {plan.earlyComponentRushes && plan.earlyComponentRushes.length > 0 && (
+                    <div className="mt-2 rounded-lg bg-[#F5B700]/[0.06] border border-[#F5B700]/35 px-2.5 py-2 space-y-1.5">
+                      <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#F5B700]">
+                        Early Component Rush (Min 2:00 – 4:30)
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {plan.earlyComponentRushes.map((rush) => (
+                          <div
+                            key={`${plan.hero.id}-rush-${rush.itemName}`}
+                            className="rounded-md bg-[#0B101D] border border-slate-800 px-2 py-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-1 text-[10.5px]">
+                              <span className="font-bold text-amber-200">
+                                {rush.itemName}
+                              </span>
+                              <span className="font-mono-num text-[9.5px] text-emerald-300 font-bold">
+                                {rush.costGold}g · {rush.buyMinute}
+                              </span>
+                            </div>
+                            <div className="text-[9.5px] text-slate-400 leading-snug mt-0.5">
+                              {rush.reason}{' '}
+                              <span className="text-slate-500">(→ {rush.buildsInto})</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* 6-Item Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2.5">
                     {plan.items.map((item, idx) => (

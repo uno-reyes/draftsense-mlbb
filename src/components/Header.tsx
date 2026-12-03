@@ -12,6 +12,7 @@ import {
   Sparkles,
   Swords,
   User,
+  UserCheck,
   Users,
   Zap,
 } from 'lucide-react';
@@ -30,6 +31,9 @@ interface HeaderProps {
   onReset: () => void;
   onShareDraft: () => void;
   shareCopied: boolean;
+  onOpenProfile: () => void;
+  poolCount: number;
+  loggedMatchCount: number;
   onOpenAISettings: () => void;
   hasGeminiKey: boolean;
   lastUpdated: string;
@@ -50,6 +54,9 @@ export const Header: React.FC<HeaderProps> = ({
   onReset,
   onShareDraft,
   shareCopied,
+  onOpenProfile,
+  poolCount,
+  loggedMatchCount,
   onOpenAISettings,
   hasGeminiKey,
   lastUpdated,
@@ -198,6 +205,22 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               ))}
             </div>
+
+            {/* My Hero Pool & Match Calibration Modal Button */}
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#121826] border border-[#F5B700]/45 text-[#F5B700] hover:bg-[#F5B700]/15 transition-colors cursor-pointer"
+              title="Set your Main/Comfort/Avoid heroes & log match results for personal win-rate calibration"
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">My Pool</span>
+              {(poolCount > 0 || loggedMatchCount > 0) && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#F5B700]/20 text-[10px] font-mono-num">
+                  {poolCount > 0 ? poolCount : `${loggedMatchCount}g`}
+                </span>
+              )}
+            </button>
 
             {/* Quick Test / Auto-Fill Meta CTA */}
             <button

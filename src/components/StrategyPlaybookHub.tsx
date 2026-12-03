@@ -47,6 +47,7 @@ import type {
   MapBackgroundMode,
   MapCoordinate,
   MapVariantId,
+  MatchPowerCurve,
   TeamSide,
   TurretStance,
   WavePriorityState,
@@ -73,6 +74,7 @@ import {
 import { generateCombinedBuildAnalysis } from '../utils/buildEngine';
 import { exportPlaybookSnapshotPng } from '../utils/playbookShare';
 import { TacticalMapBoard } from './TacticalMapBoard';
+import { MatchPowerCurveCard } from './MatchPowerCurveCard';
 import { HeroAvatar, LANE_COLORS, LaneIcon } from './HeroAvatar';
 
 interface StrategyPlaybookHubProps {
@@ -82,6 +84,7 @@ interface StrategyPlaybookHubProps {
   allySide: TeamSide;
   userSlotIndex: number | null;
   blueWinProb: number;
+  powerCurve?: MatchPowerCurve;
   initialSimState?: InitialStrategySimState | null;
   onQuickFill: () => void;
   onCopyShareLink: (simState: InitialStrategySimState) => Promise<boolean>;
@@ -111,6 +114,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   allySide,
   userSlotIndex,
   blueWinProb,
+  powerCurve,
   initialSimState,
   onQuickFill,
   onCopyShareLink,
@@ -879,6 +883,18 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Live Synced 0:00 -> 18:00 Moonton Win-Probability Power-Spike Curve */}
+      {powerCurve && hasDrafted && (
+        <MatchPowerCurveCard
+          curve={powerCurve}
+          activeTimeSec={timeSec}
+          onSelectMinute={(minute) => {
+            setPlayback('paused');
+            setTimeSec(minute * 60);
+          }}
+        />
+      )}
 
       {/* VOD Match Clock, Slow-Rewind, Scrubber & Tactical Layer Controls */}
       <section className="hud-panel rounded-xl p-3.5 border border-[#00E5FF]/30 space-y-3">

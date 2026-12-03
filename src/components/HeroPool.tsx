@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -7,6 +7,7 @@ import {
   Filter,
   Search,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 import type {
   ActiveTarget,
@@ -15,6 +16,7 @@ import type {
   Lane,
   PickRecommendation,
   RankBracket,
+  SmartBanRecommendation,
   Tier,
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
@@ -37,6 +39,8 @@ interface HeroPoolProps {
   bannedHeroIds: Set<string>;
   recommendations: PickRecommendation[];
   banRecommendations: Hero[];
+  smartBans?: SmartBanRecommendation[];
+  blueFirstPickTip?: string | null;
   onSelectHero: (heroId: string) => void;
 }
 
@@ -54,6 +58,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   bannedHeroIds,
   recommendations,
   banRecommendations,
+  smartBans = [],
+  blueFirstPickTip = null,
   onSelectHero,
 }) => {
   const [search, setSearch] = useState('');
@@ -61,6 +67,30 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   const [roleFilter, setRoleFilter] = useState<HeroRole | 'ALL'>('ALL');
   const [sortBy, setSortBy] = useState<SortMode>('tier');
   const [hideTraps, setHideTraps] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Speed-Draft Hotkey: Press '/' anywhere in Arena to focus instant hero search!
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const recRankMap = useMemo(() => {
     const map = new Map<string, { rank: number; rec: PickRecommendation }>();
@@ -120,6 +150,29 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   const isBanning = activeTarget?.type === 'ban';
   const isPicking = activeTarget?.type === 'pick';
 
+  // Speed-Draft top available instant-lock candidate when typing in search box
+  const firstAvailableMatch = useMemo(() => {
+    if (!search.trim() || !activeTarget) return null;
+    return (
+      filteredHeroes.find(
+        (h) => !pickedHeroIds.has(h.id) && !bannedHeroIds.has(h.id)
+      ) ?? null
+    );
+  }, [search, activeTarget, filteredHeroes, pickedHeroIds, bannedHeroIds]);
+
+  const handleSpeedDraftSubmit = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && firstAvailableMatch && activeTarget) {
+      e.preventDefault();
+      onSelectHero(firstAvailableMatch.id);
+      setSearch('');
+    } else if (e.key === 'Escape') {
+      setSearch('');
+      searchInputRef.current?.blur();
+    }
+  };
+
+  const activeStageLabel = recommendations[0]?.pickStageLabel;
+
   return (
     <section className="hud-panel rounded-xl p-4 sm:p-5 space-y-4" aria-label="MLBB Hero Pool">
       {/* Top 5 Smart Pick or Ban Recommendations Strip */}
@@ -132,7 +185,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Crown className="w-4 h-4 text-[#F5B700]" />
               <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white">
                 Top 5 Recommended Picks —{' '}
@@ -144,9 +197,14 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   {activeTarget.side === 'blue' ? 'Blue' : 'Red'} {activeLane}
                 </span>
               </h3>
+              {activeStageLabel && (
+                <span className="px-2 py-0.5 rounded-md bg-[#F5B700]/15 border border-[#F5B700]/45 text-[10px] font-bold uppercase tracking-wider text-[#F5B700]">
+                  {activeStageLabel}
+                </span>
+              )}
             </div>
             <span className="text-[11px] text-slate-400">
-              Ranked by Patch Meta + Enemy Counters + Missing Team Needs
+              Live Moonton GMS Counters + Pick-Order Blind Safety + My Pool
             </span>
           </div>
 
@@ -176,11 +234,23 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                           {rec.totalScore}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-1 mt-0.5">
                         <TierBadge tier={st.tier} compact />
                         <span className="text-[10px] font-mono-num text-slate-300">
-                          {st.winRate.toFixed(1)}% WR
+                          {st.winRate.toFixed(1)}%
                         </span>
+                        {rec.empiricalEdgePct !== undefined && Math.abs(rec.empiricalEdgePct) >= 0.5 && (
+                          <span
+                            className={`text-[9.5px] font-mono-num font-bold px-1 rounded ${
+                              rec.empiricalEdgePct > 0
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-[#FF2A5F]/20 text-rose-300'
+                            }`}
+                          >
+                            GMS {rec.empiricalEdgePct > 0 ? '+' : ''}
+                            {rec.empiricalEdgePct}%
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -188,7 +258,11 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                     {rec.reasons.slice(0, 2).map((reason) => (
                       <span
                         key={reason}
-                        className="text-[9.5px] leading-tight px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-200 border border-slate-700/80 truncate max-w-full"
+                        className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded border truncate max-w-full ${
+                          reason.startsWith('★')
+                            ? 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/45 font-bold'
+                            : 'bg-slate-800/90 text-slate-200 border-slate-700/80'
+                        }`}
                       >
                         {reason}
                       </span>
@@ -201,13 +275,13 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         </div>
       )}
 
-      {isBanning && banRecommendations.length > 0 && (
-        <div className="rounded-xl p-3.5 border border-[#FF2A5F]/40 bg-[#FF2A5F]/[0.06]">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+      {isBanning && (smartBans.length > 0 || banRecommendations.length > 0) && (
+        <div className="rounded-xl p-3.5 border border-[#FF2A5F]/40 bg-[#FF2A5F]/[0.06] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Ban className="w-4 h-4 text-[#FF2A5F]" />
               <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white">
-                Top 5 Priority Bans —{' '}
+                Smart Ban Priority —{' '}
                 <span
                   className={
                     activeTarget.side === 'blue' ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
@@ -219,49 +293,103 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               </h3>
             </div>
             <span className="text-[11px] text-slate-400">
-              Highest contested Ban Rate + Win Rate threats in this bracket
+              Factors in Live GMS Ban/WR + Counters to Your Locked Allies &amp; Main Pool
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {banRecommendations.map((hero) => {
-              const st = hero.stats[bracket];
-              return (
-                <button
-                  key={hero.id}
-                  type="button"
-                  onClick={() => onSelectHero(hero.id)}
-                  className="text-left rounded-xl p-2 bg-[#121826]/95 border border-[#FF2A5F]/35 hover:border-[#FF2A5F] transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  <HeroAvatar hero={hero} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-display font-bold text-sm text-white truncate">
-                      {hero.name}
-                    </div>
-                    <div className="text-[10px] font-mono-num text-[#FF2A5F] font-semibold">
-                      {st.banRate.toFixed(1)}% Ban · {st.winRate.toFixed(1)}% WR
-                    </div>
+          {blueFirstPickTip && (
+            <div className="rounded-lg bg-[#00E5FF]/10 border border-[#00E5FF]/35 px-2.5 py-1.5 text-[11px] text-cyan-100 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#00E5FF] shrink-0" />
+              <span>{blueFirstPickTip}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            {(smartBans.length > 0
+              ? smartBans
+              : banRecommendations.map((h) => ({
+                  hero: h,
+                  priorityScore: 80,
+                  category: 'must_ban' as const,
+                  strategyTag: `${h.stats[bracket].tier}-Tier`,
+                  reason: `${h.stats[bracket].banRate.toFixed(1)}% Ban · ${h.stats[bracket].winRate.toFixed(1)}% WR`,
+                  banRate: h.stats[bracket].banRate,
+                  winRate: h.stats[bracket].winRate,
+                }))
+            ).map((sb) => (
+              <button
+                key={sb.hero.id}
+                type="button"
+                onClick={() => onSelectHero(sb.hero.id)}
+                className="text-left rounded-xl p-2 bg-[#121826]/95 border border-[#FF2A5F]/35 hover:border-[#FF2A5F] transition-all flex items-start gap-2 cursor-pointer"
+              >
+                <HeroAvatar hero={sb.hero} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-display font-bold text-sm text-white truncate">
+                      {sb.hero.name}
+                    </span>
+                    <span className="text-[9.5px] font-mono-num text-[#FF2A5F] font-bold shrink-0">
+                      {sb.banRate.toFixed(0)}%B
+                    </span>
                   </div>
-                </button>
-              );
-            })}
+                  <span
+                    className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                      sb.category === 'pool_counter'
+                        ? 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/45'
+                        : sb.category === 'draft_threat'
+                          ? 'bg-rose-500/20 text-rose-200 border-rose-400/50'
+                          : sb.category === 'leave_open_bait'
+                            ? 'bg-cyan-500/15 text-cyan-200 border-cyan-400/45'
+                            : 'bg-slate-800 text-slate-300 border-slate-700'
+                    }`}
+                  >
+                    {sb.strategyTag}
+                  </span>
+                  <div className="text-[9.5px] text-slate-400 truncate mt-0.5">
+                    {sb.reason}
+                  </div>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Search, Lane Filter, Role Filter & Sort Toolbar */}
+      {/* Search (Speed-Draft Mode: '/' to focus, Enter to instant-lock!) */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Search Box */}
-          <div className="relative flex-1 min-w-[220px] max-w-md">
+          {/* Speed-Draft Search Box */}
+          <div className="relative flex-1 min-w-[240px] max-w-lg">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
+              ref={searchInputRef}
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search hero, lane, or trait (e.g. anti-dash, cleanse, tank)..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"
+              onKeyDown={handleSpeedDraftSubmit}
+              placeholder="Speed-Draft: press '/' to search, Enter to lock hero instantly..."
+              className="w-full pl-9 pr-32 py-2 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"
             />
+            {firstAvailableMatch ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectHero(firstAvailableMatch.id);
+                  setSearch('');
+                }}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded bg-[#00E5FF] text-[#0A0E17] text-[10px] font-extrabold hover:brightness-110 cursor-pointer"
+                title="Press Enter to instant-lock"
+              >
+                <Zap className="w-3 h-3 fill-current" />
+                Enter: {firstAvailableMatch.name}
+              </button>
+            ) : (
+              <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-num text-slate-500 pointer-events-none">
+                <kbd className="px-1 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">/</kbd>
+                Speed Draft
+              </span>
+            )}
           </div>
 
           {/* Lane Filter Buttons */}

@@ -3,14 +3,19 @@ import type {
   DraftSlot,
   Hero,
   Lane,
+  MatchPowerCurve,
+  MatchPowerCurvePoint,
   PairwiseMatchup,
   PickRecommendation,
+  PlayerProfile,
   RankBracket,
+  SmartBanRecommendation,
   TeamPillars,
   TeamSide,
   TeamWarning,
   Tier,
 } from '../types/draft';
+import { getPersonalMasteryModifier } from './playerProfile';
 
 const TIER_BASE_SCORE: Record<Tier, number> = {
   SS: 94,
@@ -94,13 +99,14 @@ export function getHeroMetaScore(
 
 interface PairwiseEdge {
   delta: number; // positive favors heroA (Blue), negative favors heroB (Red)
+  empiricalWrDelta: number | null; // exact Moonton GMS empirical WR lift (%) if present
   reason: string;
 }
 
 /**
- * Deterministic pairwise matchup evaluator between Hero A and Hero B.
- * Combines explicit counter lists with systemic MLBB archetype/trait interactions
- * and applies a lane-opponent multiplier when they directly face off.
+ * Deterministic + Empirical Pairwise Matchup Evaluator between Hero A and Hero B.
+ * Prioritizes real live Moonton GMS pairwise win-rate lift (`empiricalCounters`),
+ * smoothly blended with curated direct counters and systemic MLBB trait interactions.
  */
 export function evaluateHeroMatchup(
   heroA: Hero,
@@ -111,24 +117,50 @@ export function evaluateHeroMatchup(
   const reasonsA: string[] = [];
   const reasonsB: string[] = [];
 
+  // 0. Real Live Moonton GMS Empirical Counter WR Delta (highest accuracy signal!)
+  let empiricalWrDelta: number | null = null;
+  const directEmpA = heroA.empiricalCounters?.[heroB.id];
+  const directEmpB = heroB.empiricalCounters?.[heroA.id];
+  if (typeof directEmpA === 'number' && typeof directEmpB === 'number') {
+    empiricalWrDelta = Number(((directEmpA - directEmpB) / 2).toFixed(2));
+  } else if (typeof directEmpA === 'number') {
+    empiricalWrDelta = Number(directEmpA.toFixed(2));
+  } else if (typeof directEmpB === 'number') {
+    empiricalWrDelta = Number((-directEmpB).toFixed(2));
+  }
+
+  if (empiricalWrDelta !== null && Math.abs(empiricalWrDelta) >= 0.4) {
+    // 1% live Moonton WR delta ≈ 3.1 matchup points (e.g. +3.5% WR = +10.85 pts, capped cleanly at ±15.5)
+    const empPoints = clamp(empiricalWrDelta * 3.1, -15.5, 15.5);
+    delta += empPoints;
+    if (empiricalWrDelta > 0) {
+      reasonsA.push(`Live GMS +${empiricalWrDelta.toFixed(1)}% WR counter`);
+    } else {
+      reasonsB.push(`Live GMS +${Math.abs(empiricalWrDelta).toFixed(1)}% WR counter`);
+    }
+  }
+
   const aStrongVsB = heroA.strongAgainst.includes(heroB.id);
   const bWeakVsA = heroB.weakAgainst.includes(heroA.id);
   const bStrongVsA = heroB.strongAgainst.includes(heroA.id);
   const aWeakVsB = heroA.weakAgainst.includes(heroB.id);
 
+  // Avoid double-counting when live empirical data already captured this exact counter pair
+  const curatedScale = empiricalWrDelta !== null ? 0.35 : 1.0;
+
   if (aStrongVsB && bWeakVsA) {
-    delta += 14;
+    delta += 14 * curatedScale;
     reasonsA.push('Hard direct counter');
   } else if (aStrongVsB || bWeakVsA) {
-    delta += 9;
+    delta += 9 * curatedScale;
     reasonsA.push('Direct kit counter');
   }
 
   if (bStrongVsA && aWeakVsB) {
-    delta -= 14;
+    delta -= 14 * curatedScale;
     reasonsB.push('Hard direct counter');
   } else if (bStrongVsA || aWeakVsB) {
-    delta -= 9;
+    delta -= 9 * curatedScale;
     reasonsB.push('Direct kit counter');
   }
 
@@ -214,6 +246,7 @@ export function evaluateHeroMatchup(
 
   return {
     delta: Math.round(delta * 10) / 10,
+    empiricalWrDelta,
     reason: primaryReason,
   };
 }
@@ -437,19 +470,35 @@ export function evaluateTeamComposition(
     (heroes.some((h) => h.tags.includes('High-Mobility')) ? 5 : 0);
   mobilityMacro = clamp(Math.round(mobilityMacro), 16, 100);
 
-  // Intra-team explicit synergy pairs
+  // Intra-team explicit + live empirical Moonton GMS synergy & anti-synergy pairs
   let synergyPairs = 0;
+  let empiricalSynAccum = 0;
   for (let i = 0; i < heroes.length; i++) {
     for (let j = i + 1; j < heroes.length; j++) {
-      if (
-        heroes[i].synergiesWith.includes(heroes[j].id) ||
-        heroes[j].synergiesWith.includes(heroes[i].id)
-      ) {
+      const a = heroes[i];
+      const b = heroes[j];
+      const empA = a.empiricalSynergies?.[b.id];
+      const empB = b.empiricalSynergies?.[a.id];
+      const empPair =
+        typeof empA === 'number' && typeof empB === 'number'
+          ? (empA + empB) / 2
+          : typeof empA === 'number'
+            ? empA
+            : typeof empB === 'number'
+              ? empB
+              : null;
+
+      if (empPair !== null) {
+        // Real Moonton empirical ally synergy lift (+2..+9% WR) or anti-synergy clash (-5..-15% WR)
+        empiricalSynAccum += clamp(empPair * 1.35, -9, 7);
+      }
+
+      if (a.synergiesWith.includes(b.id) || b.synergiesWith.includes(a.id)) {
         synergyPairs += 1;
       }
     }
   }
-  const synergyBonus = clamp(synergyPairs * 2.6, 0, 12);
+  const synergyBonus = clamp(synergyPairs * 2.1 + empiricalSynAccum, -14, 14);
 
   // Duplicate lane role check (e.g., drafting two pure Roams or zero Gold carry)
   const lanesPicked = drafted.map((d) => d.slot.lane);
@@ -527,6 +576,25 @@ export function detectTeamWarnings(
           1
         )}% pick rate) and drags down expected lineup reliability.`,
       });
+    }
+  }
+
+  // Live Moonton GMS Empirical Anti-Synergy Warning (e.g., Double Jungler / Double Healer clash!)
+  for (let i = 0; i < heroes.length; i++) {
+    for (let j = i + 1; j < heroes.length; j++) {
+      const a = heroes[i];
+      const b = heroes[j];
+      const emp = a.empiricalSynergies?.[b.id] ?? b.empiricalSynergies?.[a.id];
+      if (typeof emp === 'number' && emp <= -4.5) {
+        warnings.push({
+          id: `antisyn-${a.id}-${b.id}`,
+          severity: emp <= -7.5 ? 'critical' : 'warning',
+          title: `Anti-Synergy: ${a.name} + ${b.name} (${emp.toFixed(1)}% WR)`,
+          detail: `Live Moonton ranked data shows pairing ${a.name} with ${b.name} drops team win rate by ${Math.abs(
+            emp
+          ).toFixed(1)}% due to overlapping farm/role conflict.`,
+        });
+      }
     }
   }
 
@@ -800,11 +868,11 @@ export function calculateDraftAnalysis(
 }
 
 /**
- * Smart Pick & Counter Recommendation Engine.
- * Evaluates every available hero for a specific empty slot based on:
- *   (a) Patch Meta Strength & Lane Fit
- *   (b) Direct Counter Value against already-picked Enemy Heroes
- *   (c) Missing Team Needs & Teammate Synergies
+ * Smart Pick & Counter Recommendation Engine (Pick-Order + Live Empirical GMS + Personal Pool Aware).
+ * Dynamically adapts scoring weights:
+ *   - Early Blind Slots (0-1 enemies revealed): strongly prioritizes high empirical Blind-Pick Safety & Flex picks
+ *   - Mid Draft (2-3 enemies revealed): balanced Meta + Counter + Synergy + Blind Safety
+ *   - Late Counter Slots (4-5 enemies revealed): doubles weight on Direct Empirical Hard Counters!
  */
 export function getTopRecommendations(
   targetSide: TeamSide,
@@ -815,7 +883,8 @@ export function getTopRecommendations(
   bannedIds: Set<string>,
   heroes: Hero[],
   bracket: RankBracket,
-  limit = 5
+  limit = 5,
+  playerProfile?: PlayerProfile | null
 ): PickRecommendation[] {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
 
@@ -834,6 +903,20 @@ export function getTopRecommendations(
     .filter((s) => s.heroId)
     .map((s) => ({ lane: s.lane, hero: heroMap.get(s.heroId!)! }))
     .filter((x) => Boolean(x.hero));
+
+  const enemiesRevealed = enemyDrafted.length;
+  const pickStage: 'blind_early' | 'mid_draft' | 'late_counter' =
+    enemiesRevealed <= 1
+      ? 'blind_early'
+      : enemiesRevealed <= 3
+        ? 'mid_draft'
+        : 'late_counter';
+  const pickStageLabel =
+    pickStage === 'blind_early'
+      ? 'Blind-Safe Priority'
+      : pickStage === 'mid_draft'
+        ? 'Mid-Draft Flex'
+        : 'Last-Pick Counter';
 
   const baselineComp = evaluateTeamComposition(allySlots, heroMap);
   const needsFrontline =
@@ -856,8 +939,10 @@ export function getTopRecommendations(
     const trap = isTrapPick(candidate, bracket);
     const metaScore = getHeroMetaScore(candidate, bracket, targetLane);
 
-    // Counter value against enemy picks
+    // 1. Live Empirical + Curated Counter Value against enemy picks
     let rawCounter = 0;
+    let empWrSum = 0;
+    let empMatches = 0;
     const countersMatched: string[] = [];
     for (const enemy of enemyDrafted) {
       const edge = evaluateHeroMatchup(
@@ -866,26 +951,67 @@ export function getTopRecommendations(
         enemy.lane === targetLane
       );
       rawCounter += edge.delta;
-      if (edge.delta >= 7) {
+      if (edge.empiricalWrDelta !== null) {
+        empWrSum += edge.empiricalWrDelta;
+        empMatches++;
+      }
+      if (edge.delta >= 6.5) {
         countersMatched.push(enemy.hero.name);
       }
     }
-    const counterScore = clamp(Math.round(50 + rawCounter * 2.2), 10, 100);
+    const counterScore =
+      enemiesRevealed > 0
+        ? clamp(Math.round(50 + rawCounter * 2.25), 10, 100)
+        : 56;
 
-    // Team need & synergy improvement simulation
+    // 2. Empirical Blind-Pick Safety (uses Moonton GMS counter-variance + whether top counters are banned)
+    let blindSafetyScore = candidate.blindPickScore ?? (candidate.lanes.length >= 2 ? 74 : 60);
+    if (pickStage !== 'late_counter') {
+      const empEntries = Object.entries(candidate.empiricalCounters ?? {});
+      const openHardCounters = empEntries.filter(
+        ([oppId, delta]) => delta <= -2.0 && !bannedIds.has(oppId) && !takenIds.has(oppId)
+      );
+      const bannedHardCounters = empEntries.filter(
+        ([oppId, delta]) => delta <= -2.0 && bannedIds.has(oppId)
+      );
+      blindSafetyScore = clamp(
+        Math.round(
+          blindSafetyScore -
+            openHardCounters.length * 4 +
+            Math.min(12, bannedHardCounters.length * 5) +
+            (candidate.lanes.length >= 2 ? 5 : 0)
+        ),
+        22,
+        98
+      );
+    } else {
+      blindSafetyScore = 96;
+    }
+
+    // 3. Team need & empirical ally synergy simulation
     const simulatedSlots = allySlots.map((s) =>
       s.slotIndex === targetSlotIndex ? { ...s, heroId: candidate.id } : s
     );
     const simComp = evaluateTeamComposition(simulatedSlots, heroMap);
     const compGain = simComp.compositeScore - baselineComp.compositeScore;
 
-    const allySynergies = allyHeroes
-      .filter(
-        (ally) =>
-          candidate.synergiesWith.includes(ally.id) ||
-          ally.synergiesWith.includes(candidate.id)
-      )
-      .map((a) => a.name);
+    const allySynergies: string[] = [];
+    let antiSynPenalty = 0;
+    for (const ally of allyHeroes) {
+      const empSyn =
+        candidate.empiricalSynergies?.[ally.id] ?? ally.empiricalSynergies?.[candidate.id];
+      if (typeof empSyn === 'number') {
+        empWrSum += empSyn * 0.6;
+        empMatches++;
+        if (empSyn >= 2.0) allySynergies.push(ally.name);
+        if (empSyn <= -4.5) antiSynPenalty += Math.min(16, Math.abs(empSyn) * 1.4);
+      } else if (
+        candidate.synergiesWith.includes(ally.id) ||
+        ally.synergiesWith.includes(candidate.id)
+      ) {
+        allySynergies.push(ally.name);
+      }
+    }
 
     let gapBonus = 0;
     let fillsGap: string | null = null;
@@ -904,24 +1030,57 @@ export function getTopRecommendations(
     }
 
     const synergyScore = clamp(
-      Math.round(55 + compGain * 1.4 + allySynergies.length * 9 + gapBonus),
-      15,
+      Math.round(55 + compGain * 1.4 + allySynergies.length * 8.5 + gapBonus - antiSynPenalty),
+      12,
       100
     );
 
-    // Weighted total recommendation score (penalize traps so they don't top suggestions)
+    // 4. Dynamic Pick-Order Weighting + Personal Mastery Calibration
+    let weighted = 0;
+    if (pickStage === 'blind_early') {
+      weighted =
+        metaScore * 0.36 +
+        blindSafetyScore * 0.30 +
+        counterScore * 0.12 +
+        synergyScore * 0.22;
+    } else if (pickStage === 'mid_draft') {
+      weighted =
+        metaScore * 0.38 +
+        blindSafetyScore * 0.14 +
+        counterScore * 0.24 +
+        synergyScore * 0.24;
+    } else {
+      weighted =
+        metaScore * 0.28 +
+        blindSafetyScore * 0.04 +
+        counterScore * 0.44 +
+        synergyScore * 0.24;
+    }
+
+    const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
     const trapPenalty = trap ? 28 : 0;
     const totalScore = clamp(
-      Math.round(
-        metaScore * 0.44 + counterScore * 0.3 + synergyScore * 0.26 - trapPenalty
-      ),
+      Math.round(weighted + mastery.scoreDelta - trapPenalty),
       1,
       99
     );
 
+    const empiricalEdgePct =
+      empMatches > 0 ? Number((empWrSum / empMatches).toFixed(1)) : undefined;
+
     const reasons: string[] = [];
+    if (mastery.badgeText) {
+      reasons.push(mastery.badgeText);
+    }
     if (countersMatched.length > 0) {
       reasons.push(`Counters ${countersMatched.slice(0, 2).join(', ')}`);
+    }
+    if (pickStage === 'blind_early' && blindSafetyScore >= 78) {
+      reasons.push(
+        candidate.lanes.length >= 2
+          ? `Safe Blind Flex (${candidate.lanes.slice(0, 2).join('/')})`
+          : `Safe Blind Pick (${blindSafetyScore})`
+      );
     }
     if (fillsGap) {
       reasons.push(fillsGap);
@@ -930,7 +1089,7 @@ export function getTopRecommendations(
       reasons.push(`Synergy w/ ${allySynergies.slice(0, 2).join(', ')}`);
     }
     const tier = candidate.stats[bracket].tier;
-    if (tier === 'SS' || tier === 'S') {
+    if (reasons.length < 2 && (tier === 'SS' || tier === 'S')) {
       reasons.push(`${tier}-Tier (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`);
     }
     if (reasons.length === 0) {
@@ -943,6 +1102,11 @@ export function getTopRecommendations(
       metaScore: Math.round(metaScore),
       counterScore,
       synergyScore,
+      blindSafetyScore,
+      pickStageLabel,
+      empiricalEdgePct,
+      poolStatus: mastery.tag,
+      personalWinRate: mastery.personalWinRate,
       isTrap: trap,
       reasons: reasons.slice(0, 3),
       countersMatched,
@@ -955,7 +1119,173 @@ export function getTopRecommendations(
 }
 
 /**
- * Recommends high-priority bans when a Ban slot is active.
+ * Smart Strategic Ban Recommender:
+ *  - Evaluates live Moonton ban/win priority
+ *  - Protects your personal Hero Pool Mains & already-locked Allies from empirical hard counters
+ *  - Incorporates Blue-side First-Pick "Leave 2 OP Open" strategy so Blue doesn't waste bans!
+ */
+export function getSmartBanRecommendations(params: {
+  banningSide: TeamSide;
+  bannedIds: Set<string>;
+  blueSlots: DraftSlot[];
+  redSlots: DraftSlot[];
+  heroes: Hero[];
+  bracket: RankBracket;
+  playerProfile?: PlayerProfile | null;
+  limit?: number;
+}): {
+  bans: SmartBanRecommendation[];
+  blueFirstPickTip: string | null;
+} {
+  const {
+    banningSide,
+    bannedIds,
+    blueSlots,
+    redSlots,
+    heroes,
+    bracket,
+    playerProfile,
+    limit = 5,
+  } = params;
+
+  const heroMap = new Map(heroes.map((h) => [h.id, h]));
+  const taken = new Set<string>(bannedIds);
+  for (const s of blueSlots) if (s.heroId) taken.add(s.heroId);
+  for (const s of redSlots) if (s.heroId) taken.add(s.heroId);
+
+  const allySlots = banningSide === 'blue' ? blueSlots : redSlots;
+  const lockedAllies = allySlots
+    .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+    .filter((h): h is Hero => Boolean(h));
+
+  // Identify user's personal Main heroes to protect during Ban Phase!
+  const userMains: Hero[] = playerProfile
+    ? Object.values(playerProfile.heroPool)
+        .filter((e) => e.tag === 'main' && !taken.has(e.heroId))
+        .map((e) => heroMap.get(e.heroId))
+        .filter((h): h is Hero => Boolean(h))
+    : [];
+
+  const available = heroes.filter((h) => !taken.has(h.id));
+
+  // Detect Blue First-Pick "Leave 2 OP Open" opportunity (Phase 1 when 0 picks are locked yet)
+  const totalPicks =
+    blueSlots.filter((s) => s.heroId).length + redSlots.filter((s) => s.heroId).length;
+  const openOpMonsters = available.filter(
+    (h) => h.stats[bracket].banRate >= 45 && h.stats[bracket].winRate >= 50.5
+  );
+  let blueFirstPickTip: string | null = null;
+  if (banningSide === 'blue' && totalPicks === 0 && openOpMonsters.length >= 2) {
+    const names = openOpMonsters
+      .sort((a, b) => b.stats[bracket].banRate - a.stats[bracket].banRate)
+      .slice(0, 2)
+      .map((h) => h.name)
+      .join(' & ');
+    blueFirstPickTip = `Blue S1 Tech: ${names} are both open — consider banning counters to your planned S1 rather than removing every OP pick so you guarantee stealing one!`;
+  }
+
+  const scored: SmartBanRecommendation[] = available.map((candidate) => {
+    const st = candidate.stats[bracket];
+    const basePriority = st.banRate * 1.05 + Math.max(0, st.winRate - 49.5) * 4.2;
+
+    // Check if candidate empirically hard-counters our locked Allies
+    let allyThreatBonus = 0;
+    let counteredAllyName: string | null = null;
+    for (const ally of lockedAllies) {
+      const emp = candidate.empiricalCounters?.[ally.id];
+      const staticHit = candidate.strongAgainst.includes(ally.id) || ally.weakAgainst.includes(candidate.id);
+      if (typeof emp === 'number' && emp >= 1.8) {
+        const gain = emp * 7.5;
+        if (gain > allyThreatBonus) {
+          allyThreatBonus = gain;
+          counteredAllyName = `${ally.name} (+${emp.toFixed(1)}% GMS)`;
+        }
+      } else if (staticHit && allyThreatBonus < 12) {
+        allyThreatBonus = 12;
+        counteredAllyName = ally.name;
+      }
+    }
+
+    // Check if candidate empirically hard-counters user's personal Mains
+    let poolCounterBonus = 0;
+    let counteredMainName: string | null = null;
+    for (const mainHero of userMains) {
+      if (mainHero.id === candidate.id) continue;
+      const emp = candidate.empiricalCounters?.[mainHero.id];
+      const staticHit =
+        candidate.strongAgainst.includes(mainHero.id) ||
+        mainHero.weakAgainst.includes(candidate.id);
+      if (typeof emp === 'number' && emp >= 1.8) {
+        const gain = emp * 7.2 + (st.pickRate >= 1.0 ? 6 : 0);
+        if (gain > poolCounterBonus) {
+          poolCounterBonus = gain;
+          counteredMainName = `${mainHero.name} (-${emp.toFixed(1)}% WR)`;
+        }
+      } else if (staticHit && poolCounterBonus < 11) {
+        poolCounterBonus = 11;
+        counteredMainName = mainHero.name;
+      }
+    }
+
+    // Don't recommend banning a hero the user explicitly marked as their own Main!
+    const isUserOwnMain = userMains.some((m) => m.id === candidate.id);
+    const selfMainPenalty = isUserOwnMain ? 38 : 0;
+
+    // Blue FP discount slightly on top-2 OP monsters when 2+ remain open (prefer banning counters!)
+    const isBlueLeaveOpen =
+      banningSide === 'blue' &&
+      totalPicks === 0 &&
+      openOpMonsters.length >= 2 &&
+      st.banRate >= 50 &&
+      allyThreatBonus === 0 &&
+      poolCounterBonus === 0;
+
+    const priorityScore = Math.round(
+      basePriority + allyThreatBonus + poolCounterBonus - selfMainPenalty - (isBlueLeaveOpen ? 8 : 0)
+    );
+
+    let category: SmartBanRecommendation['category'] = 'must_ban';
+    let strategyTag = `${st.tier}-Tier Priority`;
+    let reason = `${st.banRate.toFixed(0)}% ban · ${st.winRate.toFixed(1)}% WR in ${bracket.replace('_', ' ')}`;
+
+    if (counteredAllyName) {
+      category = 'draft_threat';
+      strategyTag = 'Protects Locked Ally';
+      reason = `Hard-counters your ${counteredAllyName}`;
+    } else if (counteredMainName) {
+      category = 'pool_counter';
+      strategyTag = 'Protects Your Main';
+      reason = `Counters your main ${counteredMainName}`;
+    } else if (isBlueLeaveOpen) {
+      category = 'leave_open_bait';
+      strategyTag = 'Blue FP Open Option';
+      reason = `${st.banRate.toFixed(0)}% ban — can leave open if you plan to First-Pick`;
+    } else if (st.banRate >= 50) {
+      category = 'must_ban';
+      strategyTag = 'Meta Permaban';
+      reason = `Massive ${st.banRate.toFixed(0)}% ban presence (${st.winRate.toFixed(1)}% WR)`;
+    }
+
+    return {
+      hero: candidate,
+      priorityScore,
+      category,
+      strategyTag,
+      reason,
+      banRate: st.banRate,
+      winRate: st.winRate,
+    };
+  });
+
+  scored.sort((a, b) => b.priorityScore - a.priorityScore);
+  return {
+    bans: scored.slice(0, limit),
+    blueFirstPickTip,
+  };
+}
+
+/**
+ * Backwards-compatible wrapper returning the Top Ban heroes list.
  */
 export function getTopBanRecommendations(
   bannedIds: Set<string>,
@@ -963,20 +1293,174 @@ export function getTopBanRecommendations(
   redSlots: DraftSlot[],
   heroes: Hero[],
   bracket: RankBracket,
-  limit = 5
+  limit = 5,
+  banningSide: TeamSide = 'blue',
+  playerProfile?: PlayerProfile | null
 ): Hero[] {
-  const taken = new Set<string>(bannedIds);
-  for (const s of blueSlots) if (s.heroId) taken.add(s.heroId);
-  for (const s of redSlots) if (s.heroId) taken.add(s.heroId);
+  return getSmartBanRecommendations({
+    banningSide,
+    bannedIds,
+    blueSlots,
+    redSlots,
+    heroes,
+    bracket,
+    playerProfile,
+    limit,
+  }).bans.map((b) => b.hero);
+}
 
-  return [...heroes]
-    .filter((h) => !taken.has(h.id))
-    .sort((a, b) => {
-      const sa = a.stats[bracket];
-      const sb = b.stats[bracket];
-      const scoreA = sa.banRate * 1.15 + (sa.winRate - 50) * 3.5;
-      const scoreB = sb.banRate * 1.15 + (sb.winRate - 50) * 3.5;
-      return scoreB - scoreA;
-    })
-    .slice(0, limit);
+/**
+ * Computes a live 0:00 -> 18:00 Minute-by-Minute Win-Probability Curve for Blue vs Red
+ * powered by Moonton's REAL GMS time-bucket win rates (`m6, m10, m14, m18`) blended with
+ * hero power spikes and overall draft advantage.
+ */
+export function computeMatchPowerCurve(
+  blueSlots: DraftSlot[],
+  redSlots: DraftSlot[],
+  heroes: Hero[],
+  overallBlueWinProb: number
+): MatchPowerCurve {
+  const heroMap = new Map(heroes.map((h) => [h.id, h]));
+  const blueHeroes = blueSlots
+    .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+    .filter((h): h is Hero => Boolean(h));
+  const redHeroes = redSlots
+    .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+    .filter((h): h is Hero => Boolean(h));
+
+  const minutes: { m: number; label: string }[] = [
+    { m: 0, label: '0:00' },
+    { m: 2, label: '2:00 Turtle' },
+    { m: 4, label: '4:00 Plates' },
+    { m: 6, label: '6:00 Mid' },
+    { m: 8, label: '8:00 Lord' },
+    { m: 10, label: '10:00' },
+    { m: 12, label: '12:00 Enh.' },
+    { m: 14, label: '14:00' },
+    { m: 16, label: '16:00' },
+    { m: 18, label: '18:00 Evo' },
+  ];
+
+  const usesEmpiricalGms = [...blueHeroes, ...redHeroes].some((h) => Boolean(h.timeCurve));
+
+  const heroStrengthAtMinute = (h: Hero, m: number): number => {
+    // 1. Live Moonton GMS time-bucket interpolation (m6, m10, m14, m18)
+    let empWr = 50;
+    if (h.timeCurve) {
+      const tc = h.timeCurve;
+      if (m <= 6) empWr = tc.m6;
+      else if (m <= 10) empWr = tc.m6 + ((tc.m10 - tc.m6) * (m - 6)) / 4;
+      else if (m <= 14) empWr = tc.m10 + ((tc.m14 - tc.m10) * (m - 10)) / 4;
+      else empWr = tc.m14 + ((tc.m18 - tc.m14) * Math.min(4, m - 14)) / 4;
+    }
+
+    // 2. Hero kit power spike curve (early -> mid -> late)
+    const ps = h.powerSpikes;
+    let kitScore = 75;
+    if (m <= 6) {
+      kitScore = ps.early + ((ps.mid - ps.early) * (m / 6)) * 0.35;
+    } else if (m <= 12) {
+      kitScore = ps.mid + ((ps.late - ps.mid) * ((m - 6) / 6)) * 0.45;
+    } else {
+      kitScore = ps.mid * 0.2 + ps.late * 0.8 + (m - 12) * 0.35 * ((ps.late - 75) / 25);
+    }
+
+    // Center kitScore around 50% scale (75 -> 50%, 95 -> 58%, 55 -> 42%)
+    const kitWr = 50 + (kitScore - 75) * 0.42;
+    return h.timeCurve ? empWr * 0.62 + kitWr * 0.38 : kitWr;
+  };
+
+  if (blueHeroes.length === 0 && redHeroes.length === 0) {
+    return {
+      points: minutes.map((x) => ({
+        minute: x.m,
+        blueWinPct: 50,
+        redWinPct: 50,
+        label: x.label,
+      })),
+      bluePeakMinute: 8,
+      bluePeakPct: 50,
+      redPeakMinute: 8,
+      redPeakPct: 50,
+      earlyBluePct: 50,
+      midBluePct: 50,
+      lateBluePct: 50,
+      macroCallout: 'Draft heroes to unlock the live 0:00–18:00 Moonton power-spike win curve.',
+      windowVerdict: 'balanced',
+      usesEmpiricalGms: false,
+    };
+  }
+
+  // Compute raw time-varying Blue edge relative to each team's average across the match
+  const rawEdges = minutes.map(({ m }) => {
+    const bAvg =
+      blueHeroes.length > 0
+        ? blueHeroes.reduce((s, h) => s + heroStrengthAtMinute(h, m), 0) / blueHeroes.length
+        : 50;
+    const rAvg =
+      redHeroes.length > 0
+        ? redHeroes.reduce((s, h) => s + heroStrengthAtMinute(h, m), 0) / redHeroes.length
+        : 50;
+    return bAvg - rAvg;
+  });
+
+  const meanEdge = rawEdges.reduce((a, b) => a + b, 0) / rawEdges.length;
+
+  const points: MatchPowerCurvePoint[] = minutes.map(({ m, label }, idx) => {
+    // Anchor the curve's mean right onto the draft's overallBlueWinProb, letting time-of-game shift smoothly around it!
+    const timeShift = (rawEdges[idx] - meanEdge) * 1.45;
+    const blueWinPct = Number(clamp(overallBlueWinProb + timeShift, 18, 82).toFixed(1));
+    return {
+      minute: m,
+      blueWinPct,
+      redWinPct: Number((100 - blueWinPct).toFixed(1)),
+      label,
+    };
+  });
+
+  const avgSlice = (arr: MatchPowerCurvePoint[]) =>
+    Number((arr.reduce((s, p) => s + p.blueWinPct, 0) / arr.length).toFixed(1));
+
+  const earlyBluePct = avgSlice(points.filter((p) => p.minute <= 6));
+  const midBluePct = avgSlice(points.filter((p) => p.minute >= 6 && p.minute <= 12));
+  const lateBluePct = avgSlice(points.filter((p) => p.minute >= 12));
+
+  const bluePeak = points.reduce((best, p) => (p.blueWinPct > best.blueWinPct ? p : best), points[0]);
+  const redPeak = points.reduce((best, p) => (p.redWinPct > best.redWinPct ? p : best), points[0]);
+
+  const swingLateVsEarly = lateBluePct - earlyBluePct;
+  let windowVerdict: MatchPowerCurve['windowVerdict'] = 'balanced';
+  let macroCallout = '';
+
+  if (swingLateVsEarly <= -4.5) {
+    windowVerdict = 'early_snowball';
+    macroCallout = `Blue peaks early at ${bluePeak.blueWinPct}% (${bluePeak.minute}:00), dropping to ${lateBluePct}% past 12:00 — force 2:00 Turtle + 8:00 Lord and close before 13:00! Red wins if they stall to late game (${redPeak.redWinPct}% at ${redPeak.minute}:00).`;
+  } else if (swingLateVsEarly >= 4.5) {
+    windowVerdict = 'late_scale';
+    macroCallout = `Red spikes early (${(100 - earlyBluePct).toFixed(1)}% at 0–6m), while Blue outscales to ${lateBluePct}% past 12:00 — Blue should trade cross-map safely early & play for Enhanced/Evolved Lord!`;
+  } else if (midBluePct >= earlyBluePct + 2 && midBluePct >= lateBluePct + 2) {
+    windowVerdict = 'mid_spike';
+    macroCallout = `Blue hits maximum power in Mid-Game (${midBluePct}% at 6–12m) — break Mid Outer Turret & force 8:00 First Lord fight before enemy hypercarries finish 5 items.`;
+  } else {
+    windowVerdict = 'balanced';
+    const leader = overallBlueWinProb >= 51 ? 'Blue' : overallBlueWinProb <= 49 ? 'Red' : 'Neither side';
+    macroCallout =
+      leader === 'Neither side'
+        ? `Even scaling curve (${earlyBluePct}% early → ${lateBluePct}% late) — vision control around 2:00 Turtle & 8:00 Lord decides the match.`
+        : `${leader} holds a steady edge across all phases (Blue ${earlyBluePct}% early → ${midBluePct}% mid → ${lateBluePct}% late) — play disciplined objectives without coinflipping.`;
+  }
+
+  return {
+    points,
+    bluePeakMinute: bluePeak.minute,
+    bluePeakPct: bluePeak.blueWinPct,
+    redPeakMinute: redPeak.minute,
+    redPeakPct: redPeak.redWinPct,
+    earlyBluePct,
+    midBluePct,
+    lateBluePct,
+    macroCallout,
+    windowVerdict,
+    usesEmpiricalGms,
+  };
 }

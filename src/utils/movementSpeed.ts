@@ -149,8 +149,18 @@ export function estimateHeroMovementProfile(params: {
   timeSec: number;
   pos: MapCoordinate;
   mapVariant: MapVariantId;
+  emblemRiverMsBonus?: number;
 }): HeroMovementProfile {
-  const { hero, lane, level, itemsCompleted, timeSec, pos, mapVariant } = params;
+  const {
+    hero,
+    lane,
+    level,
+    itemsCompleted,
+    timeSec,
+    pos,
+    mapVariant,
+    emblemRiverMsBonus = 0,
+  } = params;
   const kit = hero ? HERO_MOBILITY_KITS[hero.id] : undefined;
 
   const baseMs = kit ? kit.baseMs : roleBaseMs(hero);
@@ -220,6 +230,13 @@ export function estimateHeroMovementProfile(params: {
     mapBonusMs += 85; // Flying Cloud launch platform
   } else if (mapVariant === 'healing_turtle' && distFromRiver <= 65 && timeSec >= 55) {
     mapBonusMs += 16; // Walkie Grass / river tempo
+  }
+
+  // Wilderness Blessing / Agility Emblem bonus when moving through River or Jungle
+  const inRiverOrJungle =
+    distFromRiver <= 110 || (pos.x > 165 && pos.x < 835 && pos.y > 165 && pos.y < 835);
+  if (emblemRiverMsBonus > 0 && inRiverOrJungle) {
+    mapBonusMs += emblemRiverMsBonus;
   }
 
   const effectiveMs = Math.round(baseMs + bootsMs + kitBonusMs + mapBonusMs);

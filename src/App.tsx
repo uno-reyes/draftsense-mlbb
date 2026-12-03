@@ -19,6 +19,7 @@ import type {
   Lane,
   MetaDataset,
   PickOrder,
+  PlayerProfile,
   RankBracket,
   TeamSide,
 } from './types/draft';
@@ -34,9 +35,11 @@ import {
 } from './data/metaLoader';
 import {
   calculateDraftAnalysis,
-  getTopBanRecommendations,
+  computeMatchPowerCurve,
+  getSmartBanRecommendations,
   getTopRecommendations,
 } from './utils/draftCalculator';
+import { loadPlayerProfile } from './utils/playerProfile';
 import { generateTacticalReport } from './utils/tacticalEngine';
 import {
   generateDeepCoachBreakdown,
@@ -54,6 +57,7 @@ import { TacticalReport } from './components/TacticalReport';
 import { HeroPool } from './components/HeroPool';
 import { SoloQueueAssistant } from './components/SoloQueueAssistant';
 import { AISettingsModal } from './components/AISettingsModal';
+import { PlayerProfileModal } from './components/PlayerProfileModal';
 
 const BuildsAndLaningHub = lazy(() =>
   import('./components/BuildsAndLaningHub').then((m) => ({
@@ -175,8 +179,12 @@ export function App() {
   // Mobile tab navigation (5v5 Arena)
   const [mobileTab, setMobileTab] = useState<MobileTab>('draft');
 
-  // Deep AI Coach state
+  // Deep AI Coach & Personal Hero Pool Profile state
   const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(() =>
+    loadPlayerProfile()
+  );
   const [hasGeminiKey, setHasGeminiKey] = useState(() =>
     Boolean(getSavedGeminiConfig().apiKey)
   );
@@ -297,7 +305,19 @@ export function App() {
     return list[activeTarget.index]?.lane ?? null;
   }, [activeTarget, blueSlots, redSlots]);
 
-  // Smart Top 5 Recommended Picks for currently active Pick slot (5v5 Arena)
+  // Live 0:00 -> 18:00 Moonton Win-Probability Power-Spike Curve
+  const powerCurve = useMemo(
+    () =>
+      computeMatchPowerCurve(
+        blueSlots,
+        redSlots,
+        heroes,
+        analysis.blueWinProb
+      ),
+    [blueSlots, redSlots, heroes, analysis.blueWinProb]
+  );
+
+  // Smart Top 5 Recommended Picks (Pick-Order + Live Empirical GMS + Personal Hero Pool Aware)
   const recommendations = useMemo(() => {
     if (!activeTarget || activeTarget.type !== 'pick' || !activeLane) return [];
     return getTopRecommendations(
@@ -309,7 +329,8 @@ export function App() {
       bannedHeroIds,
       heroes,
       bracket,
-      5
+      5,
+      playerProfile
     );
   }, [
     activeTarget,
@@ -319,20 +340,30 @@ export function App() {
     bannedHeroIds,
     heroes,
     bracket,
+    playerProfile,
   ]);
 
-  // Top 5 Priority Bans for currently active Ban slot (5v5 Arena)
-  const banRecommendations = useMemo(() => {
-    if (!activeTarget || activeTarget.type !== 'ban') return [];
-    return getTopBanRecommendations(
-      bannedHeroIds,
+  // Smart Priority Bans (Live GMS Ban/WR + Protects Locked Allies & Personal Mains + Blue FP Open Logic)
+  const smartBanResult = useMemo(() => {
+    if (!activeTarget || activeTarget.type !== 'ban') {
+      return { bans: [], blueFirstPickTip: null as string | null };
+    }
+    return getSmartBanRecommendations({
+      banningSide: activeTarget.side,
+      bannedIds: bannedHeroIds,
       blueSlots,
       redSlots,
       heroes,
       bracket,
-      5
-    );
-  }, [activeTarget, bannedHeroIds, blueSlots, redSlots, heroes, bracket]);
+      playerProfile,
+      limit: 5,
+    });
+  }, [activeTarget, bannedHeroIds, blueSlots, redSlots, heroes, bracket, playerProfile]);
+
+  const banRecommendations = useMemo(
+    () => smartBanResult.bans.map((b) => b.hero),
+    [smartBanResult]
+  );
 
   const invalidateDeepCoach = () => {
     setDeepCoach(null);
@@ -799,6 +830,11 @@ export function App() {
         onReset={handleReset}
         onShareDraft={handleHeaderShare}
         shareCopied={headerShareCopied}
+        onOpenProfile={() => setProfileModalOpen(true)}
+        poolCount={
+          Object.values(playerProfile.heroPool).filter((e) => e.tag !== 'avoid').length
+        }
+        loggedMatchCount={playerProfile.matches.length}
         onOpenAISettings={() => setAiModalOpen(true)}
         hasGeminiKey={hasGeminiKey}
         lastUpdated={dataset.lastUpdated}
@@ -892,6 +928,7 @@ export function App() {
               allySide={mySide}
               userSlotIndex={myPickOrder - 1}
               blueWinProb={analysis.blueWinProb}
+              powerCurve={powerCurve}
               initialSimState={sharedSimState}
               onQuickFill={handleQuickFill}
               onCopyShareLink={handleCopyShareLink}
@@ -913,6 +950,7 @@ export function App() {
               myPickOrder={myPickOrder}
               myLane={myLane}
               soloTarget={soloTarget}
+              playerProfile={playerProfile}
               onChangeMySide={(side) =>
                 handleChangeSoloConfig(side, myPickOrder, myLane)
               }
@@ -934,7 +972,11 @@ export function App() {
             {/* Full Tactical & Win-Rate Analytics synced with Solo-Q Lobby */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <div className="lg:col-span-5">
-                <CenterAnalytics analysis={analysis} report={tacticalReport} />
+                <CenterAnalytics
+                  analysis={analysis}
+                  report={tacticalReport}
+                  powerCurve={powerCurve}
+                />
               </div>
               <div className="lg:col-span-7">
                 <TacticalReport
@@ -1005,7 +1047,11 @@ export function App() {
               </div>
 
               <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
-                <CenterAnalytics analysis={analysis} report={tacticalReport} />
+                <CenterAnalytics
+                  analysis={analysis}
+                  report={tacticalReport}
+                  powerCurve={powerCurve}
+                />
               </div>
 
               <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
@@ -1040,6 +1086,8 @@ export function App() {
                 bannedHeroIds={bannedHeroIds}
                 recommendations={recommendations}
                 banRecommendations={banRecommendations}
+                smartBans={smartBanResult.bans}
+                blueFirstPickTip={smartBanResult.blueFirstPickTip}
                 onSelectHero={handleSelectHero}
               />
             </div>
@@ -1086,6 +1134,20 @@ export function App() {
           setAiModalOpen(false);
           setHasGeminiKey(Boolean(getSavedGeminiConfig().apiKey));
         }}
+      />
+
+      {/* Personal Hero Pool & Match Log Calibration Modal */}
+      <PlayerProfileModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        heroes={heroes}
+        profile={playerProfile}
+        onChangeProfile={setPlayerProfile}
+        blueSlots={blueSlots}
+        redSlots={redSlots}
+        mySide={mySide}
+        myLane={myLane}
+        blueWinProb={analysis.blueWinProb}
       />
     </div>
   );

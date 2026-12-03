@@ -23,6 +23,7 @@ import type {
   Hero,
   Lane,
   PickOrder,
+  PlayerProfile,
   RankBracket,
   SoloQVerdict,
   TeamSide,
@@ -57,6 +58,7 @@ interface SoloQueueAssistantProps {
   myPickOrder: PickOrder;
   myLane: Lane | 'ALL';
   soloTarget: ActiveTarget;
+  playerProfile?: PlayerProfile | null;
   onChangeMySide: (side: TeamSide) => void;
   onChangeMyPickOrder: (order: PickOrder) => void;
   onChangeMyLane: (lane: Lane | 'ALL') => void;
@@ -94,6 +96,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   myPickOrder,
   myLane,
   soloTarget,
+  playerProfile,
   onChangeMySide,
   onChangeMyPickOrder,
   onChangeMyLane,
@@ -142,8 +145,9 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         heroes,
         bracket,
         limit: 6,
+        playerProfile,
       }),
-    [mySide, myPickOrder, myLane, blueSlots, redSlots, bannedHeroIds, heroes, bracket]
+    [mySide, myPickOrder, myLane, blueSlots, redSlots, bannedHeroIds, heroes, bracket, playerProfile]
   );
 
   const roleBans = useMemo(

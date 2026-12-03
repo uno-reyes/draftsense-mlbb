@@ -1,0 +1,44 @@
+name: Sync Live Moonton MLBB Meta Data
+
+on:
+  schedule:
+    # Runs automatically every 3 days at 04:00 UTC to keep patch WR/Pick/Ban,
+    # empirical counter/synergy deltas, and 0-20m power-spike curves fresh.
+    - cron: '0 4 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-meta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Pull latest official Moonton GMS telemetry (all 133+ heroes)
+        run: node scripts/sync_live_meta.mjs
+
+      - name: Verify production build with refreshed dataset
+        run: |
+          npm ci
+          npm run build
+
+      - name: Commit and push updated meta_heroes.json if changed
+        run: |
+          git config user.name "DraftSense Meta Bot"
+          git config user.email "bot@draftsense-mlbb.local"
+          if git diff --quiet public/data/meta_heroes.json; then
+            echo "No meta telemetry changes detected."
+          else
+            git add public/data/meta_heroes.json
+            git commit -m "chore(meta): auto-sync live Moonton GMS stats, empirical counters & 0-20m curves"
+            git push
+          fi

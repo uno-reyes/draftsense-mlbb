@@ -107,6 +107,26 @@ export interface BuildItemRecommendation {
   triggeredBy?: string[]; // Enemy hero names that triggered this counter item
 }
 
+export interface EmblemTalentSet {
+  emblemName: string;
+  tier1Talent: string;
+  tier2Talent: string;
+  tier3Talent: string;
+  reason: string;
+  jungleClearDeltaSec?: number;
+  riverMsBonus?: number;
+  clashPowerBonus?: number;
+}
+
+export interface EarlyComponentRush {
+  itemName: string;
+  costGold: number;
+  buyMinute: string;
+  buildsInto: string;
+  reason: string;
+  triggeredBy: string[];
+}
+
 export interface HeroBuildPlan {
   hero: Hero;
   side: TeamSide;
@@ -115,6 +135,8 @@ export interface HeroBuildPlan {
   battleSpell: string;
   battleSpellReason: string;
   emblem: string;
+  emblemSet?: EmblemTalentSet;
+  earlyComponentRushes?: EarlyComponentRush[];
   items: BuildItemRecommendation[];
   playstyleNote: string;
 }
@@ -573,6 +595,13 @@ export interface PowerSpikes {
   late: number;
 }
 
+export interface HeroTimeCurve {
+  m6: number;
+  m10: number;
+  m14: number;
+  m18: number;
+}
+
 export interface Hero {
   id: string;
   name: string;
@@ -591,6 +620,10 @@ export interface Hero {
   weakAgainst: string[];
   synergiesWith: string[];
   counterItems: string[];
+  empiricalCounters?: Record<string, number>;
+  empiricalSynergies?: Record<string, number>;
+  timeCurve?: HeroTimeCurve;
+  blindPickScore?: number;
 }
 
 export interface MetaDataset {
@@ -679,12 +712,77 @@ export interface DraftAnalysisResult {
   redDamageMix: { physical: number; magic: number; trueDmg: number };
 }
 
+export type HeroMasteryTag = 'main' | 'comfort' | 'avoid';
+
+export interface PlayerHeroEntry {
+  heroId: string;
+  tag: HeroMasteryTag;
+  personalWinRate?: number;
+  matches?: number;
+}
+
+export interface LoggedMatch {
+  id: string;
+  dateIso: string;
+  result: 'win' | 'loss';
+  mySide: TeamSide;
+  myLane: Lane;
+  myHeroId: string;
+  myHeroName: string;
+  predictedWinPct: number;
+  enemyHeroIds: string[];
+  decidingPhase: 'early' | 'mid' | 'late';
+  note?: string;
+}
+
+export interface PlayerProfile {
+  usePoolWeighting: boolean;
+  heroPool: Record<string, PlayerHeroEntry>;
+  matches: LoggedMatch[];
+}
+
+export interface SmartBanRecommendation {
+  hero: Hero;
+  priorityScore: number;
+  category: 'must_ban' | 'pool_counter' | 'draft_threat' | 'leave_open_bait';
+  strategyTag: string;
+  reason: string;
+  banRate: number;
+  winRate: number;
+}
+
+export interface MatchPowerCurvePoint {
+  minute: number;
+  blueWinPct: number;
+  redWinPct: number;
+  label: string;
+}
+
+export interface MatchPowerCurve {
+  points: MatchPowerCurvePoint[];
+  bluePeakMinute: number;
+  bluePeakPct: number;
+  redPeakMinute: number;
+  redPeakPct: number;
+  earlyBluePct: number;
+  midBluePct: number;
+  lateBluePct: number;
+  macroCallout: string;
+  windowVerdict: 'early_snowball' | 'mid_spike' | 'late_scale' | 'balanced';
+  usesEmpiricalGms: boolean;
+}
+
 export interface PickRecommendation {
   hero: Hero;
   totalScore: number;
   metaScore: number;
   counterScore: number;
   synergyScore: number;
+  blindSafetyScore?: number;
+  pickStageLabel?: string;
+  empiricalEdgePct?: number;
+  poolStatus?: HeroMasteryTag | null;
+  personalWinRate?: number | null;
   isTrap: boolean;
   reasons: string[];
   countersMatched: string[];

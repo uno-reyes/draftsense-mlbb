@@ -11,18 +11,22 @@ import {
 } from 'lucide-react';
 import type {
   DraftAnalysisResult,
+  MatchPowerCurve,
   TacticalReportData,
 } from '../types/draft';
 import { RadarChart } from './RadarChart';
+import { MatchPowerCurveCard } from './MatchPowerCurveCard';
 
 interface CenterAnalyticsProps {
   analysis: DraftAnalysisResult;
   report: TacticalReportData;
+  powerCurve?: MatchPowerCurve;
 }
 
 export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
   analysis,
   report,
+  powerCurve,
 }) => {
   const { blueWinProb, redWinProb, components, keyMatchups } = analysis;
   const hasAny = analysis.blueHeroCount + analysis.redHeroCount > 0;
@@ -348,6 +352,9 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
           hasRed={analysis.redHeroCount > 0}
         />
       </div>
+
+      {/* Live 0:00 -> 18:00 Moonton Power-Spike Win-Probability Curve */}
+      {powerCurve && hasAny && <MatchPowerCurveCard curve={powerCurve} compact />}
 
       {/* Key Pairwise Counter Matchups */}
       {keyMatchups.length > 0 && (

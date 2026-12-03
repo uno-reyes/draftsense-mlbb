@@ -277,8 +277,15 @@ const PEN_SHRED_ITEMS = new Set([
   'Wishing Lantern',
   'Demon Hunter Sword',
 ]);
-const MAGIC_DEF_ITEMS = new Set(["Athena's Shield", 'Radiant Armor']);
-const PHYS_DEF_ITEMS = new Set(['Antique Cuirass', 'Blade Armor', 'Dominance Ice']);
+const MAGIC_DEF_ITEMS = new Set(["Athena's Shield", 'Radiant Armor', 'Silence Robe']);
+const PHYS_DEF_ITEMS = new Set([
+  'Antique Cuirass',
+  'Blade Armor',
+  'Dominance Ice',
+  'Dreadnaught Armor',
+  'Black Ice Shield',
+  'Steel Legplates',
+]);
 
 /**
  * Diagonal reflection across the Mid Lane (Blue Base stays Bottom-Left, Red Base stays Top-Right,
@@ -1875,11 +1882,21 @@ export function computeSimulationSnapshot(params: {
     (p) => p.side === 'red' && p.hero && p.hero.attributes.cc >= 82
   ).length;
 
-  // Compute Jungler Lv.4 Race Timings
+  // Compute Jungler Lv.4 Race Timings (now factoring in Seasoned Hunter Emblem Talent from live builds!)
   const blueJglHero = rawFrame.placements.find((p) => p.side === 'blue' && p.lane === 'Jungle')?.hero ?? null;
   const redJglHero = rawFrame.placements.find((p) => p.side === 'red' && p.lane === 'Jungle')?.hero ?? null;
-  const blueLv4Sec = blueJglHero ? estimateJungleClearSec(blueJglHero) : 96;
-  const redLv4Sec = redJglHero ? estimateJungleClearSec(redJglHero) : 96;
+  const blueJglEmblemDelta = heroBuildsByKey?.get('blue-Jungle')?.emblemSet?.jungleClearDeltaSec ?? 0;
+  const redJglEmblemDelta = heroBuildsByKey?.get('red-Jungle')?.emblemSet?.jungleClearDeltaSec ?? 0;
+  const blueLv4Sec = clamp(
+    (blueJglHero ? estimateJungleClearSec(blueJglHero) : 96) + blueJglEmblemDelta,
+    80,
+    138
+  );
+  const redLv4Sec = clamp(
+    (redJglHero ? estimateJungleClearSec(redJglHero) : 96) + redJglEmblemDelta,
+    80,
+    138
+  );
   const jungleRace: JungleRaceSummary = {
     blueJungler: blueJglHero?.name ?? 'Blue Jungler',
     blueStart: blueJungleStart,
@@ -1982,9 +1999,14 @@ export function computeSimulationSnapshot(params: {
     const buildPlan = heroBuildsByKey?.get(key);
     const enemyCCCount = p.side === 'blue' ? redHeavyCC : blueHeavyCC;
     const battleSpell = buildPlan?.battleSpell ?? inferBattleSpell(p.hero, p.lane, enemyCCCount);
-    const liveItems = buildPlan
+    const completedItems = buildPlan
       ? buildPlan.items.slice(0, econ.itemsCompleted).map((i) => i.name)
       : [];
+    const earlySubItems =
+      t >= 115 && t <= 360 && econ.itemsCompleted <= 2 && buildPlan?.earlyComponentRushes
+        ? buildPlan.earlyComponentRushes.slice(0, 1).map((r) => r.itemName)
+        : [];
+    const liveItems = [...completedItems, ...earlySubItems];
     const keyItemActive =
       KEY_ACTIVE_ITEMS.find((itemName) => liveItems.includes(itemName)) ?? null;
 
@@ -1999,6 +2021,7 @@ export function computeSimulationSnapshot(params: {
       timeSec: t,
       pos,
       mapVariant,
+      emblemRiverMsBonus: buildPlan?.emblemSet?.riverMsBonus ?? 0,
     });
 
     return {
