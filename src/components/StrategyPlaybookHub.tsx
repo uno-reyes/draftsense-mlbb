@@ -155,14 +155,16 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   const [editingTime, setEditingTime] = useState(false);
   const [timeDraft, setTimeDraft] = useState('02:00');
 
-  // Map layers & interactive controls
+  // Map layers & interactive controls (clean decluttered defaults so map artwork & 18 creeps shine)
   const [showAllyArrows, setShowAllyArrows] = useState(true);
   const [showEnemyArrows, setShowEnemyArrows] = useState(true);
-  const [showSightRanges, setShowSightRanges] = useState(true);
+  const [showSightRanges, setShowSightRanges] = useState(false);
   const [fogOfWar, setFogOfWar] = useState<boolean>(
     initialSimState?.fogOfWar ?? false
   );
-  const [showAmbushHeatmap, setShowAmbushHeatmap] = useState<boolean>(true);
+  const [showAmbushHeatmap, setShowAmbushHeatmap] = useState<boolean>(false);
+  const [showCreeps, setShowCreeps] = useState<boolean>(true);
+  const [showEventZones, setShowEventZones] = useState<boolean>(false);
   const [dragAnyHero, setDragAnyHero] = useState(true);
   const [draggedHeroKey, setDraggedHeroKey] = useState<string | null>(null);
   const [draggedPos, setDraggedPos] = useState<MapCoordinate | null>(null);
@@ -663,7 +665,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               </button>
             )}
 
-            {/* Map Background Surface Selector (Terrain | Vector | Upload Custom Map Image) */}
+            {/* Map Background Surface Selector (Map Image | Vector | Upload Custom Map Image) */}
             <div className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80">
               <button
                 type="button"
@@ -673,10 +675,10 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
                     : 'text-slate-400 hover:text-white border border-transparent'
                 }`}
-                title="Built-in Land of Dawn illustrated terrain map"
+                title="High-resolution Land of Dawn map image (auto-mirrors when EXP/Gold is flipped)"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
-                Terrain
+                Map Image
               </button>
               <button
                 type="button"
@@ -1084,6 +1086,34 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
             <button
               type="button"
+              onClick={() => setShowCreeps((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                showCreeps
+                  ? 'bg-amber-500/18 text-amber-200 border-amber-400/50'
+                  : 'bg-[#0D1320] text-slate-500 border-slate-800'
+              }`}
+              title="Toggle all 18 Land of Dawn creep icons (Bear, Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord)"
+            >
+              <Sparkles className="w-3 h-3" />
+              Creeps (18)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowEventZones((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                showEventZones
+                  ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/50'
+                  : 'bg-[#0D1320] text-slate-500 border-slate-800'
+              }`}
+              title="Toggle event objective callout rings on map"
+            >
+              <Layers className="w-3 h-3" />
+              Zones
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowSightRanges((v) => !v)}
               className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                 showSightRanges
@@ -1200,6 +1230,8 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             showSightRanges={showSightRanges}
             fogOfWar={fogOfWar}
             showAmbushHeatmap={showAmbushHeatmap}
+            showCreeps={showCreeps}
+            showEventZones={showEventZones}
             dragAnyHero={dragAnyHero}
             branchModeActive={branchModeActive}
             clashResult={clashResult}
@@ -1936,7 +1968,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    handleTriggerQuickClash(flipMapCoord({ x: 340, y: 340 }, flippedLanes))
+                    handleTriggerQuickClash(flipMapCoord({ x: 338, y: 286 }, flippedLanes))
                   }
                   className="px-2 py-1.5 rounded-lg text-[10.5px] font-bold bg-[#0D1320] text-slate-300 border border-slate-700 hover:text-emerald-300 cursor-pointer"
                 >
@@ -1945,7 +1977,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    handleTriggerQuickClash(flipMapCoord({ x: 660, y: 660 }, flippedLanes))
+                    handleTriggerQuickClash(flipMapCoord({ x: 662, y: 714 }, flippedLanes))
                   }
                   className="px-2 py-1.5 rounded-lg text-[10.5px] font-bold bg-[#0D1320] text-slate-300 border border-slate-700 hover:text-purple-300 cursor-pointer"
                 >

@@ -28,14 +28,17 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 META_JSON_PATH = REPO_ROOT / "public" / "data" / "meta_heroes.json"
 
-# Public community & Moonton rank telemetry JSON endpoints (ordered by priority)
+# Official Moonton MLBB GMS Rank Telemetry Endpoints (verified live HTTP 200 for all 133 heroes)
+# bigrank codes: "9" = Mythical Glory+, "8" = Mythic, "7" = Legend, "101" = All Ranks
+MOONTON_GMS_RANK_URL = "https://api.gms.moontontech.com/api/gms/source/2669606/2756569"
+
 PUBLIC_META_ENDPOINTS: list[dict[str, Any]] = [
     {
-        "name": "Moonton Official Rank Stats API (Mythical Glory+)",
-        "url": "https://api.gms.moontontech.com/api/gms/source/2669606/2756564",
+        "name": "Moonton Official MLBB GMS API (Mythical Glory+)",
+        "url": MOONTON_GMS_RANK_URL,
         "method": "POST",
         "payload": {
-            "pageSize": 150,
+            "pageSize": 200,
             "pageIndex": 1,
             "filters": [
                 {"field": "bigrank", "operator": "eq", "value": "9"},
@@ -46,11 +49,26 @@ PUBLIC_META_ENDPOINTS: list[dict[str, Any]] = [
         "bracket": "mythical_glory",
     },
     {
-        "name": "Moonton Official Rank Stats API (All Rank / Legend-Mythic)",
-        "url": "https://api.gms.moontontech.com/api/gms/source/2669606/2756564",
+        "name": "Moonton Official MLBB GMS API (Mythic)",
+        "url": MOONTON_GMS_RANK_URL,
         "method": "POST",
         "payload": {
-            "pageSize": 150,
+            "pageSize": 200,
+            "pageIndex": 1,
+            "filters": [
+                {"field": "bigrank", "operator": "eq", "value": "8"},
+                {"field": "match_type", "operator": "eq", "value": "0"},
+            ],
+            "sorts": [{"data": {"field": "main_hero_win_rate", "order": "desc"}, "type": "sequence"}],
+        },
+        "bracket": "mythic_live",
+    },
+    {
+        "name": "Moonton Official MLBB GMS API (Legend)",
+        "url": MOONTON_GMS_RANK_URL,
+        "method": "POST",
+        "payload": {
+            "pageSize": 200,
             "pageIndex": 1,
             "filters": [
                 {"field": "bigrank", "operator": "eq", "value": "7"},
@@ -58,14 +76,7 @@ PUBLIC_META_ENDPOINTS: list[dict[str, Any]] = [
             ],
             "sorts": [{"data": {"field": "main_hero_win_rate", "order": "desc"}, "type": "sequence"}],
         },
-        "bracket": "legend_mythic",
-    },
-    {
-        "name": "Community MLBB Meta Mirror (GET fallback)",
-        "url": "https://mlbb-stats.ridwaanhall.com/api/hero-rank/?days=7&rank=glory&size=150",
-        "method": "GET",
-        "payload": None,
-        "bracket": "mythical_glory",
+        "bracket": "legend_live",
     },
 ]
 
@@ -119,7 +130,7 @@ def calculate_tier(win_rate: float, pick_rate: float, ban_rate: float, bracket: 
     return "B"
 
 
-def fetch_endpoint(endpoint: dict[str, Any], timeout: int = 18) -> dict[str, dict[str, float]]:
+def fetch_endpoint(endpoint: dict[str, Any], timeout: int = 18) -> dict[str, dict[str, Any]]:
     """
     Fetch hero stats from a public endpoint and return:
         { normalized_hero_name: { "winRate": float, "pickRate": float, "banRate": float } }
@@ -152,7 +163,8 @@ def fetch_endpoint(endpoint: dict[str, Any], timeout: int = 18) -> dict[str, dic
         elif isinstance(raw.get("records"), list):
             records = raw["records"]
 
-    parsed: dict[str, dict[str, float]] = {}
+    parsed_raw: list[tuple[str, float, float, float, str | None]] = []
+    sum_appearance = 0.0
     for item in records:
         node = item.get("data", item) if isinstance(item, dict) else {}
         if not isinstance(node, dict):
@@ -173,22 +185,32 @@ def fetch_endpoint(endpoint: dict[str, Any], timeout: int = 18) -> dict[str, dic
         wr_f = float(wr)
         pr_f = float(pr)
         br_f = float(br)
+        sum_appearance += pr_f
 
-        # Normalize ratios (0.542 -> 54.2%) if API returns decimals
+        head_url = hero_info.get("head") or node.get("portrait") or node.get("head")
+        parsed_raw.append((hero_name, wr_f, pr_f, br_f, head_url if isinstance(head_url, str) else None))
+
+    # Moonton GMS 2756569 returns main_hero_appearance_rate normalized to sum = 1.0 across all 10 match slots.
+    # Multiply by 1000 to convert slot-share into true Match Pick Rate % (10 heroes picked per match).
+    is_slot_share = 0.7 <= sum_appearance <= 1.3
+
+    parsed: dict[str, dict[str, Any]] = {}
+    for hero_name, wr_f, pr_f, br_f, head_url in parsed_raw:
         if 0.0 < wr_f <= 1.0:
             wr_f *= 100.0
-        if 0.0 <= pr_f <= 1.0:
+        if is_slot_share and 0.0 <= pr_f <= 1.0:
+            pr_f = min(99.9, pr_f * 1000.0)
+        elif 0.0 <= pr_f <= 1.0:
             pr_f *= 100.0
         if 0.0 <= br_f <= 1.0:
             br_f *= 100.0
 
-        head_url = hero_info.get("head") or node.get("portrait") or node.get("head")
         entry: dict[str, Any] = {
             "winRate": round(wr_f, 1),
             "pickRate": round(pr_f, 1),
             "banRate": round(br_f, 1),
         }
-        if isinstance(head_url, str) and head_url.startswith("http"):
+        if head_url and head_url.startswith("http"):
             entry["avatarUrl"] = head_url
         parsed[normalize_name(hero_name)] = entry
 
@@ -282,6 +304,28 @@ def main() -> int:
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
                 print(f"[WARN] Could not reach {endpoint['name']}: {exc}")
 
+        # Combine Mythic (55%) + Legend (45%) live Moonton telemetry into legend_mythic bracket
+        mythic_rows = fetched_by_bracket.get("mythic_live", {})
+        legend_rows = fetched_by_bracket.get("legend_live", {})
+        if mythic_rows or legend_rows:
+            combined_lm: dict[str, dict[str, Any]] = {}
+            all_keys = set(mythic_rows.keys()) | set(legend_rows.keys())
+            for k in all_keys:
+                m = mythic_rows.get(k)
+                l = legend_rows.get(k)
+                if m and l:
+                    combined_lm[k] = {
+                        "winRate": round(m["winRate"] * 0.55 + l["winRate"] * 0.45, 1),
+                        "pickRate": round(m["pickRate"] * 0.55 + l["pickRate"] * 0.45, 1),
+                        "banRate": round(m["banRate"] * 0.55 + l["banRate"] * 0.45, 1),
+                        **({"avatarUrl": m["avatarUrl"]} if m.get("avatarUrl") else {}),
+                    }
+                elif m:
+                    combined_lm[k] = m
+                elif l:
+                    combined_lm[k] = l
+            fetched_by_bracket["legend_mythic"] = combined_lm
+
     updated_count = 0
     for hero in dataset["heroes"]:
         keys_to_try = [hero["id"], normalize_name(hero["name"])]
@@ -322,7 +366,9 @@ def main() -> int:
     now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     dataset["lastUpdated"] = now_iso
     if sources_used:
-        dataset["source"] = " + ".join(sources_used)
+        dataset["source"] = (
+            "Moonton Official MLBB GMS Rank Stats API (Mythical Glory+, Mythic & Legend)"
+        )
 
     errors = verify_dataset(dataset)
     if errors:

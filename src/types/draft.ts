@@ -185,11 +185,24 @@ export type EnemyMentality =
   | 'defensive'
   | 'balanced';
 
+export type CreepIconKind =
+  | 'purple_buff'
+  | 'orange_buff'
+  | 'bear'
+  | 'lizard'
+  | 'beetle'
+  | 'crammer'
+  | 'crab'
+  | 'litho'
+  | 'turtle'
+  | 'lord';
+
 export interface CreepCampState {
   id: string;
   name: string;
   shortLabel: string;
   kind: 'purple_buff' | 'orange_buff' | 'jungle' | 'crab' | 'litho' | 'turtle' | 'lord';
+  campIcon: CreepIconKind;
   side: TeamSide | 'neutral';
   x: number;
   y: number;

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import type {
   ClashSimulationResult,
   CreepCampState,
+  CreepIconKind,
   Lane,
   MapBackgroundMode,
   MapCoordinate,
@@ -24,6 +25,8 @@ interface TacticalMapBoardProps {
   showSightRanges: boolean;
   fogOfWar: boolean;
   showAmbushHeatmap: boolean;
+  showCreeps: boolean;
+  showEventZones: boolean;
   dragAnyHero: boolean;
   branchModeActive: boolean;
   clashResult: ClashSimulationResult | null;
@@ -75,55 +78,194 @@ function creepVisual(c: CreepCampState): {
   r: number;
   fill: string;
   stroke: string;
-  glyph: string;
+  pillText: string;
+  pillW: number;
 } {
-  switch (c.kind) {
+  switch (c.campIcon) {
     case 'purple_buff':
-      return { r: 16, fill: '#2E1065', stroke: '#A855F7', glyph: 'P' };
+      return { r: 17, fill: '#2B0D5C', stroke: '#C084FC', pillText: '#E9D5FF', pillW: 42 };
     case 'orange_buff':
-      return { r: 16, fill: '#431407', stroke: '#F97316', glyph: 'O' };
+      return { r: 17, fill: '#431407', stroke: '#FB923C', pillText: '#FED7AA', pillW: 42 };
+    case 'bear':
+      return { r: 15.5, fill: '#2E1A08', stroke: '#FBBF24', pillText: '#FDE68A', pillW: 36 };
+    case 'lizard':
+      return { r: 14.5, fill: '#08291A', stroke: '#4ADE80', pillText: '#BBF7D0', pillW: 40 };
+    case 'beetle':
+      return { r: 14.5, fill: '#310E18', stroke: '#FB7185', pillText: '#FECDD3', pillW: 40 };
+    case 'crammer':
+      return { r: 14.5, fill: '#17183B', stroke: '#818CF8', pillText: '#C7D2FE', pillW: 48 };
     case 'crab':
-      return { r: 13.5, fill: '#422006', stroke: '#F5B700', glyph: 'C' };
+      return {
+        r: 16,
+        fill: c.id === 'crab_gold' ? '#3B2504' : '#361907',
+        stroke: c.id === 'crab_gold' ? '#F5B700' : '#FB923C',
+        pillText: c.id === 'crab_gold' ? '#FEF08A' : '#FED7AA',
+        pillW: 54,
+      };
     case 'litho':
-      return { r: 13, fill: '#082F49', stroke: '#38BDF8', glyph: 'W' };
+      return { r: 15, fill: '#072A40', stroke: '#38BDF8', pillText: '#BAE6FD', pillW: 42 };
     case 'turtle':
-      return { r: 28, fill: '#052E16', stroke: '#10B981', glyph: 'T' };
+      return { r: 26, fill: '#052E16', stroke: '#10B981', pillText: '#A7F3D0', pillW: 66 };
     case 'lord':
-      return { r: 30, fill: '#2E1065', stroke: '#C084FC', glyph: 'L' };
-    default:
-      return { r: 11.5, fill: '#1E293B', stroke: '#CBD5E1', glyph: '•' };
+      return { r: 28, fill: '#2E1065', stroke: '#C084FC', pillText: '#E9D5FF', pillW: 64 };
   }
 }
 
-// Decorative forest tree canopy clusters positioned cleanly inside the 4 Land of Dawn jungle plateaus
-const TERRAIN_FOREST_CLUSTERS = [
-  // Top-Left (Blue Purple Quadrant)
-  { cx: 215, cy: 375, r: 26 },
-  { cx: 255, cy: 335, r: 22 },
-  { cx: 310, cy: 255, r: 24 },
-  { cx: 365, cy: 245, r: 20 },
-  { cx: 205, cy: 445, r: 22 },
-  { cx: 285, cy: 420, r: 18 },
-  // Bottom-Left (Blue Orange Quadrant)
-  { cx: 285, cy: 765, r: 26 },
-  { cx: 345, cy: 785, r: 24 },
-  { cx: 430, cy: 615, r: 20 },
-  { cx: 500, cy: 695, r: 22 },
-  { cx: 260, cy: 695, r: 22 },
-  // Top-Right (Red Orange Quadrant)
-  { cx: 715, cy: 235, r: 26 },
-  { cx: 655, cy: 215, r: 24 },
-  { cx: 570, cy: 385, r: 20 },
-  { cx: 500, cy: 305, r: 22 },
-  { cx: 740, cy: 305, r: 22 },
-  // Bottom-Right (Red Purple Quadrant)
-  { cx: 785, cy: 625, r: 26 },
-  { cx: 745, cy: 665, r: 22 },
-  { cx: 690, cy: 745, r: 24 },
-  { cx: 635, cy: 755, r: 20 },
-  { cx: 795, cy: 555, r: 22 },
-  { cx: 715, cy: 580, r: 18 },
-];
+function renderCreepSilhouette(icon: CreepIconKind, stroke: string) {
+  switch (icon) {
+    case 'purple_buff':
+      // Arcane Wolf / Crystal Gem Emblem
+      return (
+        <g>
+          <polygon
+            points="0,-9 6.5,-2 4.5,8 0,10 -4.5,8 -6.5,-2"
+            fill={stroke}
+            fillOpacity="0.92"
+          />
+          <polygon points="0,-5.5 3,-1 0,5.5 -3,-1" fill="#F5D0FE" />
+        </g>
+      );
+    case 'orange_buff':
+      // Molten Fiend Flame Core
+      return (
+        <g>
+          <path
+            d="M 0 -9.5 C 5.5 -4.5, 8 1.5, 5.5 6.5 C 3.5 9.5, -3.5 9.5, -5.5 6.5 C -8 1.5, -5.5 -4.5, 0 -9.5 Z"
+            fill={stroke}
+          />
+          <path
+            d="M 0 -3.5 C 2.5 -0.5, 3.2 2.8, 2 5.2 C 1 6.8, -1 6.8, -2 5.2 C -3.2 2.8, -2.5 -0.5, 0 -3.5 Z"
+            fill="#FEF08A"
+          />
+        </g>
+      );
+    case 'bear':
+      // Unmistakable Bear (Rockursa) Head + Round Ears + Snout
+      return (
+        <g>
+          <circle cx="-5.8" cy="-5.4" r="3.4" fill={stroke} />
+          <circle cx="5.8" cy="-5.4" r="3.4" fill={stroke} />
+          <circle cx="-5.8" cy="-5.4" r="1.5" fill="#78350F" />
+          <circle cx="5.8" cy="-5.4" r="1.5" fill="#78350F" />
+          <circle cx="0" cy="0.6" r="6.8" fill={stroke} />
+          <ellipse cx="0" cy="3.2" rx="3.4" ry="2.5" fill="#FEF3C7" />
+          <circle cx="-2.4" cy="-0.6" r="1.1" fill="#1C1917" />
+          <circle cx="2.4" cy="-0.6" r="1.1" fill="#1C1917" />
+          <polygon points="-1.5,1.8 1.5,1.8 0,3.4" fill="#1C1917" />
+        </g>
+      );
+    case 'crab':
+      // Unmistakable Scavenger Crab with Raised Pincer Claws & Legs
+      return (
+        <g>
+          {/* Twin raised pincer claws */}
+          <path
+            d="M -5.5 -2.5 C -9 -6, -8 -9.5, -4 -8.2 C -5.8 -6.5, -4.5 -5.2, -2.8 -5.5"
+            fill="none"
+            stroke={stroke}
+            strokeWidth="2.3"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 5.5 -2.5 C 9 -6, 8 -9.5, 4 -8.2 C 5.8 -6.5, 4.5 -5.2, 2.8 -5.5"
+            fill="none"
+            stroke={stroke}
+            strokeWidth="2.3"
+            strokeLinecap="round"
+          />
+          {/* Side legs */}
+          <line x1="-6.5" y1="2" x2="-9.8" y2="4.2" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+          <line x1="-6" y1="4.4" x2="-9" y2="7.2" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+          <line x1="6.5" y1="2" x2="9.8" y2="4.2" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+          <line x1="6" y1="4.4" x2="9" y2="7.2" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+          {/* Oval crab shell */}
+          <ellipse cx="0" cy="1.8" rx="6.8" ry="4.6" fill={stroke} />
+          <circle cx="-2.2" cy="0.2" r="1.05" fill="#1C1917" />
+          <circle cx="2.2" cy="0.2" r="1.05" fill="#1C1917" />
+        </g>
+      );
+    case 'lizard':
+      // Horned Lizard Head & Back-swept Horns
+      return (
+        <g>
+          <path d="M -3 -4 L -7.5 -8.5 L -1 -5.5 Z" fill={stroke} />
+          <path d="M 3 -4 L 7.5 -8.5 L 1 -5.5 Z" fill={stroke} />
+          <polygon points="0,-6 6.2,0 3.2,7.2 -3.2,7.2 -6.2,0" fill={stroke} />
+          <circle cx="-2.2" cy="-0.4" r="1.15" fill="#052E16" />
+          <circle cx="2.2" cy="-0.4" r="1.15" fill="#052E16" />
+        </g>
+      );
+    case 'beetle':
+      // Fire Beetle (Ricky) Armored Carapace + Mandibles
+      return (
+        <g>
+          <path d="M -2.5 -5.8 L -4.8 -9 L -0.8 -6.6" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M 2.5 -5.8 L 4.8 -9 L 0.8 -6.6" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
+          <ellipse cx="0" cy="1" rx="5.8" ry="6.6" fill={stroke} />
+          <line x1="0" y1="-4.5" x2="0" y2="7" stroke="#310E18" strokeWidth="1.3" />
+          <line x1="-5" y1="-1" x2="5" y2="-1" stroke="#310E18" strokeWidth="1.2" />
+        </g>
+      );
+    case 'crammer':
+      // Twin Crammer (Big + Mini Critter)
+      return (
+        <g>
+          <circle cx="-2.2" cy="0.5" r="5.4" fill={stroke} />
+          <circle cx="-3.6" cy="-0.5" r="1.05" fill="#1E1B4B" />
+          <circle cx="-0.8" cy="-0.5" r="1.05" fill="#1E1B4B" />
+          <circle cx="5.4" cy="3.2" r="3.3" fill="#C7D2FE" />
+          <circle cx="5.4" cy="2.6" r="0.85" fill="#1E1B4B" />
+        </g>
+      );
+    case 'litho':
+      // Lithowanderer Walkie-Grass Leaf Sprite
+      return (
+        <g>
+          <path
+            d="M 0 -8.5 C 6 -5.5, 7 2, 0 8 C -7 2, -6 -5.5, 0 -8.5 Z"
+            fill={stroke}
+          />
+          <line x1="0" y1="-5.5" x2="0" y2="6.5" stroke="#082F49" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="0" y1="-1" x2="3.2" y2="-3" stroke="#082F49" strokeWidth="1.2" strokeLinecap="round" />
+          <line x1="0" y1="1.8" x2="-3.2" y2="-0.2" stroke="#082F49" strokeWidth="1.2" strokeLinecap="round" />
+        </g>
+      );
+    case 'turtle':
+      // Turtle / Healing Turtle Hexagonal Shell + Head & Flippers
+      return (
+        <g>
+          <circle cx="0" cy="-13.5" r="4" fill={stroke} />
+          <ellipse cx="-11.5" cy="-6" rx="4.2" ry="2.4" transform="rotate(-35 -11.5 -6)" fill={stroke} />
+          <ellipse cx="11.5" cy="-6" rx="4.2" ry="2.4" transform="rotate(35 11.5 -6)" fill={stroke} />
+          <ellipse cx="-10.5" cy="8" rx="3.8" ry="2.2" transform="rotate(35 -10.5 8)" fill={stroke} />
+          <ellipse cx="10.5" cy="8" rx="3.8" ry="2.2" transform="rotate(-35 10.5 8)" fill={stroke} />
+          <polygon
+            points="0,-10.5 9.5,-5 9.5,6 0,11.5 -9.5,6 -9.5,-5"
+            fill={stroke}
+            stroke="#052E16"
+            strokeWidth="1.5"
+          />
+          <polygon
+            points="0,-5.5 5,-2.5 5,3 0,6 -5,3 -5,-2.5"
+            fill="#A7F3D0"
+            fillOpacity="0.85"
+          />
+        </g>
+      );
+    case 'lord':
+      // Horned Arcane Lord Crown / Crest
+      return (
+        <g>
+          <path
+            d="M -13 -11 C -15 -3, -11 3, -7 4 L -11 -2 L -5 -9 L 0 -2 L 5 -9 L 11 -2 L 7 4 C 11 3, 15 -3, 13 -11 C 10 -4, 6 -12, 0 -13 C -6 -12, -10 -4, -13 -11 Z"
+            fill={stroke}
+          />
+          <polygon points="-9,4 9,4 6.5,12 0,14.5 -6.5,12" fill={stroke} />
+          <polygon points="-3.2,6.5 3.2,6.5 0,10.5" fill="#F5D0FE" />
+        </g>
+      );
+  }
+}
 
 export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
   snapshot,
@@ -137,6 +279,8 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
   showSightRanges,
   fogOfWar,
   showAmbushHeatmap,
+  showCreeps,
+  showEventZones,
   dragAnyHero,
   branchModeActive,
   clashResult,
@@ -205,10 +349,13 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
     (tr) => tr.side === allySide && tr.standing
   );
   const allyMinions = snapshot.minions.filter((m) => m.side === allySide);
-  const allyBase = allySide === 'blue' ? { x: 108, y: 895 } : { x: 892, y: 105 };
+  const allyBase = allySide === 'blue' ? { x: 82, y: 918 } : { x: 918, y: 82 };
   const whatIf = snapshot.whatIfComparison;
   const showCustomImage = mapBgMode === 'custom' && Boolean(customMapImageUrl);
   const isTerrainMode = mapBgMode === 'terrain';
+  const showMapPhoto = isTerrainMode || showCustomImage;
+  const turtlePit = snapshot.flippedLanes ? { x: 714, y: 662 } : { x: 338, y: 286 };
+  const lordPit = snapshot.flippedLanes ? { x: 286, y: 338 } : { x: 662, y: 714 };
 
   const highDangerBushes = snapshot.ambushZones.filter(
     (b) => !b.isVisibleToAlly && b.dangerPct >= 38
@@ -437,171 +584,138 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
         {/* Base Land of Dawn Backdrop */}
         <rect x="0" y="0" width="1000" height="1000" fill="url(#mapBgGrad)" />
 
+        {/* HIGH-RES LAND OF DAWN MAP IMAGE (Default Terrain View — auto-mirrors pixel-perfectly when EXP/Gold is flipped!) */}
+        {isTerrainMode && (
+          <g>
+            <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
+              <image
+                href="/maps/land-of-dawn.jpg"
+                x="0"
+                y="0"
+                width="1000"
+                height="1000"
+                preserveAspectRatio="xMidYMid slice"
+              />
+            </g>
+            {/* Subtle dark broadcast contrast tint so hero icons, creep silhouettes, and arrows pop crisply */}
+            <rect x="0" y="0" width="1000" height="1000" fill="#060A14" fillOpacity="0.14" />
+          </g>
+        )}
+
         {/* CUSTOM UPLOADED MLBB MAP IMAGE LAYER */}
         {showCustomImage && customMapImageUrl && (
           <g>
-            <image
-              href={customMapImageUrl}
-              x="0"
-              y="0"
-              width="1000"
-              height="1000"
-              preserveAspectRatio="xMidYMid slice"
-              opacity={customMapOpacity}
-            />
-            {/* Slight vignette tint so bright tactical overlays remain crisp */}
+            <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
+              <image
+                href={customMapImageUrl}
+                x="0"
+                y="0"
+                width="1000"
+                height="1000"
+                preserveAspectRatio="xMidYMid slice"
+                opacity={customMapOpacity}
+              />
+            </g>
             <rect x="0" y="0" width="1000" height="1000" fill="#060A13" fillOpacity="0.18" />
           </g>
         )}
 
-        {/* BUILT-IN LAND OF DAWN TERRAIN OR VECTOR SCHEMATIC LAYER */}
-        {!showCustomImage && (
+        {/* MINIMAL VECTOR SCHEMATIC LAYER (when user switches to Vector mode) */}
+        {!showMapPhoto && (
           <>
             {/* Subtle Tactical Grid */}
             {Array.from({ length: 9 }).map((_, i) => {
               const pos = (i + 1) * 100;
               return (
-                <g key={`grid-${pos}`} opacity={isTerrainMode ? '0.045' : '0.075'}>
+                <g key={`grid-${pos}`} opacity="0.075">
                   <line x1={pos} y1="0" x2={pos} y2="1000" stroke="#94A3B8" strokeWidth="1" />
                   <line x1="0" y1={pos} x2="1000" y2={pos} stroke="#94A3B8" strokeWidth="1" />
                 </g>
               );
             })}
 
-            {/* Jungle Quadrants (Lush Cliff Plateaus in Terrain mode, crisp HUD polygons in Vector mode) */}
-            <g
-              fill={isTerrainMode ? 'url(#terrainJungleGrad)' : '#0E1728'}
-              stroke={isTerrainMode ? '#224738' : '#1E2D45'}
-              strokeWidth={isTerrainMode ? '4' : '2.5'}
-            >
-              <polygon points="178,205 432,205 432,378 282,532 178,532" />
-              <polygon points="208,812 432,812 562,680 432,548 208,728" />
-              <polygon points="568,188 792,188 792,272 568,452 438,320" />
-              <polygon points="568,622 718,468 822,468 822,795 568,795" />
+            {/* Jungle Quadrants */}
+            <g fill="#0E1728" stroke="#1E2D45" strokeWidth="2.5">
+              <polygon points="155,190 420,190 420,375 270,530 155,530" />
+              <polygon points="195,840 430,840 570,700 430,560 195,740" />
+              <polygon points="570,160 805,160 805,260 570,440 430,300" />
+              <polygon points="580,625 730,470 845,470 845,810 580,810" />
             </g>
 
-            {/* Terrain-Mode Forest Canopies, Carved Jungle Paths & Objective Craters */}
-            {isTerrainMode && (
-              <g pointerEvents="none">
-                {/* Internal Jungle Dirt Trails connecting camps */}
-                <g stroke="#293A34" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" fill="none" opacity="0.65">
-                  <polyline points="225,515 325,585 375,485" />
-                  <polyline points="400,685 475,760 565,820" />
-                  <polyline points="775,485 675,415 625,515" />
-                  <polyline points="600,315 525,240 435,180" />
-                </g>
-
-                {/* Layered Forest Canopy Trees */}
-                {TERRAIN_FOREST_CLUSTERS.map((tree, idx) => (
-                  <g key={`tree-${idx}`}>
-                    <circle cx={tree.cx + 3} cy={tree.cy + 4} r={tree.r} fill="#050D0B" fillOpacity="0.45" />
-                    <circle cx={tree.cx} cy={tree.cy} r={tree.r} fill="#143B2B" stroke="#1E523D" strokeWidth="1.5" />
-                    <circle cx={tree.cx - 4} cy={tree.cy - 4} r={tree.r * 0.56} fill="#1C4E38" fillOpacity="0.7" />
-                  </g>
-                ))}
-
-                {/* Recessed Turtle Oasis & Lord Arcane Pit (auto-mirrors when EXP/Gold flipped!) */}
-                <circle
-                  cx={snapshot.flippedLanes ? 660 : 340}
-                  cy={snapshot.flippedLanes ? 660 : 340}
-                  r="64"
-                  fill="url(#turtleOasisGrad)"
-                  stroke="#10B981"
-                  strokeOpacity="0.35"
-                  strokeWidth="2"
-                />
-                <circle
-                  cx={snapshot.flippedLanes ? 340 : 660}
-                  cy={snapshot.flippedLanes ? 340 : 660}
-                  r="66"
-                  fill="url(#lordCraterGrad)"
-                  stroke="#A855F7"
-                  strokeOpacity="0.35"
-                  strokeWidth="2"
-                />
-
-                {/* Base Sanctuary Platforms */}
-                <circle cx="115" cy="885" r="108" fill="#0B2239" fillOpacity="0.58" stroke="#00E5FF" strokeOpacity="0.3" strokeWidth="2.5" />
-                <circle cx="885" cy="115" r="108" fill="#311022" fillOpacity="0.58" stroke="#FF2A5F" strokeOpacity="0.3" strokeWidth="2.5" />
-              </g>
-            )}
+            {/* Recessed Turtle & Lord Pit Markers */}
+            <circle
+              cx={turtlePit.x}
+              cy={turtlePit.y}
+              r="58"
+              fill="url(#turtleOasisGrad)"
+              stroke="#10B981"
+              strokeOpacity="0.38"
+              strokeWidth="2"
+            />
+            <circle
+              cx={lordPit.x}
+              cy={lordPit.y}
+              r="60"
+              fill="url(#lordCraterGrad)"
+              stroke="#A855F7"
+              strokeOpacity="0.38"
+              strokeWidth="2"
+            />
 
             {/* 3 Stone Lane Corridors */}
-            <g
-              stroke={isTerrainMode ? 'url(#terrainLaneStone)' : '#243451'}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            >
-              <polyline points="115,840 115,115 840,115" strokeWidth="58" opacity={isTerrainMode ? '0.86' : '0.72'} />
-              <polyline points="160,885 885,885 885,160" strokeWidth="58" opacity={isTerrainMode ? '0.86' : '0.72'} />
-              <line x1="150" y1="850" x2="850" y2="150" strokeWidth="55" opacity={isTerrainMode ? '0.86' : '0.72'} />
+            <g stroke="#243451" strokeLinecap="round" strokeLinejoin="round" fill="none">
+              <polyline points="78,840 78,78 840,78" strokeWidth="54" opacity="0.76" />
+              <polyline points="160,922 922,922 922,160" strokeWidth="54" opacity="0.76" />
+              <line x1="150" y1="850" x2="850" y2="150" strokeWidth="52" opacity="0.76" />
             </g>
 
             {/* Lane Center Guidelines */}
             <g stroke="#475D82" strokeWidth="2" strokeDasharray="8 8" fill="none" opacity="0.42">
-              <polyline points="115,840 115,115 840,115" />
-              <polyline points="160,885 885,885 885,160" />
+              <polyline points="78,840 78,78 840,78" />
+              <polyline points="160,922 922,922 922,160" />
               <line x1="150" y1="850" x2="850" y2="150" />
             </g>
 
             {/* Diagonal River */}
             <line
-              x1="205"
-              y1="205"
-              x2="795"
-              y2="795"
+              x1="190"
+              y1="200"
+              x2="810"
+              y2="800"
               stroke="url(#riverGrad)"
-              strokeWidth={mapVariant === 'expanding_rivers' ? '108' : '66'}
+              strokeWidth={mapVariant === 'expanding_rivers' ? '104' : '64'}
               strokeLinecap="round"
             />
-            {isTerrainMode && (
-              <line
-                x1="225"
-                y1="225"
-                x2="775"
-                y2="775"
-                stroke="#7DD3FC"
-                strokeWidth="3"
-                strokeDasharray="16 24"
-                opacity="0.36"
-                strokeLinecap="round"
-              />
-            )}
           </>
         )}
 
-        {/* Standard River & Sidelane Bushes */}
-        <g
-          fill="#15803D"
-          fillOpacity={showCustomImage ? '0.16' : '0.28'}
-          stroke="#22C55E"
-          strokeWidth="1.3"
-          strokeOpacity={showCustomImage ? '0.32' : '0.52'}
-        >
-          <ellipse cx="420" cy="310" rx="28" ry="15" transform="rotate(-35 420 310)" />
-          <ellipse cx="580" cy="690" rx="28" ry="15" transform="rotate(-35 580 690)" />
-          <ellipse cx="410" cy="485" rx="24" ry="13" transform="rotate(45 410 485)" />
-          <ellipse cx="590" cy="515" rx="24" ry="13" transform="rotate(45 590 515)" />
-          <ellipse cx="170" cy="270" rx="16" ry="26" />
-          <ellipse cx="830" cy="730" rx="16" ry="26" />
-          <ellipse cx="290" cy="155" rx="26" ry="14" />
-          <ellipse cx="710" cy="845" rx="26" ry="14" />
-          <ellipse cx="695" cy="545" rx="26" ry="15" transform="rotate(-35 695 545)" />
-          <ellipse cx="305" cy="455" rx="26" ry="15" transform="rotate(-35 305 455)" />
-        </g>
+        {/* Standard River & Sidelane Bushes (drawn only in Vector mode; Map Image already renders authentic bushes!) */}
+        {!showMapPhoto && (
+          <g fill="#15803D" fillOpacity="0.28" stroke="#22C55E" strokeWidth="1.3" strokeOpacity="0.52">
+            <ellipse cx="420" cy="310" rx="28" ry="15" transform="rotate(-35 420 310)" />
+            <ellipse cx="580" cy="690" rx="28" ry="15" transform="rotate(-35 580 690)" />
+            <ellipse cx="410" cy="485" rx="24" ry="13" transform="rotate(45 410 485)" />
+            <ellipse cx="590" cy="515" rx="24" ry="13" transform="rotate(45 590 515)" />
+            <ellipse cx="145" cy="270" rx="16" ry="26" />
+            <ellipse cx="855" cy="730" rx="16" ry="26" />
+            <ellipse cx="290" cy="145" rx="26" ry="14" />
+            <ellipse cx="710" cy="855" rx="26" ry="14" />
+            <ellipse cx="695" cy="545" rx="26" ry="15" transform="rotate(-35 695 545)" />
+            <ellipse cx="305" cy="455" rx="26" ry="15" transform="rotate(-35 305 455)" />
+          </g>
+        )}
 
         {/* MAP VARIANT SPECIAL OVERLAYS */}
         {mapVariant === 'healing_turtle' && (
-          <g>
+          <g pointerEvents="none">
             <circle
-              cx={snapshot.flippedLanes ? 660 : 340}
-              cy={snapshot.flippedLanes ? 660 : 340}
-              r="76"
+              cx={turtlePit.x}
+              cy={turtlePit.y}
+              r="68"
               fill="#10B981"
-              fillOpacity="0.12"
+              fillOpacity="0.1"
               stroke="#10B981"
-              strokeWidth="2.4"
+              strokeWidth="2.2"
               strokeDasharray="6 5"
             />
             {[
@@ -609,8 +723,8 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               { x: 560, y: 560 },
             ].map((w, i) => (
               <g key={`wisp-${i}`}>
-                <circle cx={w.x} cy={w.y} r="15" fill="#38BDF8" fillOpacity="0.24" stroke="#38BDF8" strokeWidth="1.8" />
-                <circle cx={w.x} cy={w.y} r="4.5" fill="#E0F2FE" />
+                <circle cx={w.x} cy={w.y} r="13" fill="#38BDF8" fillOpacity="0.22" stroke="#38BDF8" strokeWidth="1.6" />
+                <circle cx={w.x} cy={w.y} r="4" fill="#E0F2FE" />
               </g>
             ))}
           </g>
@@ -669,74 +783,98 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </g>
         )}
 
-        {/* ALL 18 AUTHENTIC LAND OF DAWN CREEPS (6 Blue Jungle, 6 Red Jungle, 2 Litho, 2 Crabs, Turtle, Lord) */}
-        {snapshot.creeps.map((c) => {
-          const vis = creepVisual(c);
-          const isEpic = c.kind === 'turtle' || c.kind === 'lord';
-          const isGone = !c.alive && c.respawnInSec === 0;
-          if (isGone && !isEpic) return null;
+        {/* ALL 18 AUTHENTIC LAND OF DAWN CREEPS WITH DISTINCT SILHOUETTE ICONS (Bear, Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord) */}
+        {showCreeps &&
+          snapshot.creeps.map((c) => {
+            const vis = creepVisual(c);
+            const isEpic = c.kind === 'turtle' || c.kind === 'lord';
+            const isGone = !c.alive && c.respawnInSec === 0;
+            if (isGone) return null;
 
-          return (
-            <g key={c.id} opacity={isGone ? 0.25 : c.alive ? 0.96 : 0.48}>
-              <title>
-                {`${c.name} — ${
-                  c.alive
-                    ? `ALIVE (+${c.goldValue}g / +${c.expValue} EXP)`
-                    : c.respawnInSec > 0
-                      ? `Spawns in ${c.respawnInSec}s`
-                      : 'Despawned'
-                }`}
-              </title>
-              <circle
-                cx={c.x}
-                cy={c.y}
-                r={vis.r}
-                fill={vis.fill}
-                stroke={vis.stroke}
-                strokeWidth={isEpic ? '2.8' : '2'}
-                strokeDasharray={c.alive ? undefined : '4 3'}
-              />
-              {c.alive ? (
-                <text
-                  x={c.x}
-                  y={c.y + 4}
-                  textAnchor="middle"
-                  fill={vis.stroke}
-                  className={isEpic ? 'text-[11px] font-extrabold uppercase' : 'text-[11px] font-bold'}
-                >
-                  {isEpic ? c.shortLabel : vis.glyph}
-                </text>
-              ) : c.respawnInSec > 0 ? (
-                <text
-                  x={c.x}
-                  y={c.y + 4}
-                  textAnchor="middle"
-                  fill="#CBD5E1"
-                  className="text-[10px] font-mono font-bold"
-                >
-                  {c.respawnInSec}s
-                </text>
-              ) : null}
+            return (
+              <g key={c.id} opacity={c.alive ? 0.98 : 0.74}>
+                <title>
+                  {`${c.name} — ${
+                    c.alive
+                      ? `ALIVE (+${c.goldValue}g / +${c.expValue} EXP)`
+                      : `Respawns in ${c.respawnInSec}s (+${c.goldValue}g / +${c.expValue} EXP)`
+                  }`}
+                </title>
 
-              {/* Camp name label beneath all non-epic camps */}
-              {!isEpic && (
-                <text
-                  x={c.x}
-                  y={c.y + vis.r + 11}
-                  textAnchor="middle"
-                  fill={c.kind === 'jungle' ? '#CBD5E1' : vis.stroke}
-                  className={
-                    c.kind === 'jungle'
-                      ? 'text-[8.5px] font-semibold opacity-75'
-                      : 'text-[9.5px] font-bold opacity-90'
-                  }
-                >
-                  {c.shortLabel}
-                </text>
-              )}
-            </g>
-          );
-        })}
+                {/* Crisp dark drop halo so camp icons pop clearly over the Land of Dawn artwork */}
+                <circle cx={c.x} cy={c.y + 1.5} r={vis.r + 2.5} fill="#04070F" fillOpacity="0.72" />
+                <circle
+                  cx={c.x}
+                  cy={c.y}
+                  r={vis.r}
+                  fill={vis.fill}
+                  stroke={vis.stroke}
+                  strokeWidth={isEpic ? '3' : '2.2'}
+                  strokeDasharray={c.alive ? undefined : '4 3'}
+                />
+
+                {/* Distinct Custom Creature Silhouette (Always visible, even while respawning!) */}
+                <g transform={`translate(${c.x}, ${c.y})`}>
+                  {renderCreepSilhouette(c.campIcon, vis.stroke)}
+                </g>
+
+                {/* Compact Respawn Countdown Badge on Top-Right when camp is cleared/pending */}
+                {!c.alive && c.respawnInSec > 0 && (
+                  <g>
+                    <rect
+                      x={c.x + vis.r - 12}
+                      y={c.y - vis.r - 7}
+                      width="28"
+                      height="13.5"
+                      rx="6"
+                      fill="#060A14"
+                      fillOpacity="0.96"
+                      stroke="#94A3B8"
+                      strokeWidth="1.1"
+                    />
+                    <text
+                      x={c.x + vis.r + 2}
+                      y={c.y - vis.r + 2.5}
+                      textAnchor="middle"
+                      fill="#F8FAFC"
+                      className="text-[8.5px] font-mono font-extrabold"
+                    >
+                      {c.respawnInSec}s
+                    </text>
+                  </g>
+                )}
+
+                {/* High-Contrast Camp Name Pill Beneath Every Camp */}
+                <g>
+                  <rect
+                    x={c.x - vis.pillW / 2}
+                    y={c.y + vis.r + 3}
+                    width={vis.pillW}
+                    height="14"
+                    rx="5"
+                    fill="#060A14"
+                    fillOpacity="0.88"
+                    stroke={vis.stroke}
+                    strokeOpacity="0.7"
+                    strokeWidth="0.95"
+                  />
+                  <text
+                    x={c.x}
+                    y={c.y + vis.r + 12.8}
+                    textAnchor="middle"
+                    fill={vis.pillText}
+                    className={
+                      isEpic
+                        ? 'text-[9.5px] font-extrabold uppercase tracking-tight'
+                        : 'text-[8.8px] font-bold tracking-tight'
+                    }
+                  >
+                    {c.shortLabel}
+                  </text>
+                </g>
+              </g>
+            );
+          })}
 
         {/* Animated 3-Lane Minion Waves */}
         {snapshot.minions.map((m) => (
@@ -750,34 +888,62 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             fill={m.side === 'blue' ? '#00E5FF' : '#FF2A5F'}
             stroke="#0A0E17"
             strokeWidth="1.2"
-            opacity="0.9"
+            opacity="0.92"
           />
         ))}
 
-        {/* Lane Labels (auto-swap when EXP/Gold side is flipped!) */}
-        <text
-          x="145"
-          y="88"
-          className={
-            snapshot.flippedLanes
-              ? 'fill-[#F5B700]/85 text-[16px] font-bold tracking-widest'
-              : 'fill-orange-300/85 text-[16px] font-bold tracking-widest'
-          }
-        >
-          {snapshot.flippedLanes ? 'GOLD LANE' : 'EXP LANE'}
-        </text>
-        <text
-          x="855"
-          y="955"
-          textAnchor="end"
-          className={
-            snapshot.flippedLanes
-              ? 'fill-orange-300/85 text-[16px] font-bold tracking-widest'
-              : 'fill-[#F5B700]/85 text-[16px] font-bold tracking-widest'
-          }
-        >
-          {snapshot.flippedLanes ? 'EXP LANE' : 'GOLD LANE'}
-        </text>
+        {/* Clean Broadcast Lane Header Pills (auto-swap when EXP/Gold side is flipped!) */}
+        <g pointerEvents="none">
+          <rect
+            x="178"
+            y="24"
+            width="106"
+            height="22"
+            rx="6"
+            fill="#060A14"
+            fillOpacity="0.84"
+            stroke={snapshot.flippedLanes ? '#F5B700' : '#FB923C'}
+            strokeOpacity="0.65"
+            strokeWidth="1.2"
+          />
+          <text
+            x="231"
+            y="39"
+            textAnchor="middle"
+            className={
+              snapshot.flippedLanes
+                ? 'fill-[#F5B700] text-[11.5px] font-extrabold tracking-widest'
+                : 'fill-orange-300 text-[11.5px] font-extrabold tracking-widest'
+            }
+          >
+            {snapshot.flippedLanes ? 'GOLD LANE' : 'EXP LANE'}
+          </text>
+
+          <rect
+            x="716"
+            y="954"
+            width="106"
+            height="22"
+            rx="6"
+            fill="#060A14"
+            fillOpacity="0.84"
+            stroke={snapshot.flippedLanes ? '#FB923C' : '#F5B700'}
+            strokeOpacity="0.65"
+            strokeWidth="1.2"
+          />
+          <text
+            x="769"
+            y="969"
+            textAnchor="middle"
+            className={
+              snapshot.flippedLanes
+                ? 'fill-orange-300 text-[11.5px] font-extrabold tracking-widest'
+                : 'fill-[#F5B700] text-[11.5px] font-extrabold tracking-widest'
+            }
+          >
+            {snapshot.flippedLanes ? 'EXP LANE' : 'GOLD LANE'}
+          </text>
+        </g>
 
         {/* Dynamic Standing vs Destroyed Turrets */}
         {snapshot.turrets.map((tr) => {
@@ -841,17 +1007,30 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           );
         })}
 
-        {/* Bases */}
-        <g>
-          <polygon points="95,840 160,905 95,940 60,905" fill="#00E5FF" fillOpacity="0.28" stroke="#00E5FF" strokeWidth="3" />
-          <text x="108" y="962" textAnchor="middle" className="fill-[#00E5FF] text-[14px] font-bold">
-            BLUE BASE
-          </text>
-          <polygon points="905,160 840,95 905,60 940,95" fill="#FF2A5F" fillOpacity="0.28" stroke="#FF2A5F" strokeWidth="3" />
-          <text x="892" y="42" textAnchor="middle" className="fill-[#FF2A5F] text-[14px] font-bold">
-            RED BASE
-          </text>
-        </g>
+        {/* Bases (Full Vector Diamonds in Vector mode, sleek crystal corner tags over Map Image) */}
+        {!showMapPhoto ? (
+          <g>
+            <polygon points="82,845 148,912 82,952 46,912" fill="#00E5FF" fillOpacity="0.28" stroke="#00E5FF" strokeWidth="3" />
+            <text x="96" y="974" textAnchor="middle" className="fill-[#00E5FF] text-[13px] font-bold">
+              BLUE BASE
+            </text>
+            <polygon points="918,155 852,88 918,48 954,88" fill="#FF2A5F" fillOpacity="0.28" stroke="#FF2A5F" strokeWidth="3" />
+            <text x="904" y="34" textAnchor="middle" className="fill-[#FF2A5F] text-[13px] font-bold">
+              RED BASE
+            </text>
+          </g>
+        ) : (
+          <g pointerEvents="none">
+            <rect x="24" y="958" width="90" height="20" rx="5" fill="#060A14" fillOpacity="0.86" stroke="#00E5FF" strokeWidth="1.2" />
+            <text x="69" y="971.5" textAnchor="middle" className="fill-[#00E5FF] text-[10px] font-extrabold tracking-wider">
+              BLUE BASE
+            </text>
+            <rect x="886" y="22" width="90" height="20" rx="5" fill="#060A14" fillOpacity="0.86" stroke="#FF2A5F" strokeWidth="1.2" />
+            <text x="931" y="35.5" textAnchor="middle" className="fill-[#FF2A5F] text-[10px] font-extrabold tracking-wider">
+              RED BASE
+            </text>
+          </g>
+        )}
 
         {/* TRUE FOG-OF-WAR DARKENING OVERLAY */}
         {fogOfWar && (
@@ -987,8 +1166,9 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             );
           })}
 
-        {/* Active Event Focus Zones */}
-        {frame.zones.map((z) => {
+        {/* Active Event Focus Zones (optional overlay — toggleable to keep map crystal-clear) */}
+        {showEventZones &&
+          frame.zones.map((z) => {
           const stroke =
             z.tone === 'objective'
               ? '#10B981'
@@ -1442,16 +1622,24 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             YOU / Pin
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-purple-500/70" />
+            <span className="w-2.5 h-2.5 rounded-full bg-purple-400" />
             P-Buff
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500/70" />
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-400" />
             O-Buff
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
-            Turtle / Lord (18 Creeps)
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+            Bear
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-yellow-400" />
+            Crabs
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+            Turtle / Lord · All 18 Creeps
           </span>
         </div>
         <span className="text-[10px] font-mono-num text-slate-500">

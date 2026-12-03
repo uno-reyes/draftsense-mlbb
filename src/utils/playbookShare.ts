@@ -300,7 +300,7 @@ export function decodePlaybookShareParam(
 async function tryInlineImageAsDataUrl(url: string): Promise<string | null> {
   try {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 1600);
+    const timer = window.setTimeout(() => controller.abort(), 4000);
     const resp = await fetch(url, { mode: 'cors', signal: controller.signal });
     window.clearTimeout(timer);
     if (!resp.ok) return null;

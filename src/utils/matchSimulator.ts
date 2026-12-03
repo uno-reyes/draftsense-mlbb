@@ -4,6 +4,7 @@ import type {
   ClashParticipant,
   ClashSimulationResult,
   CreepCampState,
+  CreepIconKind,
   EnemyMentality,
   ExperimentalFeedback,
   Hero,
@@ -90,6 +91,7 @@ interface CreepDefinition {
   name: string;
   shortLabel: string;
   kind: CreepCampState['kind'];
+  campIcon: CreepIconKind;
   side: TeamSide | 'neutral';
   x: number;
   y: number;
@@ -103,34 +105,34 @@ interface CreepDefinition {
 
 export const CREEP_DEFINITIONS: CreepDefinition[] = [
   // Blue Jungle — Purple Buff Quadrant (Top-Left of Mid Lane: x + y < 1000)
-  { id: 'blue_purple', name: 'Blue Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', side: 'blue', x: 325, y: 585, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 58, goldValue: 118, expValue: 260 },
-  { id: 'blue_lizard', name: 'Blue Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', side: 'blue', x: 225, y: 515, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 44, goldValue: 76, expValue: 170 },
-  { id: 'blue_rockursa', name: 'Blue Rockursa (Lava Golem / Bear)', shortLabel: 'Rockursa', kind: 'jungle', side: 'blue', x: 375, y: 485, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 80, expValue: 175 },
+  { id: 'blue_purple', name: 'Blue Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', campIcon: 'purple_buff', side: 'blue', x: 285, y: 535, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 52, goldValue: 118, expValue: 260 },
+  { id: 'blue_lizard', name: 'Blue Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', campIcon: 'lizard', side: 'blue', x: 192, y: 415, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 76, expValue: 170 },
+  { id: 'blue_rockursa', name: 'Blue Bear (Rockursa · Heal Camp)', shortLabel: 'Bear', kind: 'jungle', campIcon: 'bear', side: 'blue', x: 225, y: 652, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 80, expValue: 175 },
 
   // Blue Jungle — Orange Buff Quadrant (Bot-Right of Mid Lane: x + y > 1000)
-  { id: 'blue_orange', name: 'Blue Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', side: 'blue', x: 475, y: 760, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 55, goldValue: 118, expValue: 260 },
-  { id: 'blue_beetle', name: 'Blue Fire Beetle (Ricky · Heal Camp)', shortLabel: 'Beetle', kind: 'jungle', side: 'blue', x: 400, y: 685, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 42, goldValue: 74, expValue: 165 },
-  { id: 'blue_crammer', name: 'Blue Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', side: 'blue', x: 565, y: 820, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 86, expValue: 185 },
+  { id: 'blue_orange', name: 'Blue Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', campIcon: 'orange_buff', side: 'blue', x: 458, y: 768, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 50, goldValue: 118, expValue: 260 },
+  { id: 'blue_beetle', name: 'Blue Fire Beetle (Ricky · Lava Camp)', shortLabel: 'Beetle', kind: 'jungle', campIcon: 'beetle', side: 'blue', x: 388, y: 695, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 74, expValue: 165 },
+  { id: 'blue_crammer', name: 'Blue Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', campIcon: 'crammer', side: 'blue', x: 618, y: 832, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 86, expValue: 185 },
 
-  // Red Jungle — Purple Buff Quadrant (Exact Mirror, Bot-Right of Mid Lane: x + y > 1000)
-  { id: 'red_purple', name: 'Red Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', side: 'red', x: 675, y: 415, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 58, goldValue: 118, expValue: 260 },
-  { id: 'red_lizard', name: 'Red Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', side: 'red', x: 775, y: 485, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 44, goldValue: 76, expValue: 170 },
-  { id: 'red_rockursa', name: 'Red Rockursa (Lava Golem / Bear)', shortLabel: 'Rockursa', kind: 'jungle', side: 'red', x: 625, y: 515, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 80, expValue: 175 },
+  // Red Jungle — Purple Buff Quadrant (Exact 180° Mirror, Bot-Right of Mid Lane: x + y > 1000)
+  { id: 'red_purple', name: 'Red Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', campIcon: 'purple_buff', side: 'red', x: 715, y: 465, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 52, goldValue: 118, expValue: 260 },
+  { id: 'red_lizard', name: 'Red Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', campIcon: 'lizard', side: 'red', x: 808, y: 585, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 76, expValue: 170 },
+  { id: 'red_rockursa', name: 'Red Bear (Rockursa · Heal Camp)', shortLabel: 'Bear', kind: 'jungle', campIcon: 'bear', side: 'red', x: 775, y: 348, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 80, expValue: 175 },
 
-  // Red Jungle — Orange Buff Quadrant (Exact Mirror, Top-Left of Mid Lane: x + y < 1000)
-  { id: 'red_orange', name: 'Red Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', side: 'red', x: 525, y: 240, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 55, goldValue: 118, expValue: 260 },
-  { id: 'red_beetle', name: 'Red Fire Beetle (Ricky · Heal Camp)', shortLabel: 'Beetle', kind: 'jungle', side: 'red', x: 600, y: 315, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 42, goldValue: 74, expValue: 165 },
-  { id: 'red_crammer', name: 'Red Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', side: 'red', x: 435, y: 180, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 86, expValue: 185 },
+  // Red Jungle — Orange Buff Quadrant (Exact 180° Mirror, Top-Left of Mid Lane: x + y < 1000)
+  { id: 'red_orange', name: 'Red Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', campIcon: 'orange_buff', side: 'red', x: 542, y: 232, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 50, goldValue: 118, expValue: 260 },
+  { id: 'red_beetle', name: 'Red Fire Beetle (Ricky · Lava Camp)', shortLabel: 'Beetle', kind: 'jungle', campIcon: 'beetle', side: 'red', x: 612, y: 305, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 74, expValue: 165 },
+  { id: 'red_crammer', name: 'Red Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', campIcon: 'crammer', side: 'red', x: 382, y: 168, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 86, expValue: 185 },
 
-  // River & Sidelane Neutral Creeps
-  { id: 'litho_top', name: 'Lithowanderer (Turtle River · Walkie Grass)', shortLabel: 'Litho', kind: 'litho', side: 'neutral', x: 425, y: 425, firstSpawn: 43, respawnCycle: 120, clearWindowSec: 85, goldValue: 68, expValue: 140 },
-  { id: 'litho_bot', name: 'Lithowanderer (Bot River Alt Spawn)', shortLabel: 'Litho-B', kind: 'litho', side: 'neutral', x: 575, y: 575, firstSpawn: 103, respawnCycle: 120, clearWindowSec: 85, goldValue: 68, expValue: 140 },
-  { id: 'crab_exp', name: 'EXP Lane Scavenger Crab', shortLabel: 'EXP Crab', kind: 'crab', side: 'neutral', x: 155, y: 155, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 35, goldValue: 85, expValue: 125 },
-  { id: 'crab_gold', name: 'Gold Lane Scavenger Crab', shortLabel: 'Gold Crab', kind: 'crab', side: 'neutral', x: 845, y: 845, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 35, goldValue: 138, expValue: 110 },
+  // River & Side-Lane Neutral Creeps
+  { id: 'litho_top', name: 'Lithowanderer (Turtle River · Walkie Grass)', shortLabel: 'Litho', kind: 'litho', campIcon: 'litho', side: 'neutral', x: 418, y: 418, firstSpawn: 43, respawnCycle: 120, clearWindowSec: 75, goldValue: 68, expValue: 140 },
+  { id: 'litho_bot', name: 'Lithowanderer (Bot River Alt Spawn)', shortLabel: 'Litho-B', kind: 'litho', campIcon: 'litho', side: 'neutral', x: 582, y: 582, firstSpawn: 103, respawnCycle: 120, clearWindowSec: 75, goldValue: 68, expValue: 140 },
+  { id: 'crab_exp', name: 'EXP Lane Scavenger Crab', shortLabel: 'EXP Crab', kind: 'crab', campIcon: 'crab', side: 'neutral', x: 106, y: 106, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 30, goldValue: 85, expValue: 125 },
+  { id: 'crab_gold', name: 'Gold Lane Scavenger Crab', shortLabel: 'Gold Crab', kind: 'crab', campIcon: 'crab', side: 'neutral', x: 894, y: 894, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 30, goldValue: 138, expValue: 110 },
 
-  // Major Epic Objectives
-  { id: 'turtle', name: 'Turtle / Healing Turtle', shortLabel: 'Turtle', kind: 'turtle', side: 'neutral', x: 340, y: 340, firstSpawn: 120, respawnCycle: 120, clearWindowSec: 75, goldValue: 240, expValue: 380, activeUntil: 479 },
-  { id: 'lord', name: 'Lord (First / Enhanced / Evolved)', shortLabel: 'Lord', kind: 'lord', side: 'neutral', x: 660, y: 660, firstSpawn: 480, respawnCycle: 180, clearWindowSec: 110, goldValue: 450, expValue: 600 },
+  // Major Epic Objectives (aligned directly to the Land of Dawn Turtle & Lord Pits)
+  { id: 'turtle', name: 'Turtle / Healing Turtle', shortLabel: 'Turtle', kind: 'turtle', campIcon: 'turtle', side: 'neutral', x: 338, y: 286, firstSpawn: 120, respawnCycle: 120, clearWindowSec: 70, goldValue: 240, expValue: 380, activeUntil: 479 },
+  { id: 'lord', name: 'Lord (First / Enhanced / Evolved)', shortLabel: 'Lord', kind: 'lord', campIcon: 'lord', side: 'neutral', x: 662, y: 714, firstSpawn: 480, respawnCycle: 180, clearWindowSec: 105, goldValue: 450, expValue: 600 },
 ];
 
 interface BushDefinition {
@@ -175,25 +177,25 @@ interface TurretDef {
 }
 
 const TURRET_DEFINITIONS: TurretDef[] = [
-  { id: 'b-exp-1', side: 'blue', lane: 'EXP', tier: 1, label: 'T1', x: 115, y: 330, baseFallSec: 440 },
-  { id: 'b-exp-2', side: 'blue', lane: 'EXP', tier: 2, label: 'T2', x: 115, y: 520, baseFallSec: 760 },
-  { id: 'b-exp-3', side: 'blue', lane: 'EXP', tier: 3, label: 'IN', x: 115, y: 700, baseFallSec: 995 },
-  { id: 'b-mid-1', side: 'blue', lane: 'Mid', tier: 1, label: 'M1', x: 385, y: 615, baseFallSec: 520 },
-  { id: 'b-mid-2', side: 'blue', lane: 'Mid', tier: 2, label: 'M2', x: 290, y: 710, baseFallSec: 815 },
-  { id: 'b-mid-3', side: 'blue', lane: 'Mid', tier: 3, label: 'MI', x: 210, y: 790, baseFallSec: 1020 },
-  { id: 'b-gold-1', side: 'blue', lane: 'Gold', tier: 1, label: 'B1', x: 670, y: 885, baseFallSec: 410 },
-  { id: 'b-gold-2', side: 'blue', lane: 'Gold', tier: 2, label: 'B2', x: 480, y: 885, baseFallSec: 730 },
-  { id: 'b-gold-3', side: 'blue', lane: 'Gold', tier: 3, label: 'BI', x: 300, y: 885, baseFallSec: 985 },
+  { id: 'b-exp-1', side: 'blue', lane: 'EXP', tier: 1, label: 'T1', x: 78, y: 305, baseFallSec: 440 },
+  { id: 'b-exp-2', side: 'blue', lane: 'EXP', tier: 2, label: 'T2', x: 78, y: 515, baseFallSec: 760 },
+  { id: 'b-exp-3', side: 'blue', lane: 'EXP', tier: 3, label: 'IN', x: 78, y: 705, baseFallSec: 995 },
+  { id: 'b-mid-1', side: 'blue', lane: 'Mid', tier: 1, label: 'M1', x: 382, y: 618, baseFallSec: 520 },
+  { id: 'b-mid-2', side: 'blue', lane: 'Mid', tier: 2, label: 'M2', x: 288, y: 712, baseFallSec: 815 },
+  { id: 'b-mid-3', side: 'blue', lane: 'Mid', tier: 3, label: 'MI', x: 205, y: 795, baseFallSec: 1020 },
+  { id: 'b-gold-1', side: 'blue', lane: 'Gold', tier: 1, label: 'B1', x: 695, y: 922, baseFallSec: 410 },
+  { id: 'b-gold-2', side: 'blue', lane: 'Gold', tier: 2, label: 'B2', x: 485, y: 922, baseFallSec: 730 },
+  { id: 'b-gold-3', side: 'blue', lane: 'Gold', tier: 3, label: 'BI', x: 295, y: 922, baseFallSec: 985 },
 
-  { id: 'r-exp-1', side: 'red', lane: 'EXP', tier: 1, label: 'T1', x: 330, y: 115, baseFallSec: 440 },
-  { id: 'r-exp-2', side: 'red', lane: 'EXP', tier: 2, label: 'T2', x: 520, y: 115, baseFallSec: 760 },
-  { id: 'r-exp-3', side: 'red', lane: 'EXP', tier: 3, label: 'IN', x: 700, y: 115, baseFallSec: 995 },
-  { id: 'r-mid-1', side: 'red', lane: 'Mid', tier: 1, label: 'M1', x: 615, y: 385, baseFallSec: 520 },
-  { id: 'r-mid-2', side: 'red', lane: 'Mid', tier: 2, label: 'M2', x: 710, y: 290, baseFallSec: 815 },
-  { id: 'r-mid-3', side: 'red', lane: 'Mid', tier: 3, label: 'MI', x: 790, y: 210, baseFallSec: 1020 },
-  { id: 'r-gold-1', side: 'red', lane: 'Gold', tier: 1, label: 'B1', x: 885, y: 670, baseFallSec: 410 },
-  { id: 'r-gold-2', side: 'red', lane: 'Gold', tier: 2, label: 'B2', x: 885, y: 480, baseFallSec: 730 },
-  { id: 'r-gold-3', side: 'red', lane: 'Gold', tier: 3, label: 'BI', x: 885, y: 300, baseFallSec: 985 },
+  { id: 'r-exp-1', side: 'red', lane: 'EXP', tier: 1, label: 'T1', x: 305, y: 78, baseFallSec: 440 },
+  { id: 'r-exp-2', side: 'red', lane: 'EXP', tier: 2, label: 'T2', x: 515, y: 78, baseFallSec: 760 },
+  { id: 'r-exp-3', side: 'red', lane: 'EXP', tier: 3, label: 'IN', x: 705, y: 78, baseFallSec: 995 },
+  { id: 'r-mid-1', side: 'red', lane: 'Mid', tier: 1, label: 'M1', x: 618, y: 382, baseFallSec: 520 },
+  { id: 'r-mid-2', side: 'red', lane: 'Mid', tier: 2, label: 'M2', x: 712, y: 288, baseFallSec: 815 },
+  { id: 'r-mid-3', side: 'red', lane: 'Mid', tier: 3, label: 'MI', x: 795, y: 205, baseFallSec: 1020 },
+  { id: 'r-gold-1', side: 'red', lane: 'Gold', tier: 1, label: 'B1', x: 922, y: 695, baseFallSec: 410 },
+  { id: 'r-gold-2', side: 'red', lane: 'Gold', tier: 2, label: 'B2', x: 922, y: 485, baseFallSec: 730 },
+  { id: 'r-gold-3', side: 'red', lane: 'Gold', tier: 3, label: 'BI', x: 922, y: 295, baseFallSec: 985 },
 ];
 
 const VISION_HERO_IDS = new Set([
@@ -572,6 +574,7 @@ function computeCreepStates(
         name: def.name,
         shortLabel: label,
         kind: def.kind,
+        campIcon: def.campIcon,
         side: def.side,
         x: pt.x,
         y: pt.y,
@@ -588,6 +591,7 @@ function computeCreepStates(
         name: def.name,
         shortLabel: label,
         kind: def.kind,
+        campIcon: def.campIcon,
         side: def.side,
         x: pt.x,
         y: pt.y,
@@ -609,6 +613,7 @@ function computeCreepStates(
       name: def.name,
       shortLabel: label,
       kind: def.kind,
+      campIcon: def.campIcon,
       side: def.side,
       x: pt.x,
       y: pt.y,
@@ -665,28 +670,28 @@ function computeMinionWaves(
     dots.push({ id: `m-b-mid-${idx}`, side: 'blue', lane: 'Mid', x: bMidPt.x, y: bMidPt.y });
     dots.push({ id: `m-r-mid-${idx}`, side: 'red', lane: 'Mid', x: rMidPt.x, y: rMidPt.y });
 
-    // EXP Lane
+    // EXP Lane (aligned to outer stone road x=78, y=78)
     const expShift = laneShift('EXP');
-    const expBlueEnd = clamp(240 + expShift * 650, 125, 420);
+    const expBlueEnd = clamp(210 + expShift * 650, 105, 405);
     const expRedEnd = expBlueEnd + 34;
     const blueTopRaw =
       tBase < 0.72
-        ? { x: 115, y: lerp(780, 125, tBase / 0.72) }
-        : { x: lerp(115, expBlueEnd, (tBase - 0.72) / 0.28), y: 115 };
+        ? { x: 78, y: lerp(790, 96, tBase / 0.72) }
+        : { x: lerp(78, expBlueEnd, (tBase - 0.72) / 0.28), y: 78 };
     const bExpPt = flipMapCoord(blueTopRaw, flippedLanes);
-    const rExpPt = flipMapCoord({ x: lerp(780, expRedEnd, tBase), y: 115 }, flippedLanes);
+    const rExpPt = flipMapCoord({ x: lerp(790, expRedEnd, tBase), y: 78 }, flippedLanes);
     dots.push({ id: `m-b-exp-${idx}`, side: 'blue', lane: 'EXP', x: bExpPt.x, y: bExpPt.y });
     dots.push({ id: `m-r-exp-${idx}`, side: 'red', lane: 'EXP', x: rExpPt.x, y: rExpPt.y });
 
-    // Gold Lane
+    // Gold Lane (aligned to outer stone road y=922, x=922)
     const goldShift = laneShift('Gold');
-    const goldBlueEnd = clamp(735 + goldShift * 650, 560, 865);
+    const goldBlueEnd = clamp(755 + goldShift * 650, 580, 895);
     const goldRedEnd = goldBlueEnd + 32;
-    const bGoldPt = flipMapCoord({ x: lerp(220, goldBlueEnd, tBase), y: 885 }, flippedLanes);
+    const bGoldPt = flipMapCoord({ x: lerp(210, goldBlueEnd, tBase), y: 922 }, flippedLanes);
     const redBotRaw =
       tBase < 0.72
-        ? { x: 885, y: lerp(220, 875, tBase / 0.72) }
-        : { x: lerp(885, goldRedEnd, (tBase - 0.72) / 0.28), y: 885 };
+        ? { x: 922, y: lerp(210, 904, tBase / 0.72) }
+        : { x: lerp(922, goldRedEnd, (tBase - 0.72) / 0.28), y: 922 };
     const rGoldPt = flipMapCoord(redBotRaw, flippedLanes);
     dots.push({ id: `m-b-gold-${idx}`, side: 'blue', lane: 'Gold', x: bGoldPt.x, y: bGoldPt.y });
     dots.push({ id: `m-r-gold-${idx}`, side: 'red', lane: 'Gold', x: rGoldPt.x, y: rGoldPt.y });
@@ -2309,8 +2314,8 @@ function describeMapPoint(
   mapVariant: MapVariantId,
   flippedLanes: boolean
 ): string {
-  const turtlePt = flipMapCoord({ x: 340, y: 340 }, flippedLanes);
-  const lordPt = flipMapCoord({ x: 660, y: 660 }, flippedLanes);
+  const turtlePt = flipMapCoord({ x: 338, y: 286 }, flippedLanes);
+  const lordPt = flipMapCoord({ x: 662, y: 714 }, flippedLanes);
   if (Math.hypot(pt.x - turtlePt.x, pt.y - turtlePt.y) <= 135) {
     return mapVariant === 'healing_turtle' ? 'Healing Turtle Pit' : 'Turtle Pit';
   }
