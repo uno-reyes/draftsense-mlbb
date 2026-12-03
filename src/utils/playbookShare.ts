@@ -51,6 +51,9 @@ interface CompactWireState {
     t?: number;
     fg?: boolean;
     bg?: MapBackgroundMode;
+    fl?: boolean;
+    bjs?: 'purple' | 'orange';
+    rjs?: 'purple' | 'orange';
     wk?: string | null;
     wp?: [number, number, number][]; // legacy single-hero [timeSec, x, y]
     br?: Record<string, [number, number, number][]>; // multi-hero branches
@@ -135,6 +138,9 @@ export function encodePlaybookShareParam(payload: FullSharePayload): string {
       t: payload.sim.timeSec !== undefined ? Math.round(payload.sim.timeSec) : undefined,
       fg: payload.sim.fogOfWar,
       bg: payload.sim.mapBgMode === 'vector' ? 'vector' : 'terrain',
+      fl: payload.sim.flippedLanes || undefined,
+      bjs: payload.sim.blueJungleStart,
+      rjs: payload.sim.redJungleStart,
       wk: payload.sim.whatIfHeroKey ?? undefined,
       wp: payload.sim.whatIfWaypoints?.slice(0, 12).map((w) => [
         Math.round(w.timeSec),
@@ -264,6 +270,9 @@ export function decodePlaybookShareParam(
             : 120,
         fogOfWar: Boolean(raw.sim.fg),
         mapBgMode: raw.sim.bg === 'vector' ? 'vector' : 'terrain',
+        flippedLanes: Boolean(raw.sim.fl),
+        blueJungleStart: raw.sim.bjs === 'orange' ? 'orange' : 'purple',
+        redJungleStart: raw.sim.rjs === 'orange' ? 'orange' : 'purple',
         whatIfHeroKey: typeof raw.sim.wk === 'string' ? raw.sim.wk : null,
         whatIfWaypoints: waypoints,
         whatIfBranches,

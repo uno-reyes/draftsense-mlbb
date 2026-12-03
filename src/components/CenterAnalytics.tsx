@@ -320,13 +320,13 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
         </div>
       </div>
 
-      {/* 5-Pillar Team Composition Radar Card */}
+      {/* 8-Axis Team Composition & Synergy Radar Card */}
       <div className="hud-panel rounded-xl p-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
             <BarChart3 className="w-4 h-4 text-[#00E5FF]" />
             <h3 className="font-display text-sm font-bold uppercase tracking-widest text-slate-200">
-              5-Pillar Comp &amp; Synergy Radar
+              8-Axis Comp &amp; Synergy Radar
             </h3>
           </div>
           <div className="flex items-center gap-2 text-[10px] font-semibold">

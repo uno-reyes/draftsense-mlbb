@@ -12,6 +12,7 @@ import type {
   AppMode,
   BanMode,
   DeepCoachResponse,
+  DraftSequenceMode,
   DraftSlot,
   Hero,
   InitialStrategySimState,
@@ -147,6 +148,7 @@ export function App() {
   const [appMode, setAppMode] = useState<AppMode>('arena');
   const [bracket, setBracket] = useState<RankBracket>('mythical_glory');
   const [banMode, setBanMode] = useState<BanMode>(10);
+  const [sequenceMode, setSequenceMode] = useState<DraftSequenceMode>('ranked');
   const [blueBans, setBlueBans] = useState<(string | null)[]>(createInitialBans);
   const [redBans, setRedBans] = useState<(string | null)[]>(createInitialBans);
   const [blueSlots, setBlueSlots] = useState<DraftSlot[]>(createInitialSlots);
@@ -232,7 +234,10 @@ export function App() {
   const heroes: Hero[] = useMemo(() => dataset?.heroes ?? [], [dataset]);
   const heroMap = useMemo(() => new Map(heroes.map((h) => [h.id, h])), [heroes]);
 
-  const draftSequence = useMemo(() => getDraftSequence(banMode), [banMode]);
+  const draftSequence = useMemo(
+    () => getDraftSequence(banMode, sequenceMode),
+    [banMode, sequenceMode]
+  );
   const activeBanCountPerSide = banMode / 2;
 
   const isStepFilled = (
@@ -730,6 +735,38 @@ export function App() {
     }
   };
 
+  const handleApplyPredictedLanes = (
+    side: TeamSide,
+    assignments: { heroId: string; lane: Lane }[]
+  ) => {
+    const updater = (prev: DraftSlot[]): DraftSlot[] => {
+      const assignedByHero = new Map(assignments.map((a) => [a.heroId, a.lane]));
+      const usedLanes = new Set<Lane>();
+      const next: DraftSlot[] = prev.map((s) => {
+        if (s.heroId && assignedByHero.has(s.heroId)) {
+          const pred = assignedByHero.get(s.heroId)!;
+          if (!usedLanes.has(pred)) {
+            usedLanes.add(pred);
+            return { ...s, lane: pred };
+          }
+        }
+        return { ...s };
+      });
+      const remainingLanes = LANES.filter((l) => !usedLanes.has(l));
+      let remIdx = 0;
+      return next.map((s) => {
+        if (s.heroId && assignedByHero.has(s.heroId) && s.lane === assignedByHero.get(s.heroId)) {
+          return s;
+        }
+        const lane = remainingLanes[remIdx++] ?? s.lane;
+        return { ...s, lane };
+      });
+    };
+    if (side === 'blue') setBlueSlots(updater);
+    else setRedSlots(updater);
+    invalidateDeepCoach();
+  };
+
   const handleHeaderShare = async () => {
     const ok = await handleCopyShareLink();
     if (ok) {
@@ -835,6 +872,8 @@ export function App() {
               userSide={mySide}
               userSlotIndex={myPickOrder - 1}
               onQuickFill={handleQuickFill}
+              onApplyPredictedLanes={handleApplyPredictedLanes}
+              onChangeSlotLane={handleChangeSlotLane}
             />
           </Suspense>
         ) : appMode === 'strategy' ? (
@@ -913,16 +952,34 @@ export function App() {
           </>
         ) : (
           <>
-            {/* Interactive Ranked Draft Turn Banner */}
+            {/* Interactive Ranked / Tournament Draft Sequence Banner */}
             <DraftPhaseBanner
               activeTarget={activeTarget}
               nextStep={nextStep}
+              draftSequence={draftSequence}
+              sequenceMode={sequenceMode}
+              onChangeSequenceMode={(mode) => {
+                setSequenceMode(mode);
+                const newSeq = getDraftSequence(banMode, mode);
+                const firstOpen = newSeq.find((st) => !isStepFilled(st));
+                if (firstOpen) {
+                  setActiveTarget({
+                    type: firstOpen.type,
+                    side: firstOpen.side,
+                    index: firstOpen.index,
+                  });
+                }
+              }}
               completedSteps={completedSteps}
               totalSteps={draftSequence.length}
               blueSlots={blueSlots}
               redSlots={redSlots}
+              blueBans={blueBans}
+              redBans={redBans}
+              heroMap={heroMap}
               autoAdvance={autoAdvance}
               onToggleAutoAdvance={() => setAutoAdvance((v) => !v)}
+              onSelectStep={handleSelectSlot}
             />
 
             {/* Desktop 3-Column Esports Draft Arena (Blue | Center Analytics | Red) */}

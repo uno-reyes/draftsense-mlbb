@@ -3,6 +3,7 @@ import type {
   EnemyLaneForecast,
   FlexLaneProbability,
   Hero,
+  HeroLaneViability,
   Lane,
   LaneMatchupPrediction,
   PredictedEnemyPick,
@@ -17,9 +18,312 @@ import {
   isTrapPick,
 } from './draftCalculator';
 
+const GOLD_FLEX_NON_MM = new Set([
+  'harith',
+  'ruby',
+  'lunox',
+  'alice',
+  'bane',
+  'freya',
+  'esmeralda',
+  'argus',
+  'chou',
+  'cici',
+  'zhask',
+  'lylia',
+  'guinevere',
+]);
+
+const FAST_JUNGLE_CLEAR_IDS = new Set([
+  'fanny',
+  'hirara',
+  'suyou',
+  'nolan',
+  'joy',
+  'ling',
+  'hayabusa',
+  'lancelot',
+  'baxia',
+  'alpha',
+  'julian',
+  'karina',
+  'hanzo',
+  'roger',
+  'helcurt',
+  'aamon',
+  'yi_sun_shin',
+  'bane',
+  'balmond',
+  'sora',
+]);
+
 /**
- * Softmax helper to turn raw preference logits into calibrated probabilities summing to 100%.
+ * Estimates a hero's realistic MLBB Level-4 first jungle clear timing (seconds).
+ * Fast meta junglers hit Lv.4 around 86–95s (01:26–01:35); Tank junglers ~96–103s;
+ * off-meta/low-DPS picks take 112–135s and risk early invades.
  */
+export function estimateJungleClearSec(hero: Hero): number {
+  const isNativeJgl = hero.lanes.includes('Jungle');
+  const isFast = FAST_JUNGLE_CLEAR_IDS.has(hero.id);
+  const clearPower =
+    hero.attributes.objective * 0.48 +
+    hero.attributes.sustainedDps * 0.34 +
+    hero.powerSpikes.early * 0.18;
+
+  let sec = 122 - (clearPower - 45) * 0.52;
+  if (isNativeJgl) sec -= 8;
+  if (isFast) sec -= 5;
+  if (hero.roles.includes('Support') && !isNativeJgl) sec += 14;
+  return Math.round(clamp(sec, 85, 138));
+}
+
+/**
+ * Evaluates ANY hero's situational viability across ALL 5 MLBB lanes (`EXP`, `Jungle`, `Mid`, `Gold`, `Roam`),
+ * factoring in:
+ *  1. Farming / Jungle clear speed
+ *  2. Laning 1v1 / 2v2 matchup against current enemies
+ *  3. Partner & team synergy (e.g. Roam + Gold duo, Mid + Jungle tempo)
+ *  4. Team win condition fit (e.g. Fighter/Mage Gold vs Dive Assassins or missing DPS carry)
+ */
+export function evaluateHeroInAll5Lanes(params: {
+  hero: Hero;
+  side: TeamSide;
+  allySlots: DraftSlot[];
+  enemySlots: DraftSlot[];
+  heroMap: Map<string, Hero>;
+  bracket: RankBracket;
+}): HeroLaneViability[] {
+  const { hero, allySlots, enemySlots, heroMap, bracket } = params;
+
+  const allies = allySlots
+    .filter((s) => s.heroId && s.heroId !== hero.id)
+    .map((s) => ({ lane: s.lane, hero: heroMap.get(s.heroId!)! }))
+    .filter((x) => Boolean(x.hero));
+  const enemies = enemySlots
+    .filter((s) => s.heroId)
+    .map((s) => ({ lane: s.lane, hero: heroMap.get(s.heroId!)! }))
+    .filter((x) => Boolean(x.hero));
+
+  const teamHasMarksman = allies.some((a) => a.hero.roles.includes('Marksman'));
+  const teamHasLateCarry = allies.some(
+    (a) => a.hero.powerSpikes.late >= 85 && a.hero.attributes.sustainedDps >= 78
+  );
+  const enemyHasHeavyDive = enemies.some(
+    (e) => e.hero.roles.includes('Assassin') || e.hero.tags.includes('Backline-Dive')
+  );
+  const allyRoam = allies.find((a) => a.lane === 'Roam')?.hero ?? null;
+  const allyMid = allies.find((a) => a.lane === 'Mid')?.hero ?? null;
+  const allyJgl = allies.find((a) => a.lane === 'Jungle')?.hero ?? null;
+
+  const metaBase = getHeroMetaScore(hero, bracket);
+
+  return LANES.map((lane) => {
+    const laneIdx = hero.lanes.indexOf(lane);
+    const baseFamiliarity =
+      laneIdx === 0 ? 94 : laneIdx === 1 ? 84 : laneIdx >= 2 ? 75 : 44;
+
+    // 1. Farming / Clear Speed Score for this specific lane
+    let farmSpeedScore = 62;
+    let jungleClearSec: number | undefined;
+    if (lane === 'Jungle') {
+      jungleClearSec = estimateJungleClearSec(hero);
+      farmSpeedScore = clamp(Math.round(135 - jungleClearSec * 0.65), 18, 99);
+    } else if (lane === 'Mid') {
+      farmSpeedScore = clamp(
+        Math.round(
+          hero.attributes.burst * 0.45 +
+            hero.attributes.sustainedDps * 0.35 +
+            (hero.roles.includes('Mage') ? 16 : 0)
+        ),
+        25,
+        98
+      );
+    } else if (lane === 'Gold') {
+      farmSpeedScore = clamp(
+        Math.round(
+          hero.attributes.sustainedDps * 0.5 +
+            hero.powerSpikes.late * 0.35 +
+            (hero.roles.includes('Marksman') || GOLD_FLEX_NON_MM.has(hero.id) ? 14 : 0)
+        ),
+        25,
+        98
+      );
+    } else if (lane === 'EXP') {
+      farmSpeedScore = clamp(
+        Math.round(
+          hero.attributes.sustain * 0.45 +
+            hero.powerSpikes.early * 0.35 +
+            hero.attributes.frontline * 0.2
+        ),
+        25,
+        98
+      );
+    } else {
+      // Roam does not farm waves — measures vision/roam tempo & utility value on low gold
+      farmSpeedScore = clamp(
+        Math.round(
+          hero.attributes.cc * 0.45 +
+            hero.attributes.frontline * 0.3 +
+            hero.attributes.mobility * 0.25 +
+            (hero.roles.includes('Support') || hero.roles.includes('Tank') ? 12 : 0)
+        ),
+        22,
+        98
+      );
+    }
+
+    // 2. Direct Laning Matchup Score against enemy hero in that lane
+    const laneEnemy = enemies.find((e) => e.lane === lane)?.hero ?? null;
+    let laningScore = 62;
+    if (laneEnemy) {
+      const m = evaluateHeroMatchup(hero, laneEnemy, true);
+      laningScore = clamp(
+        Math.round(62 + m.delta * 1.45 + (hero.powerSpikes.early - laneEnemy.powerSpikes.early) * 0.2),
+        20,
+        98
+      );
+    } else {
+      laningScore = clamp(
+        Math.round(52 + hero.powerSpikes.early * 0.35 + (laneIdx >= 0 ? 10 : -8)),
+        25,
+        92
+      );
+    }
+
+    // 3. Partner Synergy Score (Gold+Roam, Mid+Jungle, EXP+Roam combos)
+    let partnerSynergyScore = 62;
+    const partners =
+      lane === 'Gold'
+        ? [allyRoam, allyMid].filter((x): x is Hero => Boolean(x))
+        : lane === 'Jungle'
+          ? [allyMid, allyRoam].filter((x): x is Hero => Boolean(x))
+          : lane === 'Mid'
+            ? [allyJgl, allyRoam].filter((x): x is Hero => Boolean(x))
+            : allies.slice(0, 2).map((a) => a.hero);
+
+    for (const p of partners) {
+      if (hero.synergiesWith.includes(p.id) || p.synergiesWith.includes(hero.id)) {
+        partnerSynergyScore += 14;
+      }
+      if (lane === 'Gold' && p.tags.includes('Healer') && hero.attributes.sustainedDps >= 80) {
+        partnerSynergyScore += 10;
+      }
+      if (lane === 'Roam' && hero.tags.includes('Healer') && p.attributes.frontline >= 75) {
+        partnerSynergyScore += 9;
+      }
+      if (
+        (lane === 'Jungle' || lane === 'Mid') &&
+        hero.attributes.burst >= 82 &&
+        p.attributes.cc >= 76
+      ) {
+        partnerSynergyScore += 8;
+      }
+    }
+    partnerSynergyScore = clamp(Math.round(partnerSynergyScore), 30, 98);
+
+    // 4. Win Condition Alignment (accounts for pro flex tech like Fighter/Mage Gold!)
+    let winConditionFit = 64;
+    let specialNote = '';
+    if (lane === 'Gold' && !hero.roles.includes('Marksman')) {
+      if (GOLD_FLEX_NON_MM.has(hero.id) || (hero.attributes.sustain >= 76 && hero.attributes.burst >= 74)) {
+        if (enemyHasHeavyDive) {
+          winConditionFit += 18;
+          specialNote = 'Anti-dive Gold Lane tech neutralizes enemy Assassins';
+        } else if (teamHasLateCarry) {
+          winConditionFit += 10;
+          specialNote = 'Viable non-MM Gold flex (team already has late DPS)';
+        } else {
+          winConditionFit -= 6;
+          specialNote = 'Early Gold dominance, but team must end before 15m';
+        }
+      } else {
+        winConditionFit -= 20;
+        specialNote = 'Lacks late tower siege & sustained Gold scaling';
+      }
+    } else if (lane === 'Jungle' && laneIdx === -1) {
+      if (jungleClearSec && jungleClearSec <= 98) {
+        winConditionFit += 6;
+        specialNote = `Fast Lv.4 clear (${jungleClearSec}s) makes flex Jungle playable`;
+      } else {
+        winConditionFit -= 22;
+        specialNote = `Slow Lv.4 clear (${jungleClearSec}s) — vulnerable to Lv.1–2 invades`;
+      }
+    } else if (lane === 'Roam' && laneIdx === -1) {
+      if (hero.attributes.cc >= 75 || hero.tags.includes('Pick-Off')) {
+        winConditionFit += 8;
+        specialNote = 'Playmaking / Pick-Off Roam snowballs side lanes';
+      } else {
+        winConditionFit -= 22;
+        specialNote = 'Too item-dependent to function on Roam gold income';
+      }
+    } else if (lane === 'EXP' && !hero.lanes.includes('EXP')) {
+      if (hero.attributes.frontline < 45 && hero.attributes.sustain < 55) {
+        winConditionFit -= 22;
+        specialNote = 'Too squishy for solo EXP lane — easily frozen & dove';
+      } else {
+        winConditionFit += 4;
+        specialNote = 'Durable enough to contest EXP wave & 2:00 Turtle';
+      }
+    } else if (lane === 'Gold' && hero.roles.includes('Marksman') && !teamHasMarksman) {
+      winConditionFit += 14;
+      specialNote = 'Primary late-game turret siege & DPS win condition';
+    } else if (laneIdx === 0) {
+      winConditionFit += 14;
+    }
+
+    winConditionFit = clamp(Math.round(winConditionFit), 18, 98);
+
+    const viabilityScore = clamp(
+      Math.round(
+        baseFamiliarity * 0.28 +
+          farmSpeedScore * 0.24 +
+          laningScore * 0.18 +
+          partnerSynergyScore * 0.14 +
+          winConditionFit * 0.16
+      ),
+      15,
+      98
+    );
+
+    // Express realistic win-probability impact relative to hero's standard baseline
+    const winProbDelta = Number(
+      clamp(((viabilityScore - 68) * 0.22 + (metaBase - 68) * 0.05), -9.5, 6.5).toFixed(1)
+    );
+
+    const verdict: HeroLaneViability['verdict'] =
+      viabilityScore >= 78
+        ? 'Optimal'
+        : viabilityScore >= 64
+          ? 'Strong Flex'
+          : viabilityScore >= 50
+            ? 'Situational'
+            : 'Off-Meta Risk';
+
+    const reason =
+      specialNote ||
+      (lane === 'Jungle' && jungleClearSec
+        ? `Est. Lv.4 @ ${Math.floor(jungleClearSec / 60)}:${String(jungleClearSec % 60).padStart(2, '0')} · ${
+            partnerSynergyScore >= 74 ? 'Strong Mid/Roam gank synergy' : 'Standard farm tempo'
+          }`
+        : laneEnemy
+          ? `${laningScore >= 66 ? 'Favorable' : laningScore <= 52 ? 'Tough' : 'Even'} ${lane} lane vs ${laneEnemy.name}`
+          : `${verdict} ${lane} fit (${farmSpeedScore}/100 farm · ${partnerSynergyScore}/100 partner synergy)`);
+
+    return {
+      lane,
+      viabilityScore,
+      winProbDelta,
+      farmSpeedScore,
+      laningScore,
+      partnerSynergyScore,
+      winConditionFit,
+      jungleClearSec,
+      verdict,
+      reason,
+    };
+  });
+}
+
 function softmaxProbabilities(scores: number[], temperature = 10): number[] {
   if (scores.length === 0) return [];
   const maxVal = Math.max(...scores);
@@ -30,10 +334,7 @@ function softmaxProbabilities(scores: number[], temperature = 10): number[] {
 
 /**
  * Predicts the probability distribution of the Enemy Team's upcoming picks
- * across every open enemy lane based on:
- *   1. Rank-bracket pick rate, ban priority & win rate
- *   2. Counter value against YOUR team's already-revealed heroes
- *   3. Synergy with ALREADY-PICKED enemy heroes & missing enemy comp pillars
+ * across every open enemy lane.
  */
 export function predictEnemyNextPicks(params: {
   allySide: TeamSide;
@@ -76,11 +377,11 @@ export function predictEnemyNextPicks(params: {
     .map((s) => ({ lane: s.lane, hero: heroMap.get(s.heroId!)! }))
     .filter((x) => Boolean(x.hero));
 
-  // Determine which lanes the enemy team still needs to fill
-  const filledEnemyLanes = new Set(revealedEnemies.map((e) => e.lane));
+  // Use situational lane solver to infer which lanes enemy has ALREADY covered even when picks were entered in pick order!
+  const predictedEnemyLanes = predictTeamLaning(enemySlots, heroMap, allySlots, bracket);
+  const filledEnemyLanes = new Set(predictedEnemyLanes.map((p) => p.predictedLane));
   const openEnemyLanes = LANES.filter((l) => !filledEnemyLanes.has(l));
 
-  // Check missing enemy pillars to predict comp-fixing behavior
   const enemyNeedsFrontline =
     revealedEnemies.length >= 1 &&
     !revealedEnemies.some((e) => e.hero.attributes.frontline >= 78);
@@ -111,11 +412,9 @@ export function predictEnemyNextPicks(params: {
     const scored = lanePool.map((candidate) => {
       const st = candidate.stats[bracket];
       const meta = getHeroMetaScore(candidate, bracket, lane);
-      // Popularity strongly drives real ranked pick likelihood!
       const popularityLogit =
         st.pickRate * 1.15 + st.banRate * 0.25 + (meta - 60) * 0.45;
 
-      // Counter threat against your already-revealed picks
       let counterSum = 0;
       const countersHit: string[] = [];
       for (const ally of revealedAllies) {
@@ -130,7 +429,6 @@ export function predictEnemyNextPicks(params: {
         }
       }
 
-      // Synergy with enemy team's already-picked heroes
       const synMatches = revealedEnemies
         .filter(
           (e) =>
@@ -216,7 +514,6 @@ export function predictEnemyNextPicks(params: {
     }
   }
 
-  // Deduplicate global predictions (a flex hero may appear in 2 open lanes — keep strongest lane)
   const dedup = new Map<string, (typeof allCandidatesForGlobal)[number]>();
   for (const item of allCandidatesForGlobal) {
     const existing = dedup.get(item.hero.id);
@@ -250,9 +547,6 @@ export function predictEnemyNextPicks(params: {
   };
 }
 
-/**
- * Generates all permutations of an array (used for exact 5! = 120 optimal lane matching).
- */
 function permutations<T>(arr: T[]): T[][] {
   if (arr.length <= 1) return [arr];
   const out: T[][] = [];
@@ -268,12 +562,18 @@ function permutations<T>(arr: T[]): T[][] {
 const ALL_LANE_PERMS = permutations(LANES);
 
 /**
- * Solves ambiguous flex-pick laning for a team using exact 5-lane assignment optimization
- * and outputs per-hero predicted lane + flex ambiguity probabilities.
+ * Situational Team / Enemy Lane Predictor (exact 5! = 120 solver).
+ * Predicts where each enemy (or ally) hero is ACTUALLY going based on:
+ *  - Hero lane familiarity + Jungle Lv.4 clear speed race
+ *  - Missing Marksman / Gold Mage-Fighter flexes (Harith, Ruby, Lunox, Alice, Bane)
+ *  - Counter-matchup lane dodging against revealed opposing heroes
+ *  - Partner synergy & bracket tendencies
  */
 export function predictTeamLaning(
   slots: DraftSlot[],
-  heroMap: Map<string, Hero>
+  heroMap: Map<string, Hero>,
+  opposingSlots?: DraftSlot[],
+  bracket: RankBracket = 'mythical_glory'
 ): FlexLaneProbability[] {
   const drafted = slots
     .map((s) => ({
@@ -284,26 +584,75 @@ export function predictTeamLaning(
 
   if (drafted.length === 0) return [];
 
-  // Score each hero-to-lane fit: primary lane = 30, secondary = 25.5, tertiary = 21, off-lane = 2
-  const fitScore = (hero: Hero, lane: Lane, assigned: Lane): number => {
+  const opposing = (opposingSlots ?? [])
+    .map((s) => ({
+      lane: s.lane,
+      hero: s.heroId ? heroMap.get(s.heroId) ?? null : null,
+    }))
+    .filter((x): x is { lane: Lane; hero: Hero } => x.hero !== null);
+
+  const teamHasPureMarksman = drafted.some((d) => d.hero.roles.includes('Marksman'));
+  const oppHasDiveAssassins = opposing.some(
+    (o) => o.hero.roles.includes('Assassin') || o.hero.tags.includes('Backline-Dive')
+  );
+
+  // Precompute fastest jungle clear among drafted heroes
+  const clearTimes = drafted.map((d) => estimateJungleClearSec(d.hero));
+  const fastestClear = Math.min(...clearTimes);
+
+  const fitScore = (hero: Hero, lane: Lane, assigned: Lane, clearSec: number): number => {
     const idx = hero.lanes.indexOf(lane);
-    const base = idx === 0 ? 30 : idx === 1 ? 25.5 : idx >= 2 ? 21 : 2;
-    const assignedHint = lane === assigned ? 1.5 : 0;
-    return base + assignedHint;
+    let score = idx === 0 ? 31 : idx === 1 ? 26.5 : idx >= 2 ? 22 : 6;
+
+    // 1. Jungle clear-speed tiebreaker: fastest jungler strongly claims Jungle
+    if (lane === 'Jungle') {
+      const clearGap = clearSec - fastestClear;
+      score += clamp(6 - clearGap * 0.35, -10, 6);
+    }
+
+    // 2. No Marksman drafted -> Mage/Fighter Gold flexes (Harith, Ruby, Lunox, Alice, Bane) spike in Gold!
+    if (lane === 'Gold' && !teamHasPureMarksman && GOLD_FLEX_NON_MM.has(hero.id)) {
+      score += oppHasDiveAssassins ? 9.5 : 6.5;
+    }
+
+    // 3. Situational Counter-Matchup Lane Dodging vs Revealed Opponents!
+    const oppInLane = opposing.find((o) => o.lane === lane)?.hero ?? null;
+    if (oppInLane) {
+      const edge = evaluateHeroMatchup(hero, oppInLane, true);
+      // Teams actively swap flex picks into favorable matchups and dodge hard counters!
+      score += clamp(edge.delta * 0.32, -5.5, 5.5);
+    }
+
+    // 4. Pro meta flex comfort boost
+    if (bracket === 'pro_meta' && idx === 1) {
+      score += 1.8;
+    }
+
+    // Gentle hint toward currently assigned slot (small enough that clear situational evidence overrides it!)
+    if (lane === assigned) {
+      score += 1.2;
+    }
+
+    return score;
   };
 
-  // Evaluate all 120 assignments for the drafted heroes to compute exact posterior lane probabilities
+  // Evaluate all 120 exact lane assignments
   const assignmentScores: { perm: Lane[]; score: number }[] = [];
   for (const perm of ALL_LANE_PERMS) {
     let score = 0;
     for (let i = 0; i < drafted.length; i++) {
-      score += fitScore(drafted[i].hero, perm[i], drafted[i].slot.lane);
+      score += fitScore(
+        drafted[i].hero,
+        perm[i],
+        drafted[i].slot.lane,
+        clearTimes[i]
+      );
     }
     assignmentScores.push({ perm, score });
   }
 
   const maxScore = Math.max(...assignmentScores.map((a) => a.score));
-  const weights = assignmentScores.map((a) => Math.exp((a.score - maxScore) / 9.5));
+  const weights = assignmentScores.map((a) => Math.exp((a.score - maxScore) / 8.5));
   const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
 
   return drafted.map((entry, heroIdx) => {
@@ -318,14 +667,50 @@ export function predictTeamLaning(
       );
     }
 
-    const ranked = [...laneTotals.entries()]
-      .map(([lane, w]) => ({ lane, pct: Math.round((w / totalWeight) * 100) }))
-      .sort((a, b) => b.pct - a.pct);
+    const allLaneProbs: Record<Lane, number> = {
+      EXP: 0,
+      Jungle: 0,
+      Mid: 0,
+      Gold: 0,
+      Roam: 0,
+    };
+    for (const l of LANES) {
+      allLaneProbs[l] = Math.round(((laneTotals.get(l) ?? 0) / totalWeight) * 100);
+    }
+
+    const ranked = LANES.map((lane) => ({ lane, pct: allLaneProbs[lane] })).sort(
+      (a, b) => b.pct - a.pct
+    );
 
     const best = ranked[0];
     const second = ranked[1];
-    const isAmbiguousFlex =
-      entry.hero.lanes.length >= 2 && second && second.pct >= 18;
+    const isAmbiguousFlex = second && second.pct >= 16;
+
+    // Build concrete situational reasoning for why the predictor chose this lane!
+    const reasonParts: string[] = [];
+    if (best.lane === 'Gold' && !teamHasPureMarksman && GOLD_FLEX_NON_MM.has(entry.hero.id)) {
+      reasonParts.push(
+        oppHasDiveAssassins
+          ? 'No MM + anti-dive Gold tech'
+          : 'No pure Marksman → Gold flex'
+      );
+    } else if (best.lane === 'Jungle') {
+      reasonParts.push(`Fastest clear (${clearTimes[heroIdx]}s Lv.4)`);
+    } else if (entry.hero.lanes[0] === best.lane) {
+      reasonParts.push(`Primary ${best.lane} role`);
+    } else {
+      reasonParts.push(`Team comp flex into ${best.lane}`);
+    }
+
+    const oppFacing = opposing.find((o) => o.lane === best.lane)?.hero;
+    if (oppFacing) {
+      const m = evaluateHeroMatchup(entry.hero, oppFacing, true);
+      if (m.delta >= 5) {
+        reasonParts.push(`favorable vs ${oppFacing.name}`);
+      } else if (m.delta <= -5 && second && second.pct >= 18) {
+        reasonParts.push(`may swap ${second.lane} to dodge ${oppFacing.name}`);
+      }
+    }
 
     return {
       heroId: entry.hero.id,
@@ -336,6 +721,8 @@ export function predictTeamLaning(
       altLane: second && second.pct >= 10 ? second.lane : null,
       altConfidence: second ? second.pct : 0,
       isAmbiguousFlex,
+      allLaneProbs,
+      situationalReason: reasonParts.join(' · '),
     };
   });
 }
@@ -350,15 +737,14 @@ export function predictAllLaneMatchups(
   heroMap: Map<string, Hero>,
   bracket: RankBracket
 ): LaneMatchupPrediction[] {
-  const blueFlex = predictTeamLaning(blueSlots, heroMap);
-  const redFlex = predictTeamLaning(redSlots, heroMap);
+  const blueFlex = predictTeamLaning(blueSlots, heroMap, redSlots, bracket);
+  const redFlex = predictTeamLaning(redSlots, heroMap, blueSlots, bracket);
 
   const findHeroForLane = (
     slots: DraftSlot[],
     flex: FlexLaneProbability[],
     lane: Lane
   ): Hero | null => {
-    // Prefer predicted optimal lane when all 5 are filled, otherwise fall back to slot lane
     const bySlot = slots.find((s) => s.lane === lane && s.heroId);
     if (bySlot?.heroId) return heroMap.get(bySlot.heroId) ?? null;
     const byPred = flex.find((f) => f.predictedLane === lane);
@@ -393,11 +779,13 @@ export function predictAllLaneMatchups(
         pushPriority: 'blue',
         killThreat: blueHero.attributes.burst >= 82 ? 'High' : 'Medium',
         summary: `Blue locked ${blueHero.name} (${blueHero.powerSpikes.early}/100 early spike).`,
-        earlyTip: `Watch for enemy counter-picks: ${blueHero.weakAgainst
-          .map((id) => heroMap.get(id)?.name)
-          .filter(Boolean)
-          .slice(0, 2)
-          .join(', ') || 'sustain lane bullies'}.`,
+        earlyTip: `Watch for enemy counter-picks: ${
+          blueHero.weakAgainst
+            .map((id) => heroMap.get(id)?.name)
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(', ') || 'sustain lane bullies'
+        }.`,
       };
     }
 
@@ -411,11 +799,13 @@ export function predictAllLaneMatchups(
         pushPriority: 'red',
         killThreat: redHero.attributes.burst >= 82 ? 'High' : 'Medium',
         summary: `Red locked ${redHero.name} (${redHero.powerSpikes.early}/100 early spike).`,
-        earlyTip: `Best Blue lane answers: ${redHero.weakAgainst
-          .map((id) => heroMap.get(id)?.name)
-          .filter(Boolean)
-          .slice(0, 2)
-          .join(', ') || 'strong early clear'}.`,
+        earlyTip: `Best Blue lane answers: ${
+          redHero.weakAgainst
+            .map((id) => heroMap.get(id)?.name)
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(', ') || 'strong early clear'
+        }.`,
       };
     }
 
@@ -453,13 +843,13 @@ export function predictAllLaneMatchups(
       summary = `${b.name} holds a ${blueLaneWinProb}% laning advantage over ${r.name} (${matchup.reason.toLowerCase()}).`;
       earlyTip =
         lane === 'Jungle'
-          ? `${b.name} should contest Lithowanderer at 0:45 and force the 2:00 Turtle fight.`
+          ? `${b.name} (${estimateJungleClearSec(b)}s Lv.4) should contest Litho at 0:43 and force 2:00 Turtle.`
           : `${b.name} can shove wave 2 first to rotate into river vision before ${r.name} can follow.`;
     } else if (redLaneWinProb >= 56) {
       summary = `${r.name} pressures ${b.name} (${redLaneWinProb}% edge — ${matchup.reason.toLowerCase()}).`;
       earlyTip =
         lane === 'Jungle'
-          ? `${b.name} should start opposite buff from ${r.name} and trade cross-map Gold ganks.`
+          ? `${b.name} (${estimateJungleClearSec(b)}s Lv.4 vs ${estimateJungleClearSec(r)}s) should start opposite buff and cross-map trade.`
           : `${b.name} should freeze near outer turret, concede risky Lv.2 trades, and wait for Mid/Roam cover.`;
     } else {
       summary = `Even skill matchup between ${b.name} and ${r.name} (${blueLaneWinProb}% vs ${redLaneWinProb}%).`;

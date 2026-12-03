@@ -10,10 +10,13 @@ interface RadarChartProps {
 
 const AXES: { key: keyof TeamPillars; label: string; short: string }[] = [
   { key: 'frontlineSustain', label: 'Frontline / Sustain', short: 'Frontline' },
-  { key: 'hardCC', label: 'Hard CC', short: 'Hard CC' },
-  { key: 'dpsBalance', label: 'Burst / DPS', short: 'DPS Bal.' },
+  { key: 'hardCC', label: 'Hard CC & Catch', short: 'Hard CC' },
+  { key: 'dpsBalance', label: 'Burst / DPS Balance', short: 'DPS Bal.' },
   { key: 'damageSplit', label: 'Phys / Magic Split', short: 'Dmg Split' },
   { key: 'tempoScaling', label: 'Tempo / Scaling', short: 'Scaling' },
+  { key: 'objectiveSiege', label: 'Objective & Siege', short: 'Obj / Siege' },
+  { key: 'waveClearFarm', label: 'Wave Clear & Farm', short: 'Wave / Farm' },
+  { key: 'mobilityMacro', label: 'Mobility & Macro', short: 'Mobility' },
 ];
 
 export const RadarChart: React.FC<RadarChartProps> = ({
@@ -22,8 +25,8 @@ export const RadarChart: React.FC<RadarChartProps> = ({
   hasBlue,
   hasRed,
 }) => {
-  const cx = 150;
-  const cy = 128;
+  const cx = 165;
+  const cy = 136;
   const radius = 84;
   const rings = [25, 50, 75, 100];
 
@@ -45,10 +48,10 @@ export const RadarChart: React.FC<RadarChartProps> = ({
   return (
     <div className="w-full flex flex-col items-center">
       <svg
-        viewBox="0 0 300 255"
-        className="w-full max-w-[300px] h-auto overflow-visible"
+        viewBox="0 0 330 272"
+        className="w-full max-w-[330px] h-auto overflow-visible"
         role="img"
-        aria-label="5-Pillar Team Composition Radar Chart comparing Blue and Red Teams"
+        aria-label="8-Axis Team Composition & Synergy Radar Chart comparing Blue and Red Teams"
       >
         {/* Background Concentric Pentagons */}
         {rings.map((ring) => {

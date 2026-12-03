@@ -18,6 +18,8 @@ export type TeamSide = 'blue' | 'red';
 
 export type BanMode = 6 | 10;
 
+export type DraftSequenceMode = 'ranked' | 'tournament';
+
 export type AppMode = 'arena' | 'soloq' | 'builds' | 'strategy';
 
 export type MapVariantId =
@@ -59,6 +61,19 @@ export interface EnemyLaneForecast {
   candidates: PredictedEnemyPick[];
 }
 
+export interface HeroLaneViability {
+  lane: Lane;
+  viabilityScore: number; // 0-100
+  winProbDelta: number; // estimated +/- % impact vs baseline
+  farmSpeedScore: number; // 0-100
+  laningScore: number; // 0-100
+  partnerSynergyScore: number; // 0-100
+  winConditionFit: number; // 0-100
+  jungleClearSec?: number; // estimated Lv.4 clear seconds if Jungle
+  verdict: 'Optimal' | 'Strong Flex' | 'Situational' | 'Off-Meta Risk';
+  reason: string;
+}
+
 export interface FlexLaneProbability {
   heroId: string;
   heroName: string;
@@ -68,6 +83,8 @@ export interface FlexLaneProbability {
   altLane: Lane | null;
   altConfidence: number;
   isAmbiguousFlex: boolean;
+  allLaneProbs: Record<Lane, number>;
+  situationalReason: string;
 }
 
 export interface LaneMatchupPrediction {
@@ -285,11 +302,15 @@ export interface ClashParticipant {
   level: number;
   gold: number;
   itemsCompleted: number;
+  liveItems: string[];
   battleSpell: string;
   effectiveMs: number;
   arrivalSec: number; // 0 = already in clash radius
   effectivePower: number;
   hasAntiHeal: boolean;
+  ultReady: boolean;
+  spellReady: boolean;
+  keyItemReady: string | null;
 }
 
 export interface RetributionDuelInfo {
@@ -333,6 +354,16 @@ export interface ClashSimulationResult {
 
 export type MapBackgroundMode = 'vector' | 'terrain' | 'custom';
 
+export type WavePriorityState = 'pushing' | 'even' | 'crashing';
+
+export type JungleStartSide = 'purple' | 'orange';
+
+export interface HeroScenarioFlags {
+  ultDown?: boolean;
+  spellDown?: boolean;
+  itemActiveDown?: boolean;
+}
+
 export interface InitialStrategySimState {
   mapVariant?: MapVariantId;
   turretStance?: TurretStance;
@@ -341,6 +372,9 @@ export interface InitialStrategySimState {
   timeSec?: number;
   fogOfWar?: boolean;
   mapBgMode?: MapBackgroundMode;
+  flippedLanes?: boolean;
+  blueJungleStart?: JungleStartSide;
+  redJungleStart?: JungleStartSide;
   whatIfHeroKey?: string | null;
   whatIfWaypoints?: WhatIfWaypoint[];
   whatIfBranches?: Record<string, WhatIfWaypoint[]>;
@@ -358,6 +392,11 @@ export interface SimHeroState {
   visibleToAlly: boolean;
   battleSpell: string;
   movement: HeroMovementProfile;
+  liveItems: string[];
+  keyItemActive: string | null;
+  skillRangeRadius: number;
+  scenarioFlags: HeroScenarioFlags;
+  jungleLv4Sec: number | null;
   x: number;
   y: number;
   from: MapCoordinate;
@@ -397,10 +436,22 @@ export interface ExperimentalFeedback {
   }[];
 }
 
+export interface JungleRaceSummary {
+  blueJungler: string;
+  blueStart: JungleStartSide;
+  blueLv4Sec: number;
+  redJungler: string;
+  redStart: JungleStartSide;
+  redLv4Sec: number;
+  leader: TeamSide | 'even';
+  note: string;
+}
+
 export interface SimulationSnapshot {
   timeSec: number;
   activeEventId: StrategyEventId;
   activeFrame: StrategyEventFrame;
+  flippedLanes: boolean;
   creeps: CreepCampState[];
   minions: MinionDot[];
   turrets: TurretState[];
@@ -410,6 +461,7 @@ export interface SimulationSnapshot {
   redTotalGold: number;
   blueTotalExp: number;
   redTotalExp: number;
+  jungleRace: JungleRaceSummary;
   feedback: ExperimentalFeedback;
   whatIfComparison: WhatIfBranchComparison | null;
   happenings: AutonomousHappening[];
@@ -549,10 +601,12 @@ export type ActiveTarget =
 
 export interface DraftStep {
   stepNumber: number;
+  phase: 'ban1' | 'pick1' | 'ban2' | 'pick2';
   type: 'ban' | 'pick';
   side: TeamSide;
   index: number;
   label: string;
+  shortLabel: string;
 }
 
 export interface TeamPillars {
@@ -561,6 +615,9 @@ export interface TeamPillars {
   dpsBalance: number;
   damageSplit: number;
   tempoScaling: number;
+  objectiveSiege: number;
+  waveClearFarm: number;
+  mobilityMacro: number;
 }
 
 export interface PairwiseMatchup {

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Brain,
   Camera,
   Check,
@@ -15,6 +16,7 @@ import {
   Gauge,
   GitBranch,
   Image as ImageIcon,
+  Layers,
   Link2,
   Map as MapIcon,
   Move,
@@ -29,6 +31,7 @@ import {
   Trash2,
   Trophy,
   Upload,
+  Waves,
   X,
   Zap,
 } from 'lucide-react';
@@ -36,13 +39,17 @@ import type {
   DraftSlot,
   EnemyMentality,
   Hero,
+  HeroBuildPlan,
+  HeroScenarioFlags,
   HistoricalStrategyId,
   InitialStrategySimState,
+  JungleStartSide,
   MapBackgroundMode,
   MapCoordinate,
   MapVariantId,
   TeamSide,
   TurretStance,
+  WavePriorityState,
   WhatIfWaypoint,
 } from '../types/draft';
 import {
@@ -55,11 +62,13 @@ import {
   computeSimulationSnapshot,
   ENEMY_MENTALITY_META,
   EVENT_TIME_WINDOWS,
+  flipMapCoord,
   formatMatchClock,
   MAX_MATCH_TIME_SEC,
   parseMatchClock,
   simulateClashAtPoint,
 } from '../utils/matchSimulator';
+import { generateCombinedBuildAnalysis } from '../utils/buildEngine';
 import { exportPlaybookSnapshotPng } from '../utils/playbookShare';
 import { TacticalMapBoard } from './TacticalMapBoard';
 import { HeroAvatar, LANE_COLORS, LaneIcon } from './HeroAvatar';
@@ -123,6 +132,21 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   const [customMapImageUrl, setCustomMapImageUrl] = useState<string | null>(null);
   const [customMapName, setCustomMapName] = useState<string | null>(null);
   const [customMapOpacity, setCustomMapOpacity] = useState<number>(0.82);
+
+  // Advanced MLBB Map Scenario Controls: Flip EXP/Gold Side, Jungle Start, Wave Priority, Hero CD Flags
+  const [flippedLanes, setFlippedLanes] = useState<boolean>(
+    initialSimState?.flippedLanes ?? false
+  );
+  const [blueJungleStart, setBlueJungleStart] = useState<JungleStartSide>(
+    initialSimState?.blueJungleStart ?? 'purple'
+  );
+  const [redJungleStart, setRedJungleStart] = useState<JungleStartSide>(
+    initialSimState?.redJungleStart ?? 'purple'
+  );
+  const [wavePriority, setWavePriority] = useState<
+    Record<'EXP' | 'Mid' | 'Gold', WavePriorityState>
+  >({ EXP: 'even', Mid: 'even', Gold: 'even' });
+  const [heroFlags, setHeroFlags] = useState<Record<string, HeroScenarioFlags>>({});
 
   // Continuous match timer state (0..1080 seconds = 0:00..18:00)
   const [timeSec, setTimeSec] = useState<number>(initialSimState?.timeSec ?? 120);
@@ -307,6 +331,22 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Compute real reactive 6-item build plans for all 10 heroes so live built items & actives feed the map!
+  const heroBuildsByKey = useMemo(() => {
+    const report = generateCombinedBuildAnalysis({
+      blueSlots,
+      redSlots,
+      heroMap,
+      userSide: allySide,
+      userSlotIndex,
+    });
+    const map = new Map<string, HeroBuildPlan>();
+    for (const b of [...report.blueBuilds, ...report.redBuilds]) {
+      map.set(`${b.side}-${b.lane}`, b);
+    }
+    return map;
+  }, [blueSlots, redSlots, heroMap, allySide, userSlotIndex]);
+
   // Compute complete real-time simulation snapshot
   const snapshot = useMemo(
     () =>
@@ -321,6 +361,12 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
         draggedPos,
         turretStance,
         whatIfBranches,
+        flippedLanes,
+        blueJungleStart,
+        redJungleStart,
+        wavePriority,
+        heroBuildsByKey,
+        heroFlags,
       }),
     [
       timeSec,
@@ -333,6 +379,12 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
       draggedPos,
       turretStance,
       whatIfBranches,
+      flippedLanes,
+      blueJungleStart,
+      redJungleStart,
+      wavePriority,
+      heroBuildsByKey,
+      heroFlags,
     ]
   );
 
@@ -505,6 +557,9 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
       timeSec: Math.round(timeSec),
       fogOfWar,
       mapBgMode: mapBgMode === 'custom' ? 'terrain' : mapBgMode,
+      flippedLanes,
+      blueJungleStart,
+      redJungleStart,
       whatIfBranches,
     });
     if (ok) {
@@ -512,6 +567,30 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
       window.setTimeout(() => setShareCopied(false), 2200);
     }
   };
+
+  const toggleHeroFlag = (heroKey: string, flag: keyof HeroScenarioFlags) => {
+    setHeroFlags((prev) => ({
+      ...prev,
+      [heroKey]: {
+        ...(prev[heroKey] ?? {}),
+        [flag]: !prev[heroKey]?.[flag],
+      },
+    }));
+  };
+
+  const cycleWavePriority = (lane: 'EXP' | 'Mid' | 'Gold') => {
+    setWavePriority((prev) => {
+      const order: WavePriorityState[] = ['even', 'pushing', 'crashing'];
+      const next = order[(order.indexOf(prev[lane]) + 1) % order.length];
+      return { ...prev, [lane]: next };
+    });
+  };
+
+  const inspectedHero =
+    snapshot.heroes.find((h) => h.key === selectedHeroKey) ??
+    snapshot.heroes.find((h) => h.isUserHero) ??
+    allyHeroesSim[0] ??
+    null;
 
   const handleExportPng = async () => {
     if (!mapSvgRef.current || exportingPng) return;
@@ -625,6 +704,29 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 Upload Map
               </button>
             </div>
+
+            {/* Flip EXP / Gold Side Toggle (Mirrored MLBB Map Support) */}
+            <button
+              type="button"
+              onClick={() => {
+                setFlippedLanes((prev) => {
+                  const next = !prev;
+                  if (clashPoint) {
+                    setClashPoint(flipMapCoord(clashPoint, true));
+                  }
+                  return next;
+                });
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                flippedLanes
+                  ? 'bg-orange-500/20 text-orange-200 border-orange-400/60'
+                  : 'bg-[#0D1320] text-slate-300 border-slate-700 hover:text-orange-200'
+              }`}
+              title="Mirror EXP Lane <-> Gold Lane and Turtle <-> Lord to match your live MLBB game side"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              {flippedLanes ? 'Flipped (Gold Top)' : 'Flip EXP/Gold'}
+            </button>
 
             {/* Turret Stance Toggle */}
             <div className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80">
@@ -1110,6 +1212,196 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             onClearDrag={clearExperimentalDrag}
             onPickMapPoint={(pt) => handleTriggerQuickClash(pt)}
           />
+
+          {/* Selected Hero Live Skills, Built Items & Cooldown Scenario Inspector + Wave/Jungle Controls */}
+          <div className="hud-panel rounded-xl p-3.5 border border-[#00E5FF]/25 space-y-3">
+            {/* Selected Hero Tactical Strip */}
+            {inspectedHero && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {inspectedHero.hero && (
+                      <HeroAvatar
+                        hero={inspectedHero.hero}
+                        size="sm"
+                        ringColor={
+                          inspectedHero.isUserHero
+                            ? '#F5B700'
+                            : inspectedHero.side === allySide
+                              ? '#00E5FF'
+                              : '#FF2A5F'
+                        }
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-display font-bold text-sm text-white">
+                          {inspectedHero.hero ? inspectedHero.hero.name : inspectedHero.lane}
+                        </span>
+                        <span
+                          className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${LANE_COLORS[inspectedHero.lane]}`}
+                        >
+                          {inspectedHero.lane}
+                        </span>
+                        <span className="font-mono-num text-[10.5px] font-bold text-cyan-300">
+                          Lv.{inspectedHero.level}
+                        </span>
+                        <span className="font-mono-num text-[10.5px] font-bold text-emerald-300">
+                          {inspectedHero.movement.effectiveMs} MS
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        {inspectedHero.movement.kitNote} · Skill Range {inspectedHero.skillRangeRadius}u
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Interactive Cooldown Scenario Toggles (Ult / Spell / Key Item Active) */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleHeroFlag(inspectedHero.key, 'ultDown')}
+                      className={`px-2 py-1 rounded-md text-[10.5px] font-mono-num font-bold border cursor-pointer ${
+                        inspectedHero.scenarioFlags.ultDown
+                          ? 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/60'
+                          : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      }`}
+                      title="Toggle whether this hero's Ultimate is available or on cooldown in this scenario"
+                    >
+                      Ult: {inspectedHero.scenarioFlags.ultDown ? 'ON CD' : 'READY'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleHeroFlag(inspectedHero.key, 'spellDown')}
+                      className={`px-2 py-1 rounded-md text-[10.5px] font-mono-num font-bold border cursor-pointer ${
+                        inspectedHero.scenarioFlags.spellDown
+                          ? 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/60'
+                          : 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/40'
+                      }`}
+                      title="Toggle whether this hero's Battle Spell is ready or on cooldown"
+                    >
+                      {inspectedHero.battleSpell.split(' ')[0]}:{' '}
+                      {inspectedHero.scenarioFlags.spellDown ? 'CD' : 'UP'}
+                    </button>
+
+                    {inspectedHero.keyItemActive && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleHeroFlag(inspectedHero.key, 'itemActiveDown')
+                        }
+                        className={`px-2 py-1 rounded-md text-[10.5px] font-mono-num font-bold border cursor-pointer ${
+                          inspectedHero.scenarioFlags.itemActiveDown
+                            ? 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/60'
+                            : 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/50'
+                        }`}
+                        title={`Toggle ${inspectedHero.keyItemActive} passive/active availability`}
+                      >
+                        {inspectedHero.keyItemActive}:{' '}
+                        {inspectedHero.scenarioFlags.itemActiveDown ? 'CD' : 'UP'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Live Built Items at Current Match Minute */}
+                <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                  <span className="inline-flex items-center gap-1 text-slate-400 font-semibold">
+                    <Layers className="w-3 h-3 text-[#F5B700]" />
+                    Built @ {formatMatchClock(timeSec)}:
+                  </span>
+                  {inspectedHero.liveItems.length === 0 ? (
+                    <span className="text-slate-500 italic">Starting Boots / Components</span>
+                  ) : (
+                    inspectedHero.liveItems.map((item, idx) => (
+                      <span
+                        key={`${inspectedHero.key}-it-${idx}`}
+                        className={`px-2 py-0.5 rounded border font-semibold ${
+                          item === inspectedHero.keyItemActive
+                            ? 'bg-[#F5B700]/15 text-[#F5B700] border-[#F5B700]/45'
+                            : 'bg-[#0D1320] text-slate-200 border-slate-700'
+                        }`}
+                      >
+                        {item}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Jungle Lv.4 Clear Race & 3-Lane Wave Priority Strip */}
+            <div className="pt-2.5 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
+              {/* Jungle Opening Start & Lv.4 Race */}
+              <div className="rounded-lg bg-[#0D1320] border border-slate-800 p-2 space-y-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                    Jungle Lv.4 Race &amp; Start Buff
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBlueJungleStart((s) => (s === 'purple' ? 'orange' : 'purple'))
+                      }
+                      className="px-1.5 py-0.5 rounded bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40 text-[9.5px] font-mono-num font-bold cursor-pointer"
+                      title="Toggle Blue Jungler opening buff"
+                    >
+                      B: {blueJungleStart === 'purple' ? 'P-Start' : 'O-Start'} (
+                      {formatMatchClock(snapshot.jungleRace.blueLv4Sec)})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRedJungleStart((s) => (s === 'purple' ? 'orange' : 'purple'))
+                      }
+                      className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/15 text-rose-200 border border-[#FF2A5F]/40 text-[9.5px] font-mono-num font-bold cursor-pointer"
+                      title="Toggle Red Jungler opening buff"
+                    >
+                      R: {redJungleStart === 'purple' ? 'P-Start' : 'O-Start'} (
+                      {formatMatchClock(snapshot.jungleRace.redLv4Sec)})
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-300 leading-snug">
+                  {snapshot.jungleRace.note}
+                </p>
+              </div>
+
+              {/* Interactive 3-Lane Wave Priority Control */}
+              <div className="rounded-lg bg-[#0D1320] border border-slate-800 p-2 space-y-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                    <Waves className="w-3 h-3" />
+                    Lane Wave Priority (Click To Cycle)
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['EXP', 'Mid', 'Gold'] as const).map((ln) => {
+                    const state = wavePriority[ln];
+                    return (
+                      <button
+                        key={`wave-${ln}`}
+                        type="button"
+                        onClick={() => cycleWavePriority(ln)}
+                        className={`px-2 py-1 rounded border text-[10px] font-bold cursor-pointer transition-colors ${
+                          state === 'pushing'
+                            ? 'bg-emerald-500/18 text-emerald-300 border-emerald-400/50'
+                            : state === 'crashing'
+                              ? 'bg-[#FF2A5F]/18 text-rose-200 border-[#FF2A5F]/55'
+                              : 'bg-[#0A0E17] text-slate-300 border-slate-700 hover:text-white'
+                        }`}
+                        title="Cycle between Even, Pushing Enemy Turret, and Crashing Allied Turret (affects AI Split-Push & Defend!)"
+                      >
+                        {ln}: {state === 'pushing' ? 'PUSH' : state === 'crashing' ? 'CRASH' : 'EVEN'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* Live Economy, Turrets & Estimated Hero Movement Speed */}
           <div className="hud-panel rounded-xl p-4 space-y-3">
@@ -1643,14 +1935,18 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleTriggerQuickClash({ x: 340, y: 340 })}
+                  onClick={() =>
+                    handleTriggerQuickClash(flipMapCoord({ x: 340, y: 340 }, flippedLanes))
+                  }
                   className="px-2 py-1.5 rounded-lg text-[10.5px] font-bold bg-[#0D1320] text-slate-300 border border-slate-700 hover:text-emerald-300 cursor-pointer"
                 >
                   Turtle Pit
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleTriggerQuickClash({ x: 660, y: 660 })}
+                  onClick={() =>
+                    handleTriggerQuickClash(flipMapCoord({ x: 660, y: 660 }, flippedLanes))
+                  }
                   className="px-2 py-1.5 rounded-lg text-[10.5px] font-bold bg-[#0D1320] text-slate-300 border border-slate-700 hover:text-purple-300 cursor-pointer"
                 >
                   Lord Pit
@@ -1809,6 +2105,17 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                                 </div>
                                 <div className="text-[9.5px] text-slate-400">
                                   Lv.{p.level} · {p.effectiveMs} MS · {p.battleSpell.split(' ')[0]}
+                                  {!p.ultReady && (
+                                    <span className="ml-1 text-[#FF2A5F] font-bold">UltCD</span>
+                                  )}
+                                  {!p.spellReady && (
+                                    <span className="ml-1 text-amber-300 font-bold">SpCD</span>
+                                  )}
+                                  {p.keyItemReady && (
+                                    <span className="ml-1 text-[#F5B700] font-semibold">
+                                      · {p.keyItemReady.split(' ')[0]}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                               <span

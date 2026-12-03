@@ -56,8 +56,34 @@ export function getHeroMetaScore(
   let combined = wrScore * 0.58 + tierScore * 0.42 + presenceBonus;
 
   if (assignedLane && !hero.lanes.includes(assignedLane)) {
-    // Realistic off-lane penalty
-    combined -= 11;
+    // Kit-aware off-lane modifier: every hero CAN play any lane, but viability varies heavily by kit!
+    let penalty = 10;
+    if (assignedLane === 'Jungle') {
+      // Jungle demands clear speed & objective burn; high objective/DPS heroes flex decently, supports struggle
+      const clearFit = hero.attributes.objective * 0.55 + hero.attributes.sustainedDps * 0.45;
+      penalty = clearFit >= 78 ? 4 : clearFit >= 64 ? 8 : 15;
+    } else if (assignedLane === 'Gold') {
+      // Mage/Fighter Gold Lane (Harith, Ruby, Lunox, Alice, Bane, Freya) is real MLBB pro tech!
+      const goldFit =
+        hero.powerSpikes.late * 0.45 +
+        Math.max(hero.attributes.sustainedDps, hero.attributes.burst) * 0.35 +
+        hero.attributes.sustain * 0.2;
+      penalty = goldFit >= 78 ? 3 : goldFit >= 66 ? 7 : 13;
+    } else if (assignedLane === 'Roam') {
+      // Roam rewards hard CC, frontline, vision, or pick-off burst (e.g. Saber/Natalia/Chou/Kadita Roam)
+      const roamFit = Math.max(
+        hero.attributes.cc * 0.6 + hero.attributes.frontline * 0.4,
+        hero.tags.includes('Pick-Off') ? hero.attributes.burst * 0.85 : 0
+      );
+      penalty = roamFit >= 74 ? 4 : roamFit >= 60 ? 8 : 14;
+    } else if (assignedLane === 'EXP') {
+      const expFit = hero.attributes.sustain * 0.45 + hero.attributes.frontline * 0.35 + hero.powerSpikes.early * 0.2;
+      penalty = expFit >= 70 ? 4 : expFit >= 55 ? 8 : 14;
+    } else if (assignedLane === 'Mid') {
+      const midFit = hero.attributes.burst * 0.45 + hero.attributes.cc * 0.35 + hero.powerSpikes.early * 0.2;
+      penalty = midFit >= 72 ? 5 : 10;
+    }
+    combined -= penalty;
   } else if (assignedLane && hero.lanes[0] === assignedLane) {
     // Slight primary-lane comfort edge
     combined += 1.5;
@@ -217,6 +243,9 @@ export function evaluateTeamComposition(
         dpsBalance: 0,
         damageSplit: 0,
         tempoScaling: 0,
+        objectiveSiege: 0,
+        waveClearFarm: 0,
+        mobilityMacro: 0,
       },
       synergyBonus: 0,
       compositeScore: 50,
@@ -344,9 +373,69 @@ export function evaluateTeamComposition(
   const peakPhase = Math.max(avgEarly, avgMid, avgLate);
   const minPhase = Math.min(avgEarly, avgMid, avgLate);
   const curveAvg = avgEarly * 0.32 + avgMid * 0.36 + avgLate * 0.32;
-  // Reward strong curve average + coherent win peak, penalize gaping weaknesses (<58 floor)
   let tempoScaling = curveAvg * 0.72 + peakPhase * 0.28 - Math.max(0, 62 - minPhase) * 0.55;
   tempoScaling = clamp(Math.round(tempoScaling), 20, 100);
+
+  // 6. Objective Burn & High-Ground Siege (0-100)
+  const objs = heroes.map((h) => h.attributes.objective).sort((a, b) => b - a);
+  const topObj = objs[0] ?? 0;
+  const secondObj = objs[1] ?? topObj * 0.65;
+  const hasMarksmanOrSiege = heroes.some(
+    (h) =>
+      h.roles.includes('Marksman') ||
+      h.tags.includes('Split-Push') ||
+      h.tags.includes('Poke-Zone') ||
+      ['bane', 'natan', 'harith', 'zhask', 'chang_e', 'popol_and_kupa'].includes(h.id)
+  );
+  const hasObjSecure = heroes.some((h) => h.tags.includes('Objective-Secure'));
+  let objectiveSiege =
+    topObj * 0.44 +
+    secondObj * 0.28 +
+    topDps * 0.22 +
+    (hasMarksmanOrSiege ? 8 : count >= 4 ? -12 : 0) +
+    (hasObjSecure ? 6 : 0);
+  objectiveSiege = clamp(Math.round(objectiveSiege), 15, 100);
+
+  // 7. Wave Clear, Farm Speed & Base Defense (0-100)
+  const waveScores = heroes
+    .map((h) => {
+      const aoeBonus =
+        h.roles.includes('Mage') || h.tags.includes('Poke-Zone') || h.tags.includes('Split-Push')
+          ? 12
+          : 0;
+      return clamp(
+        h.attributes.sustainedDps * 0.42 +
+          h.attributes.burst * 0.3 +
+          h.attributes.objective * 0.28 +
+          aoeBonus,
+        20,
+        100
+      );
+    })
+    .sort((a, b) => b - a);
+  const avgTopWave =
+    waveScores.length >= 3
+      ? (waveScores[0] + waveScores[1] + waveScores[2]) / 3
+      : waveScores.reduce((s, v) => s + v, 0) / Math.max(1, waveScores.length);
+  const hasHighGroundMage = heroes.some(
+    (h) => h.roles.includes('Mage') && (h.attributes.burst >= 78 || h.tags.includes('Poke-Zone'))
+  );
+  let waveClearFarm = avgTopWave + (hasHighGroundMage ? 7 : count >= 4 ? -7 : 0);
+  waveClearFarm = clamp(Math.round(waveClearFarm), 18, 100);
+
+  // 8. Mobility, Rotation Tempo & Macro Reach (0-100)
+  const mobs = heroes.map((h) => h.attributes.mobility).sort((a, b) => b - a);
+  const avgMob = mobs.reduce((s, v) => s + v, 0) / count;
+  const topTwoMob = mobs.length >= 2 ? (mobs[0] + mobs[1]) / 2 : mobs[0] ?? 50;
+  const globalCount = heroes.filter((h) => h.tags.includes('Global-Macro')).length;
+  const splitCount = heroes.filter((h) => h.tags.includes('Split-Push')).length;
+  let mobilityMacro =
+    avgMob * 0.54 +
+    topTwoMob * 0.34 +
+    globalCount * 8 +
+    splitCount * 5 +
+    (heroes.some((h) => h.tags.includes('High-Mobility')) ? 5 : 0);
+  mobilityMacro = clamp(Math.round(mobilityMacro), 16, 100);
 
   // Intra-team explicit synergy pairs
   let synergyPairs = 0;
@@ -368,11 +457,14 @@ export function evaluateTeamComposition(
   const lanePenalty = uniqueLanes < drafted.length ? (drafted.length - uniqueLanes) * 5 : 0;
 
   const rawPillarAvg =
-    frontlineSustain * 0.22 +
-    hardCC * 0.22 +
-    dpsBalance * 0.2 +
-    damageSplit * 0.18 +
-    tempoScaling * 0.18;
+    frontlineSustain * 0.16 +
+    hardCC * 0.16 +
+    dpsBalance * 0.14 +
+    damageSplit * 0.13 +
+    tempoScaling * 0.11 +
+    objectiveSiege * 0.11 +
+    waveClearFarm * 0.1 +
+    mobilityMacro * 0.09;
 
   // Blend slightly toward 50 for very small partial drafts so scores stay balanced
   const stabilized =
@@ -390,6 +482,9 @@ export function evaluateTeamComposition(
       dpsBalance,
       damageSplit,
       tempoScaling,
+      objectiveSiege,
+      waveClearFarm,
+      mobilityMacro,
     },
     synergyBonus: Math.round(synergyBonus * 10) / 10,
     compositeScore,
@@ -511,6 +606,26 @@ export function detectTeamWarnings(
         title: 'Vulnerable Early Game (0–6m)',
         detail:
           'Draft scales for late game — avoid forced 1st Turtle fights and protect Jungle invades.',
+      });
+    }
+
+    if (pillars.objectiveSiege < 58 && drafted.length >= 4) {
+      warnings.push({
+        id: 'weak-siege',
+        severity: 'warning',
+        title: 'Weak High-Ground Turret Siege',
+        detail:
+          'Limited ranged tower push — you must secure Enhanced/Evolved Lord to crack base inhibitors.',
+      });
+    }
+
+    if (pillars.mobilityMacro < 52 && drafted.length >= 4) {
+      warnings.push({
+        id: 'low-mobility',
+        severity: 'info',
+        title: 'Low Map Rotation Mobility',
+        detail:
+          'Slower river rotations — establish vision 20 seconds earlier before Turtle/Lord spawns.',
       });
     }
   }

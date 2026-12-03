@@ -1,5 +1,6 @@
 import type {
   BanMode,
+  DraftSequenceMode,
   DraftStep,
   Lane,
   MetaDataset,
@@ -126,50 +127,107 @@ export const QUICK_FILL_PRESETS: QuickFillPreset[] = [
   },
 ];
 
-export function getDraftSequence(banMode: BanMode): DraftStep[] {
+export function getDraftSequence(
+  banMode: BanMode,
+  sequenceMode: DraftSequenceMode = 'ranked'
+): DraftStep[] {
+  // 1. RANKED DRAFT SEQUENCE (Epic/Legend 6-Ban OR Mythic+ 10-Ban: All Bans upfront -> 1-2-2-2-2-1 Snake Picks)
+  if (sequenceMode === 'ranked') {
+    const bansPerSide = banMode === 6 ? 3 : 5;
+    const steps: DraftStep[] = [];
+    let num = 1;
+
+    for (let i = 0; i < bansPerSide; i++) {
+      steps.push({
+        stepNumber: num++,
+        phase: 'ban1',
+        type: 'ban',
+        side: 'blue',
+        index: i,
+        label: `Ranked Ban · Blue B${i + 1}`,
+        shortLabel: `B-B${i + 1}`,
+      });
+      steps.push({
+        stepNumber: num++,
+        phase: 'ban1',
+        type: 'ban',
+        side: 'red',
+        index: i,
+        label: `Ranked Ban · Red B${i + 1}`,
+        shortLabel: `R-B${i + 1}`,
+      });
+    }
+
+    const pickOrder: { side: 'blue' | 'red'; index: number; label: string; shortLabel: string }[] = [
+      { side: 'blue', index: 0, label: 'Pick · Blue S1 (First Pick)', shortLabel: 'B-S1' },
+      { side: 'red', index: 0, label: 'Pick · Red S1', shortLabel: 'R-S1' },
+      { side: 'red', index: 1, label: 'Pick · Red S2', shortLabel: 'R-S2' },
+      { side: 'blue', index: 1, label: 'Pick · Blue S2', shortLabel: 'B-S2' },
+      { side: 'blue', index: 2, label: 'Pick · Blue S3', shortLabel: 'B-S3' },
+      { side: 'red', index: 2, label: 'Pick · Red S3', shortLabel: 'R-S3' },
+      { side: 'red', index: 3, label: 'Pick · Red S4', shortLabel: 'R-S4' },
+      { side: 'blue', index: 3, label: 'Pick · Blue S4', shortLabel: 'B-S4' },
+      { side: 'blue', index: 4, label: 'Pick · Blue S5', shortLabel: 'B-S5' },
+      { side: 'red', index: 4, label: 'Pick · Red S5 (Last Counter)', shortLabel: 'R-S5' },
+    ];
+
+    for (const p of pickOrder) {
+      steps.push({
+        stepNumber: num++,
+        phase: 'pick1',
+        type: 'pick',
+        ...p,
+      });
+    }
+
+    return steps;
+  }
+
+  // 2. TOURNAMENT / CUSTOM DRAFT SEQUENCE (MPL / M-Series 2-Phase Ban-Pick!)
   if (banMode === 6) {
+    // 6-Ban Custom Tournament (4 Phase-1 Bans -> 6 Picks -> 2 Phase-2 Bans -> 4 Picks)
     return [
-      { stepNumber: 1, type: 'ban', side: 'blue', index: 0, label: 'Blue Ban 1' },
-      { stepNumber: 2, type: 'ban', side: 'red', index: 0, label: 'Red Ban 1' },
-      { stepNumber: 3, type: 'ban', side: 'blue', index: 1, label: 'Blue Ban 2' },
-      { stepNumber: 4, type: 'ban', side: 'red', index: 1, label: 'Red Ban 2' },
-      { stepNumber: 5, type: 'ban', side: 'blue', index: 2, label: 'Blue Ban 3' },
-      { stepNumber: 6, type: 'ban', side: 'red', index: 2, label: 'Red Ban 3' },
-      { stepNumber: 7, type: 'pick', side: 'blue', index: 0, label: 'Blue Pick 1' },
-      { stepNumber: 8, type: 'pick', side: 'red', index: 0, label: 'Red Pick 1' },
-      { stepNumber: 9, type: 'pick', side: 'red', index: 1, label: 'Red Pick 2' },
-      { stepNumber: 10, type: 'pick', side: 'blue', index: 1, label: 'Blue Pick 2' },
-      { stepNumber: 11, type: 'pick', side: 'blue', index: 2, label: 'Blue Pick 3' },
-      { stepNumber: 12, type: 'pick', side: 'red', index: 2, label: 'Red Pick 3' },
-      { stepNumber: 13, type: 'pick', side: 'red', index: 3, label: 'Red Pick 4' },
-      { stepNumber: 14, type: 'pick', side: 'blue', index: 3, label: 'Blue Pick 4' },
-      { stepNumber: 15, type: 'pick', side: 'blue', index: 4, label: 'Blue Pick 5' },
-      { stepNumber: 16, type: 'pick', side: 'red', index: 4, label: 'Red Pick 5' },
+      { stepNumber: 1, phase: 'ban1', type: 'ban', side: 'blue', index: 0, label: 'Phase 1 · Blue Ban 1', shortLabel: 'B-B1' },
+      { stepNumber: 2, phase: 'ban1', type: 'ban', side: 'red', index: 0, label: 'Phase 1 · Red Ban 1', shortLabel: 'R-B1' },
+      { stepNumber: 3, phase: 'ban1', type: 'ban', side: 'blue', index: 1, label: 'Phase 1 · Blue Ban 2', shortLabel: 'B-B2' },
+      { stepNumber: 4, phase: 'ban1', type: 'ban', side: 'red', index: 1, label: 'Phase 1 · Red Ban 2', shortLabel: 'R-B2' },
+      { stepNumber: 5, phase: 'pick1', type: 'pick', side: 'blue', index: 0, label: 'Phase 1 · Blue Pick 1', shortLabel: 'B-S1' },
+      { stepNumber: 6, phase: 'pick1', type: 'pick', side: 'red', index: 0, label: 'Phase 1 · Red Pick 1', shortLabel: 'R-S1' },
+      { stepNumber: 7, phase: 'pick1', type: 'pick', side: 'red', index: 1, label: 'Phase 1 · Red Pick 2', shortLabel: 'R-S2' },
+      { stepNumber: 8, phase: 'pick1', type: 'pick', side: 'blue', index: 1, label: 'Phase 1 · Blue Pick 2', shortLabel: 'B-S2' },
+      { stepNumber: 9, phase: 'pick1', type: 'pick', side: 'blue', index: 2, label: 'Phase 1 · Blue Pick 3', shortLabel: 'B-S3' },
+      { stepNumber: 10, phase: 'pick1', type: 'pick', side: 'red', index: 2, label: 'Phase 1 · Red Pick 3', shortLabel: 'R-S3' },
+      { stepNumber: 11, phase: 'ban2', type: 'ban', side: 'red', index: 2, label: 'Phase 2 · Red Ban 3', shortLabel: 'R-B3' },
+      { stepNumber: 12, phase: 'ban2', type: 'ban', side: 'blue', index: 2, label: 'Phase 2 · Blue Ban 3', shortLabel: 'B-B3' },
+      { stepNumber: 13, phase: 'pick2', type: 'pick', side: 'red', index: 3, label: 'Phase 2 · Red Pick 4', shortLabel: 'R-S4' },
+      { stepNumber: 14, phase: 'pick2', type: 'pick', side: 'blue', index: 3, label: 'Phase 2 · Blue Pick 4', shortLabel: 'B-S4' },
+      { stepNumber: 15, phase: 'pick2', type: 'pick', side: 'blue', index: 4, label: 'Phase 2 · Blue Pick 5', shortLabel: 'B-S5' },
+      { stepNumber: 16, phase: 'pick2', type: 'pick', side: 'red', index: 4, label: 'Phase 2 · Red Pick 5', shortLabel: 'R-S5' },
     ];
   }
 
-  // Standard 10-Ban Mythical Honor+ / MPL Tournament Draft Order
+  // Official 10-Ban MPL / M-Series Tournament Draft Order (6 Bans -> 6 Picks -> 4 Bans Red First -> 4 Picks Red First)
   return [
-    { stepNumber: 1, type: 'ban', side: 'blue', index: 0, label: 'Phase 1 · Blue Ban 1' },
-    { stepNumber: 2, type: 'ban', side: 'red', index: 0, label: 'Phase 1 · Red Ban 1' },
-    { stepNumber: 3, type: 'ban', side: 'blue', index: 1, label: 'Phase 1 · Blue Ban 2' },
-    { stepNumber: 4, type: 'ban', side: 'red', index: 1, label: 'Phase 1 · Red Ban 2' },
-    { stepNumber: 5, type: 'ban', side: 'blue', index: 2, label: 'Phase 1 · Blue Ban 3' },
-    { stepNumber: 6, type: 'ban', side: 'red', index: 2, label: 'Phase 1 · Red Ban 3' },
-    { stepNumber: 7, type: 'pick', side: 'blue', index: 0, label: 'Phase 1 · Blue Pick 1' },
-    { stepNumber: 8, type: 'pick', side: 'red', index: 0, label: 'Phase 1 · Red Pick 1' },
-    { stepNumber: 9, type: 'pick', side: 'red', index: 1, label: 'Phase 1 · Red Pick 2' },
-    { stepNumber: 10, type: 'pick', side: 'blue', index: 1, label: 'Phase 1 · Blue Pick 2' },
-    { stepNumber: 11, type: 'pick', side: 'blue', index: 2, label: 'Phase 1 · Blue Pick 3' },
-    { stepNumber: 12, type: 'pick', side: 'red', index: 2, label: 'Phase 1 · Red Pick 3' },
-    { stepNumber: 13, type: 'ban', side: 'red', index: 3, label: 'Phase 2 · Red Ban 4' },
-    { stepNumber: 14, type: 'ban', side: 'blue', index: 3, label: 'Phase 2 · Blue Ban 4' },
-    { stepNumber: 15, type: 'ban', side: 'red', index: 4, label: 'Phase 2 · Red Ban 5' },
-    { stepNumber: 16, type: 'ban', side: 'blue', index: 4, label: 'Phase 2 · Blue Ban 5' },
-    { stepNumber: 17, type: 'pick', side: 'red', index: 3, label: 'Phase 2 · Red Pick 4' },
-    { stepNumber: 18, type: 'pick', side: 'blue', index: 3, label: 'Phase 2 · Blue Pick 4' },
-    { stepNumber: 19, type: 'pick', side: 'blue', index: 4, label: 'Phase 2 · Blue Pick 5' },
-    { stepNumber: 20, type: 'pick', side: 'red', index: 4, label: 'Phase 2 · Red Pick 5' },
+    { stepNumber: 1, phase: 'ban1', type: 'ban', side: 'blue', index: 0, label: 'Phase 1 · Blue Ban 1', shortLabel: 'B-B1' },
+    { stepNumber: 2, phase: 'ban1', type: 'ban', side: 'red', index: 0, label: 'Phase 1 · Red Ban 1', shortLabel: 'R-B1' },
+    { stepNumber: 3, phase: 'ban1', type: 'ban', side: 'blue', index: 1, label: 'Phase 1 · Blue Ban 2', shortLabel: 'B-B2' },
+    { stepNumber: 4, phase: 'ban1', type: 'ban', side: 'red', index: 1, label: 'Phase 1 · Red Ban 2', shortLabel: 'R-B2' },
+    { stepNumber: 5, phase: 'ban1', type: 'ban', side: 'blue', index: 2, label: 'Phase 1 · Blue Ban 3', shortLabel: 'B-B3' },
+    { stepNumber: 6, phase: 'ban1', type: 'ban', side: 'red', index: 2, label: 'Phase 1 · Red Ban 3', shortLabel: 'R-B3' },
+    { stepNumber: 7, phase: 'pick1', type: 'pick', side: 'blue', index: 0, label: 'Phase 1 · Blue Pick 1', shortLabel: 'B-S1' },
+    { stepNumber: 8, phase: 'pick1', type: 'pick', side: 'red', index: 0, label: 'Phase 1 · Red Pick 1', shortLabel: 'R-S1' },
+    { stepNumber: 9, phase: 'pick1', type: 'pick', side: 'red', index: 1, label: 'Phase 1 · Red Pick 2', shortLabel: 'R-S2' },
+    { stepNumber: 10, phase: 'pick1', type: 'pick', side: 'blue', index: 1, label: 'Phase 1 · Blue Pick 2', shortLabel: 'B-S2' },
+    { stepNumber: 11, phase: 'pick1', type: 'pick', side: 'blue', index: 2, label: 'Phase 1 · Blue Pick 3', shortLabel: 'B-S3' },
+    { stepNumber: 12, phase: 'pick1', type: 'pick', side: 'red', index: 2, label: 'Phase 1 · Red Pick 3', shortLabel: 'R-S3' },
+    { stepNumber: 13, phase: 'ban2', type: 'ban', side: 'red', index: 3, label: 'Phase 2 · Red Ban 4', shortLabel: 'R-B4' },
+    { stepNumber: 14, phase: 'ban2', type: 'ban', side: 'blue', index: 3, label: 'Phase 2 · Blue Ban 4', shortLabel: 'B-B4' },
+    { stepNumber: 15, phase: 'ban2', type: 'ban', side: 'red', index: 4, label: 'Phase 2 · Red Ban 5', shortLabel: 'R-B5' },
+    { stepNumber: 16, phase: 'ban2', type: 'ban', side: 'blue', index: 4, label: 'Phase 2 · Blue Ban 5', shortLabel: 'B-B5' },
+    { stepNumber: 17, phase: 'pick2', type: 'pick', side: 'red', index: 3, label: 'Phase 2 · Red Pick 4', shortLabel: 'R-S4' },
+    { stepNumber: 18, phase: 'pick2', type: 'pick', side: 'blue', index: 3, label: 'Phase 2 · Blue Pick 4', shortLabel: 'B-S4' },
+    { stepNumber: 19, phase: 'pick2', type: 'pick', side: 'blue', index: 4, label: 'Phase 2 · Blue Pick 5', shortLabel: 'B-S5' },
+    { stepNumber: 20, phase: 'pick2', type: 'pick', side: 'red', index: 4, label: 'Phase 2 · Red Pick 5', shortLabel: 'R-S5' },
   ];
 }
 

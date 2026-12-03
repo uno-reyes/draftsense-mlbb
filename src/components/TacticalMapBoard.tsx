@@ -500,9 +500,25 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                   </g>
                 ))}
 
-                {/* Recessed Turtle Oasis & Lord Arcane Pit */}
-                <circle cx="340" cy="340" r="64" fill="url(#turtleOasisGrad)" stroke="#10B981" strokeOpacity="0.35" strokeWidth="2" />
-                <circle cx="660" cy="660" r="66" fill="url(#lordCraterGrad)" stroke="#A855F7" strokeOpacity="0.35" strokeWidth="2" />
+                {/* Recessed Turtle Oasis & Lord Arcane Pit (auto-mirrors when EXP/Gold flipped!) */}
+                <circle
+                  cx={snapshot.flippedLanes ? 660 : 340}
+                  cy={snapshot.flippedLanes ? 660 : 340}
+                  r="64"
+                  fill="url(#turtleOasisGrad)"
+                  stroke="#10B981"
+                  strokeOpacity="0.35"
+                  strokeWidth="2"
+                />
+                <circle
+                  cx={snapshot.flippedLanes ? 340 : 660}
+                  cy={snapshot.flippedLanes ? 340 : 660}
+                  r="66"
+                  fill="url(#lordCraterGrad)"
+                  stroke="#A855F7"
+                  strokeOpacity="0.35"
+                  strokeWidth="2"
+                />
 
                 {/* Base Sanctuary Platforms */}
                 <circle cx="115" cy="885" r="108" fill="#0B2239" fillOpacity="0.58" stroke="#00E5FF" strokeOpacity="0.3" strokeWidth="2.5" />
@@ -579,8 +595,8 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
         {mapVariant === 'healing_turtle' && (
           <g>
             <circle
-              cx="340"
-              cy="340"
+              cx={snapshot.flippedLanes ? 660 : 340}
+              cy={snapshot.flippedLanes ? 660 : 340}
               r="76"
               fill="#10B981"
               fillOpacity="0.12"
@@ -738,12 +754,29 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           />
         ))}
 
-        {/* Lane Labels */}
-        <text x="145" y="88" className="fill-orange-300/85 text-[16px] font-bold tracking-widest">
-          EXP LANE
+        {/* Lane Labels (auto-swap when EXP/Gold side is flipped!) */}
+        <text
+          x="145"
+          y="88"
+          className={
+            snapshot.flippedLanes
+              ? 'fill-[#F5B700]/85 text-[16px] font-bold tracking-widest'
+              : 'fill-orange-300/85 text-[16px] font-bold tracking-widest'
+          }
+        >
+          {snapshot.flippedLanes ? 'GOLD LANE' : 'EXP LANE'}
         </text>
-        <text x="855" y="955" textAnchor="end" className="fill-[#F5B700]/85 text-[16px] font-bold tracking-widest">
-          GOLD LANE
+        <text
+          x="855"
+          y="955"
+          textAnchor="end"
+          className={
+            snapshot.flippedLanes
+              ? 'fill-orange-300/85 text-[16px] font-bold tracking-widest'
+              : 'fill-[#F5B700]/85 text-[16px] font-bold tracking-widest'
+          }
+        >
+          {snapshot.flippedLanes ? 'EXP LANE' : 'GOLD LANE'}
         </text>
 
         {/* Dynamic Standing vs Destroyed Turrets */}
@@ -883,6 +916,40 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               </g>
             );
           })}
+
+        {/* Selected Hero Skill / Engage Threat Range Envelope */}
+        {selectedPlacementKey &&
+          (() => {
+            const sel = snapshot.heroes.find((h) => h.key === selectedPlacementKey);
+            if (!sel) return null;
+            const isAlly = sel.side === allySide;
+            if (fogOfWar && !isAlly && !sel.visibleToAlly) return null;
+            const stroke = sel.isUserHero ? '#F5B700' : isAlly ? '#00E5FF' : '#FF2A5F';
+            return (
+              <g pointerEvents="none">
+                <circle
+                  cx={sel.x}
+                  cy={sel.y}
+                  r={sel.skillRangeRadius}
+                  fill={stroke}
+                  fillOpacity="0.06"
+                  stroke={stroke}
+                  strokeWidth="1.8"
+                  strokeDasharray="3 5"
+                  opacity="0.85"
+                />
+                <text
+                  x={sel.x}
+                  y={sel.y + sel.skillRangeRadius - 6}
+                  textAnchor="middle"
+                  fill={stroke}
+                  className="text-[9px] font-mono font-bold uppercase opacity-85"
+                >
+                  SKILL / ENGAGE RANGE
+                </text>
+              </g>
+            );
+          })()}
 
         {/* Sight Range Rings */}
         {showSightRanges &&
@@ -1314,6 +1381,22 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                     className="text-[9px] font-mono font-extrabold"
                   >
                     {h.reactionTag}
+                  </text>
+                </g>
+              )}
+
+              {/* Cooldown Warning Pip Bottom-Left when Ult or Spell is toggled DOWN */}
+              {(h.scenarioFlags.ultDown || h.scenarioFlags.spellDown) && !isHiddenEnemyInFog && (
+                <g>
+                  <circle cx={h.x - 20} cy={h.y - 19} r="10" fill="#7F1D1D" stroke="#FF2A5F" strokeWidth="1.5" />
+                  <text
+                    x={h.x - 20}
+                    y={h.y - 15.5}
+                    textAnchor="middle"
+                    fill="#FECDD3"
+                    className="text-[8px] font-mono font-extrabold"
+                  >
+                    CD
                   </text>
                 </g>
               )}

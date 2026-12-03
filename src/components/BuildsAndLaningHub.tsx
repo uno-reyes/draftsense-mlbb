@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRightLeft,
   CheckCircle2,
+  Compass,
   Crosshair,
   Flame,
   Layers,
@@ -15,14 +17,17 @@ import type {
   DraftSlot,
   Hero,
   HeroBuildPlan,
+  Lane,
   RankBracket,
   TeamSide,
 } from '../types/draft';
 import {
+  evaluateHeroInAll5Lanes,
   predictAllLaneMatchups,
   predictEnemyNextPicks,
   predictTeamLaning,
 } from '../utils/predictionEngine';
+import { LANES } from '../data/metaLoader';
 import { generateCombinedBuildAnalysis } from '../utils/buildEngine';
 import {
   HeroAvatar,
@@ -41,6 +46,11 @@ interface BuildsAndLaningHubProps {
   userSide: TeamSide;
   userSlotIndex: number | null;
   onQuickFill: () => void;
+  onApplyPredictedLanes?: (
+    side: TeamSide,
+    assignments: { heroId: string; lane: Lane }[]
+  ) => void;
+  onChangeSlotLane?: (side: TeamSide, slotIndex: number, lane: Lane) => void;
 }
 
 type BuildFilter = 'all' | 'ally' | 'enemy' | 'user';
@@ -77,8 +87,13 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
   userSide,
   userSlotIndex,
   onQuickFill,
+  onApplyPredictedLanes,
+  onChangeSlotLane,
 }) => {
   const [buildFilter, setBuildFilter] = useState<BuildFilter>('all');
+  const [viabilityHeroKey, setViabilityHeroKey] = useState<string | null>(null);
+
+  const enemySide: TeamSide = userSide === 'blue' ? 'red' : 'blue';
 
   const enemyForecast = useMemo(
     () =>
@@ -95,13 +110,54 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
   );
 
   const blueFlex = useMemo(
-    () => predictTeamLaning(blueSlots, heroMap),
-    [blueSlots, heroMap]
+    () => predictTeamLaning(blueSlots, heroMap, redSlots, bracket),
+    [blueSlots, heroMap, redSlots, bracket]
   );
   const redFlex = useMemo(
-    () => predictTeamLaning(redSlots, heroMap),
-    [redSlots, heroMap]
+    () => predictTeamLaning(redSlots, heroMap, blueSlots, bracket),
+    [redSlots, heroMap, blueSlots, bracket]
   );
+
+  const enemyFlex = enemySide === 'red' ? redFlex : blueFlex;
+
+  const allDraftedHeroes = useMemo(() => {
+    const list: { key: string; side: TeamSide; slotIndex: number; lane: Lane; hero: Hero }[] = [];
+    for (const s of blueSlots) {
+      const h = s.heroId ? heroMap.get(s.heroId) : null;
+      if (h) list.push({ key: `blue-${s.slotIndex}`, side: 'blue', slotIndex: s.slotIndex, lane: s.lane, hero: h });
+    }
+    for (const s of redSlots) {
+      const h = s.heroId ? heroMap.get(s.heroId) : null;
+      if (h) list.push({ key: `red-${s.slotIndex}`, side: 'red', slotIndex: s.slotIndex, lane: s.lane, hero: h });
+    }
+    return list;
+  }, [blueSlots, redSlots, heroMap]);
+
+  const activeViabilityTarget = useMemo(() => {
+    if (viabilityHeroKey) {
+      const found = allDraftedHeroes.find((d) => d.key === viabilityHeroKey);
+      if (found) return found;
+    }
+    if (userSlotIndex !== null) {
+      const userMatch = allDraftedHeroes.find(
+        (d) => d.side === userSide && d.slotIndex === userSlotIndex
+      );
+      if (userMatch) return userMatch;
+    }
+    return allDraftedHeroes[0] ?? null;
+  }, [viabilityHeroKey, allDraftedHeroes, userSide, userSlotIndex]);
+
+  const hero5LaneViability = useMemo(() => {
+    if (!activeViabilityTarget) return [];
+    return evaluateHeroInAll5Lanes({
+      hero: activeViabilityTarget.hero,
+      side: activeViabilityTarget.side,
+      allySlots: activeViabilityTarget.side === 'blue' ? blueSlots : redSlots,
+      enemySlots: activeViabilityTarget.side === 'blue' ? redSlots : blueSlots,
+      heroMap,
+      bracket,
+    });
+  }, [activeViabilityTarget, blueSlots, redSlots, heroMap, bracket]);
 
   const laneMatchups = useMemo(
     () => predictAllLaneMatchups(blueSlots, redSlots, heroMap, bracket),
@@ -288,6 +344,94 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
           </span>
         </div>
 
+        {/* Situational Enemy Lane Predictor (Based on Draft Situation, Clear Speed, Partner Synergy & Matchups) */}
+        {enemyFlex.length > 0 && (
+          <div className="rounded-xl bg-[#0B101D] border border-[#FF2A5F]/35 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Compass className="w-4 h-4 text-[#FF2A5F]" />
+                <span className="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-white">
+                  Situational Enemy Lane Predictor (Auto-Solves Flex &amp; Counter Swaps)
+                </span>
+              </div>
+              {onApplyPredictedLanes && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onApplyPredictedLanes(
+                      enemySide,
+                      enemyFlex.map((f) => ({ heroId: f.heroId, lane: f.predictedLane }))
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FF2A5F]/20 text-rose-200 border border-[#FF2A5F]/55 hover:bg-[#FF2A5F]/30 cursor-pointer"
+                >
+                  <ArrowRightLeft className="w-3 h-3" />
+                  Apply Predicted Enemy Lanes
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {enemyFlex.map((fx) => {
+                const hero = heroMap.get(fx.heroId);
+                return (
+                  <div
+                    key={`epred-lane-${fx.heroId}`}
+                    className="rounded-lg bg-[#0D1320] border border-slate-800 p-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      {hero && <HeroAvatar hero={hero} size="xs" ringColor="#FF2A5F" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-display font-bold text-xs text-white truncate">
+                          {fx.heroName}
+                        </div>
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <span
+                            className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${LANE_COLORS[fx.predictedLane]}`}
+                          >
+                            {fx.predictedLane} {fx.confidence}%
+                          </span>
+                          {fx.altLane && (
+                            <span className="text-[9.5px] font-mono-num text-slate-400">
+                              or {fx.altLane} {fx.altConfidence}%
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Mini 5-lane probability bars */}
+                    <div className="grid grid-cols-5 gap-1 pt-0.5">
+                      {LANES.map((ln) => {
+                        const pct = fx.allLaneProbs[ln] ?? 0;
+                        return (
+                          <div key={ln} className="text-center">
+                            <div className="h-5 rounded bg-slate-900 flex items-end overflow-hidden">
+                              <div
+                                className={`w-full transition-all ${
+                                  ln === fx.predictedLane ? 'bg-[#FF2A5F]' : 'bg-slate-600'
+                                }`}
+                                style={{ height: `${Math.max(8, pct)}%` }}
+                              />
+                            </div>
+                            <div className="text-[8px] font-mono-num text-slate-400 mt-0.5">
+                              {ln.slice(0, 3)}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="text-[10px] text-slate-300 leading-snug">
+                      {fx.situationalReason}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Flex Lane Ambiguity Alerts */}
         {ambiguousFlexes.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -395,6 +539,128 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
             </div>
           ))}
         </div>
+
+        {/* Any-Hero 5-Lane Viability Explorer (Every hero CAN play any lane — shows how Farm, Laning, Partner & Win Condition change!) */}
+        {activeViabilityTarget && hero5LaneViability.length > 0 && (
+          <div className="pt-3 border-t border-slate-800 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-display text-sm font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#F5B700]" />
+                  Any-Hero 5-Lane Viability Matrix ({activeViabilityTarget.hero.name})
+                </h4>
+                <p className="text-[11px] text-slate-400">
+                  Every hero can flex into any lane—compare how farming/clear speed, 1v1 laning, partner synergy, and win condition shift win odds.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {allDraftedHeroes.map((d) => {
+                  const active = d.key === activeViabilityTarget.key;
+                  return (
+                    <button
+                      key={`viab-pick-${d.key}`}
+                      type="button"
+                      onClick={() => setViabilityHeroKey(d.key)}
+                      className={`px-2 py-1 rounded-md text-[10.5px] font-bold border cursor-pointer ${
+                        active
+                          ? d.side === 'blue'
+                            ? 'bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF]/55'
+                            : 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/55'
+                          : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
+                      }`}
+                    >
+                      {d.hero.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {hero5LaneViability.map((v) => {
+                const isAssigned = activeViabilityTarget.lane === v.lane;
+                return (
+                  <div
+                    key={`v-${v.lane}`}
+                    className={`rounded-xl p-2.5 border space-y-2 ${
+                      isAssigned
+                        ? 'bg-[#00E5FF]/[0.08] border-[#00E5FF]/55'
+                        : 'bg-[#0D1320] border-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold ${LANE_COLORS[v.lane]}`}
+                      >
+                        <LaneIcon lane={v.lane} className="w-2.5 h-2.5" />
+                        {v.lane}
+                      </span>
+                      <span
+                        className={`font-mono-num text-xs font-extrabold ${
+                          v.winProbDelta >= 0 ? 'text-[#10B981]' : 'text-[#FF2A5F]'
+                        }`}
+                      >
+                        {v.winProbDelta >= 0 ? '+' : ''}
+                        {v.winProbDelta}% WR
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span
+                        className={`font-bold ${
+                          v.verdict === 'Optimal'
+                            ? 'text-emerald-300'
+                            : v.verdict === 'Strong Flex'
+                              ? 'text-[#00E5FF]'
+                              : v.verdict === 'Situational'
+                                ? 'text-[#F5B700]'
+                                : 'text-[#FF2A5F]'
+                        }`}
+                      >
+                        {v.verdict}
+                      </span>
+                      <span className="font-mono-num text-slate-400">
+                        Fit {v.viabilityScore}/100
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
+                      <span>Farm: <strong className="text-slate-200">{v.farmSpeedScore}</strong></span>
+                      <span>Lane: <strong className="text-slate-200">{v.laningScore}</strong></span>
+                      <span>Partner: <strong className="text-slate-200">{v.partnerSynergyScore}</strong></span>
+                      <span>WinCon: <strong className="text-slate-200">{v.winConditionFit}</strong></span>
+                    </div>
+
+                    <p className="text-[10px] text-slate-300 leading-snug">
+                      {v.reason}
+                    </p>
+
+                    {onChangeSlotLane && !isAssigned && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeSlotLane(
+                            activeViabilityTarget.side,
+                            activeViabilityTarget.slotIndex,
+                            v.lane
+                          )
+                        }
+                        className="w-full py-1 rounded-md text-[10px] font-bold bg-slate-800/90 hover:bg-[#00E5FF]/20 text-slate-200 hover:text-[#00E5FF] border border-slate-700 cursor-pointer"
+                      >
+                        Assign {activeViabilityTarget.hero.name} → {v.lane}
+                      </button>
+                    )}
+                    {isAssigned && (
+                      <div className="text-center py-1 rounded-md text-[10px] font-bold bg-[#00E5FF]/15 text-[#00E5FF]">
+                        Current Lane
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 3. Combination Build Audit + Dynamic 6-Item Builds & Counter-Builds */}
