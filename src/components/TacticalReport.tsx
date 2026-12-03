@@ -75,15 +75,17 @@ export const TacticalReport: React.FC<TacticalReportProps> = ({
             )}
           </button>
 
-          {!hasGeminiKey && (
-            <button
-              type="button"
-              onClick={onOpenAISettings}
-              className="text-[11px] font-semibold text-slate-400 hover:text-[#00E5FF] underline underline-offset-2 cursor-pointer"
-            >
-              Add Gemini Key
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onOpenAISettings}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              hasGeminiKey
+                ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/20'
+                : 'bg-[#121826] border-[#00E5FF]/45 text-[#00E5FF] hover:bg-[#00E5FF]/15'
+            }`}
+          >
+            {hasGeminiKey ? 'API Key · Live' : 'Paste API Key'}
+          </button>
         </div>
       </div>
 
@@ -190,15 +192,13 @@ export const TacticalReport: React.FC<TacticalReportProps> = ({
           {deepCoachNotice && (
             <div className="rounded-lg bg-slate-800/70 border border-slate-700/80 px-3 py-2 text-[11px] text-slate-300 flex items-center justify-between gap-2">
               <span>{deepCoachNotice}</span>
-              {!hasGeminiKey && (
-                <button
-                  type="button"
-                  onClick={onOpenAISettings}
-                  className="shrink-0 text-[#00E5FF] font-semibold hover:underline cursor-pointer"
-                >
-                  Configure API Key
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={onOpenAISettings}
+                className="shrink-0 text-[#00E5FF] font-semibold hover:underline cursor-pointer"
+              >
+                API Key Settings
+              </button>
             </div>
           )}
 

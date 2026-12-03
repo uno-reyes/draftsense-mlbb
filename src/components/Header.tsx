@@ -3,11 +3,11 @@ import {
   ArrowLeftRight,
   Check,
   Clock,
+  KeyRound,
   Layers,
   Link2,
   Map as MapIcon,
   RotateCcw,
-  Settings,
   Shield,
   Sparkles,
   Swords,
@@ -271,19 +271,19 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAISettings}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                 hasGeminiKey
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20'
-                  : 'bg-[#121826] border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500'
+                  ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-[#00E5FF]/12 border-[#00E5FF]/45 text-[#00E5FF] hover:bg-[#00E5FF]/20'
               }`}
-              title="Configure optional Gemini AI Coach API key"
+              title="Paste or test your Gemini AI Coach API key"
             >
               {hasGeminiKey ? (
                 <Sparkles className="w-3.5 h-3.5" />
               ) : (
-                <Settings className="w-3.5 h-3.5" />
+                <KeyRound className="w-3.5 h-3.5" />
               )}
-              <span className="hidden sm:inline">AI Coach</span>
+              <span>{hasGeminiKey ? 'API Key · Live' : 'Set API Key'}</span>
             </button>
           </div>
         </div>

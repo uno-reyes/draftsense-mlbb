@@ -42,6 +42,7 @@ import {
 import { loadPlayerProfile } from './utils/playerProfile';
 import { generateTacticalReport } from './utils/tacticalEngine';
 import {
+  checkServerCoachStatus,
   generateDeepCoachBreakdown,
   getSavedGeminiConfig,
 } from './utils/geminiCoach';
@@ -189,9 +190,24 @@ export function App() {
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(() =>
     loadPlayerProfile()
   );
+  const [serverKeyConfigured, setServerKeyConfigured] = useState(false);
   const [hasGeminiKey, setHasGeminiKey] = useState(() =>
     Boolean(getSavedGeminiConfig().apiKey)
   );
+
+  useEffect(() => {
+    let active = true;
+    checkServerCoachStatus().then((status) => {
+      if (!active) return;
+      setServerKeyConfigured(status.serverKeyConfigured);
+      if (status.serverKeyConfigured) {
+        setHasGeminiKey(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [deepCoach, setDeepCoach] = useState<DeepCoachResponse | null>(null);
   const [deepCoachLoading, setDeepCoachLoading] = useState(false);
   const [deepCoachNotice, setDeepCoachNotice] = useState<string | null>(null);
@@ -1383,9 +1399,12 @@ export function App() {
       {/* Optional Gemini API Settings Modal */}
       <AISettingsModal
         open={aiModalOpen}
+        onConfigChanged={() =>
+          setHasGeminiKey(Boolean(getSavedGeminiConfig().apiKey) || serverKeyConfigured)
+        }
         onClose={() => {
           setAiModalOpen(false);
-          setHasGeminiKey(Boolean(getSavedGeminiConfig().apiKey));
+          setHasGeminiKey(Boolean(getSavedGeminiConfig().apiKey) || serverKeyConfigured);
         }}
       />
 
