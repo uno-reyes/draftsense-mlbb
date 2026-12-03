@@ -1,0 +1,54 @@
+name: Update MLBB Meta Hero Stats
+
+on:
+  schedule:
+    # Runs daily at 04:00 UTC
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      recalculate_only:
+        description: 'Only recalculate tiers from existing JSON (skip live API fetch)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: write
+
+jobs:
+  update-meta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run MLBB meta telemetry updater
+        run: |
+          if [ "${{ github.event.inputs.recalculate_only }}" = "true" ]; then
+            python scripts/update_meta.py --recalculate-tiers
+          else
+            python scripts/update_meta.py
+          fi
+
+      - name: Validate updated meta_heroes.json
+        run: python scripts/update_meta.py --verify
+
+      - name: Commit and push updated meta data if changed
+        run: |
+          git config user.name "DraftSense Meta Bot"
+          git config user.email "draftsense-bot@users.noreply.github.com"
+          if git diff --quiet public/data/meta_heroes.json; then
+            echo "No meta stat changes detected; skipping commit."
+          else
+            git add public/data/meta_heroes.json
+            git commit -m "chore(meta): update MLBB hero tier & win-rate telemetry"
+            git push
+          fi
