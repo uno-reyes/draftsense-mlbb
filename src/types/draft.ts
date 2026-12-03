@@ -18,7 +18,149 @@ export type TeamSide = 'blue' | 'red';
 
 export type BanMode = 6 | 10;
 
-export type AppMode = 'arena' | 'soloq';
+export type AppMode = 'arena' | 'soloq' | 'builds' | 'strategy';
+
+export type MapVariantId =
+  | 'healing_turtle'
+  | 'dangerous_grass'
+  | 'broken_walls'
+  | 'flying_cloud'
+  | 'expanding_rivers';
+
+export type StrategyEventId =
+  | 'opening_spawns'
+  | 'first_turtle'
+  | 'gold_plates'
+  | 'turret_midgame'
+  | 'first_lord'
+  | 'enhanced_lord'
+  | 'evolved_lord';
+
+export type HistoricalStrategyId =
+  | 'ube_sustain'
+  | 'one_three_one'
+  | 'dive_pickoff'
+  | 'split_four_one'
+  | 'lv1_invade'
+  | 'highground_scale';
+
+export type TurretStance = 'offensive' | 'defensive';
+
+export interface PredictedEnemyPick {
+  hero: Hero;
+  probability: number; // 0-100 %
+  predictedLane: Lane;
+  counterThreatScore: number;
+  reasons: string[];
+}
+
+export interface EnemyLaneForecast {
+  lane: Lane;
+  candidates: PredictedEnemyPick[];
+}
+
+export interface FlexLaneProbability {
+  heroId: string;
+  heroName: string;
+  assignedLane: Lane;
+  predictedLane: Lane;
+  confidence: number; // 0-100 %
+  altLane: Lane | null;
+  altConfidence: number;
+  isAmbiguousFlex: boolean;
+}
+
+export interface LaneMatchupPrediction {
+  lane: Lane;
+  blueHero: Hero | null;
+  redHero: Hero | null;
+  blueLaneWinProb: number; // 0-100
+  redLaneWinProb: number;
+  pushPriority: TeamSide | 'even';
+  killThreat: 'High' | 'Medium' | 'Low';
+  summary: string;
+  earlyTip: string;
+}
+
+export interface BuildItemRecommendation {
+  name: string;
+  slotType: 'boots' | 'core' | 'counter' | 'defense';
+  category: 'Attack' | 'Magic' | 'Defense' | 'Movement' | 'Jungle/Roam';
+  reason: string;
+  triggeredBy?: string[]; // Enemy hero names that triggered this counter item
+}
+
+export interface HeroBuildPlan {
+  hero: Hero;
+  side: TeamSide;
+  lane: Lane;
+  isUserHero: boolean;
+  battleSpell: string;
+  battleSpellReason: string;
+  emblem: string;
+  items: BuildItemRecommendation[];
+  playstyleNote: string;
+}
+
+export interface TeamCombinationBuildInsight {
+  id: string;
+  side: 'ally' | 'enemy' | 'combined';
+  severity: 'good' | 'warning' | 'action';
+  title: string;
+  detail: string;
+}
+
+export interface MapCoordinate {
+  x: number; // 0..1000 SVG coordinate space
+  y: number; // 0..1000 SVG coordinate space
+}
+
+export interface MapHeroPlacement {
+  side: TeamSide;
+  lane: Lane;
+  hero: Hero | null;
+  isUserHero: boolean;
+  from: MapCoordinate;
+  to: MapCoordinate;
+  waypoint?: MapCoordinate;
+  actionLabel: string;
+  roleOrder: string;
+}
+
+export interface MapZoneCallout {
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  label: string;
+  tone: 'objective' | 'danger' | 'turret_off' | 'turret_def' | 'map_feature';
+}
+
+export interface HistoricalStrategyTemplate {
+  id: HistoricalStrategyId;
+  name: string;
+  proOrigin: string;
+  eraTag: string;
+  summary: string;
+  fitScore: number;
+  fitReasons: string[];
+  winCondition: string;
+  keyWeakness: string;
+  preferredMaps: MapVariantId[];
+}
+
+export interface StrategyEventFrame {
+  id: StrategyEventId;
+  timeRange: string;
+  title: string;
+  eventTag: string;
+  objectiveSummary: string;
+  mapVariantNote: string;
+  enemyExpectedMove: string;
+  counterCallout: string;
+  placements: MapHeroPlacement[];
+  zones: MapZoneCallout[];
+}
 
 export type PickOrder = 1 | 2 | 3 | 4 | 5;
 

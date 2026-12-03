@@ -2,6 +2,8 @@ import React from 'react';
 import {
   ArrowLeftRight,
   Clock,
+  Layers,
+  Map as MapIcon,
   RotateCcw,
   Settings,
   Shield,
@@ -86,16 +88,16 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Controls Row */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* App Mode Switcher: 5v5 Draft Arena vs Solo-Q Assistant */}
+            {/* App Mode Switcher: 5v5 Arena | Solo-Q | Builds & Laning | Strategy Map */}
             <div
-              className="inline-flex items-center rounded-lg bg-[#121826] p-0.5 border border-[#F5B700]/35"
+              className="inline-flex flex-wrap items-center rounded-lg bg-[#121826] p-0.5 border border-[#F5B700]/35"
               role="group"
               aria-label="Draft Mode Switcher"
             >
               <button
                 type="button"
                 onClick={() => onAppModeChange('arena')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
                   appMode === 'arena'
                     ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -107,14 +109,38 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => onAppModeChange('soloq')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
                   appMode === 'soloq'
-                    ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55 shadow-[0_0_12px_rgba(245,183,0,0.2)]'
+                    ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55'
                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
-                <span>Solo-Q Assistant</span>
+                <span>Solo-Q</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onAppModeChange('builds')}
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                  appMode === 'builds'
+                    ? 'bg-violet-500/22 text-violet-300 border border-violet-400/55'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Builds &amp; Laning</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onAppModeChange('strategy')}
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                  appMode === 'strategy'
+                    ? 'bg-emerald-500/22 text-emerald-300 border border-emerald-400/55'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <MapIcon className="w-3.5 h-3.5" />
+                <span>Strategy Map</span>
               </button>
             </div>
             {/* Rank Bracket Segmented Control */}

@@ -34,6 +34,7 @@ import {
   getRoleTailoredBans,
   getSoloQRecommendations,
 } from '../utils/soloQueueEngine';
+import { predictEnemyNextPicks } from '../utils/predictionEngine';
 import {
   DAMAGE_BADGE,
   HeroAvatar,
@@ -156,6 +157,20 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         limit: 4,
       }),
     [myLane, bannedHeroIds, pickedHeroIds, heroes, bracket]
+  );
+
+  const enemyNextForecast = useMemo(
+    () =>
+      predictEnemyNextPicks({
+        allySide: mySide,
+        blueSlots,
+        redSlots,
+        bannedIds: bannedHeroIds,
+        heroes,
+        bracket,
+        topPerLane: 2,
+      }),
+    [mySide, blueSlots, redSlots, bannedHeroIds, heroes, bracket]
   );
 
   // Quick-assign ban into the next open ban slot
@@ -761,6 +776,46 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
               })}
             </div>
           </div>
+
+          {/* Enemy Next-Pick Probability Strip (Solo-Q Live Prediction) */}
+          {enemyNextForecast.openEnemyLanes.length > 0 && (
+            <div className="hud-panel rounded-xl p-3.5 border border-[#FF2A5F]/35 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-[#FF2A5F]" />
+                  <h3 className="font-display text-sm font-bold uppercase tracking-widest text-white">
+                    Predicted Next Enemy Picks
+                  </h3>
+                </div>
+                <span className="text-[10px] font-mono-num text-slate-400">
+                  Open: {enemyNextForecast.openEnemyLanes.join(', ')}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {enemyNextForecast.overallTopPredictions.slice(0, 4).map((p) => (
+                  <div
+                    key={`sq-epred-${p.hero.id}`}
+                    className="rounded-lg bg-[#0D1320] border border-[#FF2A5F]/30 p-2 flex items-center gap-2"
+                  >
+                    <HeroAvatar hero={p.hero} size="sm" ringColor="#FF2A5F" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-display font-bold text-xs text-white truncate">
+                          {p.hero.name}
+                        </span>
+                        <span className="font-mono-num text-[11px] font-extrabold text-[#FF2A5F]">
+                          {p.probability.toFixed(0)}%
+                        </span>
+                      </div>
+                      <div className="text-[9.5px] text-slate-400 truncate">
+                        {p.predictedLane} · {p.reasons[0]}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Role-Tailored Ban Recommendations + Active Ban Slots */}
           <div className="hud-panel rounded-xl p-4 space-y-3">

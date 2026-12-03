@@ -1,0 +1,991 @@
+import type {
+  BuildItemRecommendation,
+  DraftSlot,
+  Hero,
+  HeroBuildPlan,
+  Lane,
+  TeamCombinationBuildInsight,
+  TeamSide,
+} from '../types/draft';
+
+interface ThreatProfile {
+  sustainHeroes: Hero[];
+  tankyHeroes: Hero[];
+  magicBurstHeroes: Hero[];
+  magicDpsHeroes: Hero[];
+  physSkillBurstHeroes: Hero[];
+  attackSpeedCritHeroes: Hero[];
+  trueBurstHeroes: Hero[];
+  heavyCCHeroes: Hero[];
+  diveAssassins: Hero[];
+}
+
+function analyzeEnemyThreats(enemyHeroes: Hero[]): ThreatProfile {
+  const sustainHeroes = enemyHeroes.filter(
+    (h) =>
+      h.tags.includes('Healer') ||
+      h.attributes.sustain >= 82 ||
+      ['estes', 'floryn', 'angela', 'uranus', 'yu_zhong', 'ruby', 'alice', 'esmeralda', 'alpha', 'lukas', 'alucard', 'thamuz', 'kalea'].includes(h.id)
+  );
+  const tankyHeroes = enemyHeroes.filter((h) => h.attributes.frontline >= 82);
+  const magicBurstHeroes = enemyHeroes.filter(
+    (h) => h.damageType === 'Magic' && h.attributes.burst >= 82
+  );
+  const magicDpsHeroes = enemyHeroes.filter(
+    (h) =>
+      (h.damageType === 'Magic' || h.damageType === 'Hybrid') &&
+      h.attributes.sustainedDps >= 76 &&
+      !['kadita', 'eudora'].includes(h.id)
+  );
+  const physSkillBurstHeroes = enemyHeroes.filter(
+    (h) =>
+      h.damageType === 'Physical' &&
+      h.attributes.burst >= 82 &&
+      (h.roles.includes('Assassin') || h.roles.includes('Fighter') || ['granger', 'brody', 'beatrix', 'clint'].includes(h.id))
+  );
+  const attackSpeedCritHeroes = enemyHeroes.filter(
+    (h) =>
+      h.roles.includes('Marksman') &&
+      h.attributes.sustainedDps >= 84 &&
+      !['granger', 'brody'].includes(h.id)
+  );
+  const trueBurstHeroes = enemyHeroes.filter(
+    (h) =>
+      (h.damageType === 'True' && h.attributes.burst >= 80) ||
+      ['lesley', 'aldous', 'brody'].includes(h.id)
+  );
+  const heavyCCHeroes = enemyHeroes.filter((h) => h.attributes.cc >= 82);
+  const diveAssassins = enemyHeroes.filter(
+    (h) => h.roles.includes('Assassin') || h.tags.includes('Backline-Dive')
+  );
+
+  return {
+    sustainHeroes,
+    tankyHeroes,
+    magicBurstHeroes,
+    magicDpsHeroes,
+    physSkillBurstHeroes,
+    attackSpeedCritHeroes,
+    trueBurstHeroes,
+    heavyCCHeroes,
+    diveAssassins,
+  };
+}
+
+function chooseBoots(
+  hero: Hero,
+  lane: Lane,
+  threats: ThreatProfile
+): BuildItemRecommendation {
+  const roamBlessing =
+    lane === 'Roam'
+      ? hero.tags.includes('Healer') || hero.tags.includes('Shield-Sustain')
+        ? ' (Favor)'
+        : hero.tags.includes('Hard-Engage') || hero.tags.includes('Pick-Off')
+          ? ' (Conceal)'
+          : ' (Encourage)'
+      : '';
+
+  if (threats.heavyCCHeroes.length >= 2 || threats.magicBurstHeroes.length >= 2) {
+    return {
+      name: `Tough Boots${roamBlessing}`,
+      slotType: 'boots',
+      category: 'Movement',
+      reason: `30% CC reduction + Magic DEF vs ${threats.heavyCCHeroes
+        .concat(threats.magicBurstHeroes)
+        .slice(0, 2)
+        .map((h) => h.name)
+        .join(' & ')}`,
+      triggeredBy: threats.heavyCCHeroes.slice(0, 2).map((h) => h.name),
+    };
+  }
+
+  if (
+    threats.physSkillBurstHeroes.length + threats.attackSpeedCritHeroes.length >= 3 &&
+    (hero.attributes.frontline >= 60 || lane === 'EXP' || lane === 'Roam')
+  ) {
+    return {
+      name: `Warrior Boots${roamBlessing}`,
+      slotType: 'boots',
+      category: 'Movement',
+      reason: 'Stacking Physical DEF vs heavy enemy physical lineup',
+      triggeredBy: threats.physSkillBurstHeroes.slice(0, 2).map((h) => h.name),
+    };
+  }
+
+  if (hero.roles.includes('Mage') || hero.damageType === 'Magic') {
+    const needCdr =
+      hero.tags.includes('Healer') ||
+      hero.tags.includes('Poke-Zone') ||
+      ['harith', 'zhuxin', 'luo_yi', 'faramis', 'valentina', 'lylia', 'xavier'].includes(hero.id);
+    return {
+      name: needCdr ? `Magic Shoes${roamBlessing}` : `Arcane Boots${roamBlessing}`,
+      slotType: 'boots',
+      category: 'Movement',
+      reason: needCdr
+        ? '10% Cooldown Reduction for faster spell cycling & rotations'
+        : 'Flat Magic Penetration for early mid-lane burst',
+    };
+  }
+
+  if (hero.roles.includes('Marksman') && hero.attributes.sustainedDps >= 86) {
+    return {
+      name: `Swift Boots${roamBlessing}`,
+      slotType: 'boots',
+      category: 'Movement',
+      reason: 'Attack Speed spike for faster wave clear & DPS scaling',
+    };
+  }
+
+  return {
+    name: `Tough Boots${roamBlessing}`,
+    slotType: 'boots',
+    category: 'Movement',
+    reason: 'Safe default resilience against mid-game crowd control',
+  };
+}
+
+function chooseBattleSpellAndEmblem(
+  hero: Hero,
+  lane: Lane,
+  threats: ThreatProfile
+): { spell: string; spellReason: string; emblem: string } {
+  // Jungle always takes Retribution
+  if (lane === 'Jungle') {
+    const retriType =
+      hero.attributes.frontline >= 75
+        ? 'Bloody Retribution'
+        : hero.attributes.mobility >= 80
+          ? 'Ice Retribution'
+          : 'Flame Retribution';
+    const emblem =
+      hero.attributes.frontline >= 75
+        ? 'Tank Emblem · Firmness + Seasoned Hunter + Concussive Blast'
+        : hero.damageType === 'Magic'
+          ? 'Assassin Emblem · Rupture + Seasoned Hunter + Lethal Ignition'
+          : 'Assassin Emblem · Thrill + Seasoned Hunter + Killing Spree';
+    return {
+      spell: retriType,
+      spellReason:
+        retriType === 'Bloody Retribution'
+          ? 'HP-scaling true damage + sustain for objective contests'
+          : retriType === 'Ice Retribution'
+            ? 'Steals movement speed to chase & secure kills'
+            : 'Steals enemy attack power for 1v1 jungle skirmishes',
+      emblem,
+    };
+  }
+
+  // Purify counter check when enemy has 2+ Hard CC engagers and hero is carry/immobile
+  const needsPurify =
+    threats.heavyCCHeroes.length >= 2 &&
+    hero.attributes.frontline <= 50 &&
+    !hero.tags.includes('Cleanse') &&
+    lane !== 'Roam';
+
+  if (needsPurify) {
+    return {
+      spell: 'Purify',
+      spellReason: `Mandatory CC cleanse vs ${threats.heavyCCHeroes
+        .slice(0, 2)
+        .map((h) => h.name)
+        .join(' & ')}`,
+      emblem: hero.roles.includes('Mage')
+        ? 'Mage Emblem · Rupture + Bargain Hunter + Impure Rage'
+        : 'Marksman Emblem · Swift + Tenacity + Quantum Charge',
+    };
+  }
+
+  if (lane === 'Roam') {
+    if (hero.tags.includes('Hard-Engage') || hero.tags.includes('Wombo-Combo')) {
+      return {
+        spell: 'Flicker',
+        spellReason: 'Enables surprise Flicker-Ultimate wombo-combo engages',
+        emblem: 'Tank Emblem · Vitality + Pull Yourself Together + Concussive Blast',
+      };
+    }
+    if (hero.tags.includes('Healer')) {
+      return {
+        spell: 'Revitalize',
+        spellReason: 'Amplifies teamfight sustain around Turtle & Lord pits',
+        emblem: 'Support Emblem · Agility + Pull Yourself Together + Focusing Mark',
+      };
+    }
+    return {
+      spell: 'Flicker',
+      spellReason: 'Flexible engage, peel, and escape mobility',
+      emblem: 'Support Emblem · Agility + Wilderness Blessing + Focusing Mark',
+    };
+  }
+
+  if (lane === 'EXP') {
+    const useVengeance =
+      hero.attributes.frontline >= 78 &&
+      (threats.attackSpeedCritHeroes.length >= 1 || threats.physSkillBurstHeroes.length >= 2);
+    return {
+      spell: useVengeance ? 'Vengeance' : 'Flicker',
+      spellReason: useVengeance
+        ? '35% damage reduction + reflect into heavy enemy DPS'
+        : 'Surprise engage angle & dive follow-up onto enemy backline',
+      emblem:
+        hero.attributes.sustain >= 78
+          ? 'Fighter Emblem · Firmness + Festival of Blood + Brave Smite'
+          : 'Assassin Emblem · Thrill + Master Assassin + Quantum Charge',
+    };
+  }
+
+  if (lane === 'Mid') {
+    const useFlameshot = ['novaria', 'xavier', 'cecilion', 'pharsa', 'gord'].includes(hero.id);
+    return {
+      spell: useFlameshot && threats.diveAssassins.length === 0 ? 'Flameshot' : 'Flicker',
+      spellReason:
+        useFlameshot && threats.diveAssassins.length === 0
+          ? 'Long-range poke finish + knockback self-peel'
+          : 'Reposition away from enemy dive or extend combo reach',
+      emblem: 'Mage Emblem · Rupture + Bargain Hunter + Lethal Ignition',
+    };
+  }
+
+  // Gold lane default
+  const useInspire = ['moskov', 'miya', 'wanwan', 'melissa', 'obsidia', 'irithel'].includes(hero.id);
+  return {
+    spell: useInspire && threats.diveAssassins.length <= 1 ? 'Inspire' : 'Flicker',
+    spellReason:
+      useInspire && threats.diveAssassins.length <= 1
+        ? 'Maximizes attack-speed burst & lifesteal in 1v1/teamfight spikes'
+        : 'Essential escape & kiting mobility vs enemy engage/assassins',
+    emblem:
+      hero.damageType === 'Magic'
+        ? 'Mage Emblem · Agility + Bargain Hunter + Impure Rage'
+        : 'Marksman Emblem · Swift + Weapons Master + Weakness Finder',
+  };
+}
+
+/**
+ * Generates a complete, reactive 6-item build for a single hero based on
+ * their archetype AND the opposing team's drafted heroes.
+ */
+export function buildHeroPlan(params: {
+  hero: Hero;
+  side: TeamSide;
+  lane: Lane;
+  enemyHeroes: Hero[];
+  allyHeroes: Hero[];
+  isUserHero?: boolean;
+}): HeroBuildPlan {
+  const { hero, side, lane, enemyHeroes, allyHeroes, isUserHero = false } = params;
+  const threats = analyzeEnemyThreats(enemyHeroes);
+  const boots = chooseBoots(hero, lane, threats);
+  const { spell, spellReason, emblem } = chooseBattleSpellAndEmblem(hero, lane, threats);
+
+  const items: BuildItemRecommendation[] = [boots];
+  const pushUnique = (item: BuildItemRecommendation) => {
+    if (items.length >= 6) return;
+    if (items.some((x) => x.name === item.name)) return;
+    items.push(item);
+  };
+
+  const isTankOrSupport =
+    lane === 'Roam' || (hero.roles[0] === 'Tank' && hero.attributes.frontline >= 85);
+  const isMageStyle =
+    !isTankOrSupport &&
+    (hero.damageType === 'Magic' || (hero.roles.includes('Mage') && hero.damageType !== 'Physical'));
+  const isMarksmanStyle = !isTankOrSupport && !isMageStyle && hero.roles.includes('Marksman');
+  const isAssassinBurst =
+    !isTankOrSupport &&
+    !isMageStyle &&
+    !isMarksmanStyle &&
+    (hero.roles.includes('Assassin') || hero.attributes.burst >= 84);
+
+  // Determine if ally team already covers anti-heal on a tank/mage
+  const needAntiHeal = threats.sustainHeroes.length >= 1;
+  const sustainNames = threats.sustainHeroes.slice(0, 2).map((h) => h.name);
+  const tankNames = threats.tankyHeroes.slice(0, 2).map((h) => h.name);
+
+  if (isTankOrSupport) {
+    // Healer supports get Flask of the Oasis first
+    if (hero.tags.includes('Healer') || ['mathilda', 'angela', 'floryn', 'estes', 'rafaela', 'diggie'].includes(hero.id)) {
+      pushUnique({
+        name: 'Flask of the Oasis',
+        slotType: 'core',
+        category: 'Magic',
+        reason: 'Clutch lifesaving shield + healing amplification for carries',
+      });
+      pushUnique({
+        name: 'Fleeting Time',
+        slotType: 'core',
+        category: 'Magic',
+        reason: '30% Ultimate CD reset on kills/assists for constant teamfight uptime',
+      });
+    }
+
+    // Tank Anti-Heal (Dominance Ice)
+    if (needAntiHeal || threats.attackSpeedCritHeroes.length >= 1) {
+      pushUnique({
+        name: 'Dominance Ice',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: needAntiHeal
+          ? `Core Anti-Heal + Attack Speed slow vs ${sustainNames.join(' & ')}`
+          : `Cuts Attack Speed of ${threats.attackSpeedCritHeroes
+              .slice(0, 2)
+              .map((h) => h.name)
+              .join(' & ')}`,
+        triggeredBy: needAntiHeal
+          ? sustainNames
+          : threats.attackSpeedCritHeroes.slice(0, 2).map((h) => h.name),
+      });
+    } else {
+      pushUnique({
+        name: 'Dominance Ice',
+        slotType: 'core',
+        category: 'Defense',
+        reason: 'Essential frontline armor, mana/shield utility & AoE slow aura',
+      });
+    }
+
+    // Reactive Magic DEF: Athena's Shield (burst) vs Radiant Armor (DPS)
+    if (threats.magicBurstHeroes.length >= 1) {
+      pushUnique({
+        name: 'Athena\'s Shield',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `25% Magic damage reduction shield vs burst (${threats.magicBurstHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(', ')})`,
+        triggeredBy: threats.magicBurstHeroes.slice(0, 2).map((h) => h.name),
+      });
+    } else if (threats.magicDpsHeroes.length >= 1) {
+      pushUnique({
+        name: 'Radiant Armor',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Stacking Magic DEF vs continuous DPS (${threats.magicDpsHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(', ')})`,
+        triggeredBy: threats.magicDpsHeroes.slice(0, 2).map((h) => h.name),
+      });
+    }
+
+    // Reactive Physical DEF: Blade Armor (crit/AS) vs Antique Cuirass (skill burst) vs Twilight (true burst)
+    if (threats.trueBurstHeroes.length >= 1) {
+      pushUnique({
+        name: 'Twilight Armor',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Caps massive single-hit burst from ${threats.trueBurstHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(', ')}`,
+        triggeredBy: threats.trueBurstHeroes.slice(0, 2).map((h) => h.name),
+      });
+    }
+    if (threats.attackSpeedCritHeroes.length >= 1) {
+      pushUnique({
+        name: 'Blade Armor',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Reflects basic-attack DPS + Crit reduction vs ${threats.attackSpeedCritHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(', ')}`,
+        triggeredBy: threats.attackSpeedCritHeroes.slice(0, 2).map((h) => h.name),
+      });
+    }
+    if (threats.physSkillBurstHeroes.length >= 1) {
+      pushUnique({
+        name: 'Antique Cuirass',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Reduces enemy Physical skill attack vs ${threats.physSkillBurstHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(', ')}`,
+        triggeredBy: threats.physSkillBurstHeroes.slice(0, 2).map((h) => h.name),
+      });
+    }
+
+    // Fill remaining tank slots
+    if (hero.attributes.sustain >= 78) {
+      pushUnique({
+        name: 'Oracle',
+        slotType: 'core',
+        category: 'Defense',
+        reason: '+30% self-healing & shield absorption amplification',
+      });
+    }
+    pushUnique({
+      name: 'Immortality',
+      slotType: 'defense',
+      category: 'Defense',
+      reason: 'Late-game revive insurance for 12+ min Lord contests',
+    });
+    pushUnique({
+      name: 'Guardian Helmet',
+      slotType: 'core',
+      category: 'Defense',
+      reason: 'Massive HP pool + out-of-combat regen for continuous zoning',
+    });
+    pushUnique({
+      name: 'Antique Cuirass',
+      slotType: 'core',
+      category: 'Defense',
+      reason: 'All-around Physical durability in teamfights',
+    });
+  } else if (isMageStyle) {
+    // Core Mage opener
+    if (['harith', 'natan', 'kimmy'].includes(hero.id)) {
+      pushUnique({
+        name: 'Feather of Heaven',
+        slotType: 'core',
+        category: 'Magic',
+        reason: 'Attack Speed + Magic basic-attack scaling core',
+      });
+      pushUnique({
+        name: 'Starlium Scythe',
+        slotType: 'core',
+        category: 'Magic',
+        reason: 'True-damage basic attack procs + hybrid lifesteal',
+      });
+    } else if (['cecilion', 'alice', 'zhuxin', 'xavier', 'yve', 'lylia'].includes(hero.id)) {
+      pushUnique({
+        name: 'Clock of Destiny',
+        slotType: 'core',
+        category: 'Magic',
+        reason: 'Hybrid defenses, mana pool & scaling sustain for extended fights',
+      });
+    } else if (hero.attributes.burst >= 88) {
+      pushUnique({
+        name: 'Sky Piercer',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Snowball execute passive to secure early pick-offs',
+      });
+      pushUnique({
+        name: 'Lightning Truncheon',
+        slotType: 'core',
+        category: 'Magic',
+        reason: 'High AoE magic burst + movement speed burst on combo',
+      });
+    } else {
+      pushUnique({
+        name: 'Enchanted Talisman',
+        slotType: 'core',
+        category: 'Magic',
+        reason: '20% CDR + unlimited mana regen for wave clear & poke',
+      });
+    }
+
+    // Reactive Magic Anti-Heal (Glowing Wand)
+    if (needAntiHeal) {
+      pushUnique({
+        name: 'Glowing Wand',
+        slotType: 'counter',
+        category: 'Magic',
+        reason: `Inflicts Burn + Anti-Heal cutting ${sustainNames.join(' & ')} sustain`,
+        triggeredBy: sustainNames,
+      });
+    } else {
+      pushUnique({
+        name: 'Glowing Wand',
+        slotType: 'core',
+        category: 'Magic',
+        reason: 'Max-HP burn damage + built-in heal reduction',
+      });
+    }
+
+    // Reactive Tank-Melting Magic (Wishing Lantern + Divine Glaive)
+    if (threats.tankyHeroes.length >= 2) {
+      pushUnique({
+        name: 'Wishing Lantern',
+        slotType: 'counter',
+        category: 'Magic',
+        reason: `Shreds high-HP frontline (${tankNames.join(' & ')}) with % Max-HP procs`,
+        triggeredBy: tankNames,
+      });
+    }
+    pushUnique({
+      name: 'Divine Glaive',
+      slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
+      category: 'Magic',
+      reason:
+        threats.tankyHeroes.length >= 1
+          ? `Essential % Magic Penetration vs ${tankNames.join(' & ')} Magic DEF`
+          : 'Punches through enemy Athena’s Shield & Radiant Armor',
+      triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
+    });
+
+    // Core AP amplifier
+    pushUnique({
+      name: 'Holy Crystal',
+      slotType: 'core',
+      category: 'Magic',
+      reason: 'Massive late-game Magic Power multiplier',
+    });
+
+    // Defensive closer vs dive assassins
+    if (threats.diveAssassins.length >= 1) {
+      pushUnique({
+        name: 'Winter Crown',
+        slotType: 'defense',
+        category: 'Defense',
+        reason: `Freeze invulnerability to dodge ${threats.diveAssassins
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(' & ')} burst`,
+        triggeredBy: threats.diveAssassins.slice(0, 2).map((h) => h.name),
+      });
+    } else {
+      pushUnique({
+        name: 'Blood Wings',
+        slotType: 'defense',
+        category: 'Magic',
+        reason: 'High Magic Power + regenerating protective shield',
+      });
+    }
+  } else if (isMarksmanStyle) {
+    const isTrinityAS = ['karrie', 'claude', 'moskov', 'wanwan', 'melissa', 'hanabi', 'obsidia'].includes(hero.id);
+    const isSkillBurstMM = ['granger', 'brody', 'beatrix', 'clint', 'lesley'].includes(hero.id);
+
+    if (isTrinityAS) {
+      pushUnique({
+        name: 'Corrosion Scythe',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Early attack-speed slow & on-hit kiting power',
+      });
+      pushUnique({
+        name: 'Demon Hunter Sword',
+        slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
+        category: 'Attack',
+        reason:
+          threats.tankyHeroes.length >= 1
+            ? `Melts high-HP tanks (${tankNames.join(' & ')}) with % current-HP hits`
+            : 'Core % HP on-hit shred + lifesteal sustain',
+        triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
+      });
+      pushUnique({
+        name: 'Golden Staff',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Triples on-hit passive procs for insane DPS',
+      });
+    } else if (isSkillBurstMM) {
+      pushUnique({
+        name: hero.id === 'lesley' ? 'Berserker\'s Fury' : 'Sky Piercer',
+        slotType: 'core',
+        category: 'Attack',
+        reason:
+          hero.id === 'lesley'
+            ? 'Core critical true-damage multiplier'
+            : 'Execute burst pressure for snowballing early kills',
+      });
+      pushUnique({
+        name: hero.id === 'brody' || hero.id === 'granger' ? 'Hunter Strike' : 'Endless Battle',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Physical PEN + kiting speed burst on skill weave',
+      });
+      pushUnique({
+        name: 'Blade of Despair',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Highest raw Physical Attack spike for closing kills',
+      });
+    } else {
+      // Crit Marksman (Miya, Layla, Bruno, Irithel, Popol)
+      pushUnique({
+        name: 'Haas\'s Claws',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Critical Chance + massive lifesteal for lane & fight sustain',
+      });
+      pushUnique({
+        name: 'Berserker\'s Fury',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Amplifies Critical Damage spike',
+      });
+      pushUnique({
+        name: 'Great Dragon Spear',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Crit + movement speed burst on Ultimate for safe positioning',
+      });
+    }
+
+    // Anti-Heal for MM if enemy has strong healing & allies lack anti-heal
+    if (needAntiHeal && threats.sustainHeroes.length >= 2) {
+      pushUnique({
+        name: 'Sea Halberd',
+        slotType: 'counter',
+        category: 'Attack',
+        reason: `Anti-Heal + bonus damage vs high-HP/regen (${sustainNames.join(' & ')})`,
+        triggeredBy: sustainNames,
+      });
+    }
+
+    // Penetration / Range Extender (Malefic Gun or Malefic Roar)
+    pushUnique({
+      name: isSkillBurstMM ? 'Malefic Roar' : 'Malefic Gun',
+      slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
+      category: 'Attack',
+      reason: isSkillBurstMM
+        ? `Heavy % Physical Penetration vs enemy armor (${tankNames.join(', ') || 'frontline'})`
+        : 'Extends Basic Attack range + % Physical PEN to kite safely',
+      triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
+    });
+
+    // Reactive Defense slot (Wind of Nature vs Phys Dive, Rose Gold Meteor vs Magic Burst)
+    if (threats.physSkillBurstHeroes.length + threats.attackSpeedCritHeroes.length >= 2) {
+      pushUnique({
+        name: 'Wind of Nature',
+        slotType: 'defense',
+        category: 'Attack',
+        reason: `2s Physical Immunity active vs ${threats.physSkillBurstHeroes
+          .concat(threats.attackSpeedCritHeroes)
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(' & ')}`,
+        triggeredBy: threats.physSkillBurstHeroes.slice(0, 2).map((h) => h.name),
+      });
+    } else if (threats.magicBurstHeroes.length >= 1) {
+      pushUnique({
+        name: 'Rose Gold Meteor',
+        slotType: 'defense',
+        category: 'Attack',
+        reason: `Anti-burst shield + Magic DEF vs ${threats.magicBurstHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(' & ')}`,
+        triggeredBy: threats.magicBurstHeroes.slice(0, 2).map((h) => h.name),
+      });
+    } else {
+      pushUnique({
+        name: 'Immortality',
+        slotType: 'defense',
+        category: 'Defense',
+        reason: 'Second-life safety net for decisive late-game teamfights',
+      });
+    }
+  } else if (isAssassinBurst) {
+    pushUnique({
+      name: 'Sky Piercer',
+      slotType: 'core',
+      category: 'Attack',
+      reason: 'Execute snowball item for securing low-HP backline targets',
+    });
+    pushUnique({
+      name: 'Hunter Strike',
+      slotType: 'core',
+      category: 'Attack',
+      reason: 'Flat Physical PEN, 10% CDR & burst chase speed',
+    });
+    pushUnique({
+      name: 'Blade of the Heptaseas',
+      slotType: 'core',
+      category: 'Attack',
+      reason: 'Ambush burst proc + extra HP & flat Physical PEN',
+    });
+
+    if (needAntiHeal) {
+      pushUnique({
+        name: 'Sea Halberd',
+        slotType: 'counter',
+        category: 'Attack',
+        reason: `Cuts ${sustainNames.join(' & ')} healing & shields during dives`,
+        triggeredBy: sustainNames,
+      });
+    }
+
+    pushUnique({
+      name: 'Malefic Roar',
+      slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
+      category: 'Attack',
+      reason: 'Cuts through enemy Antique Cuirass & tank armor',
+      triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
+    });
+
+    pushUnique({
+      name: threats.magicBurstHeroes.length >= 2 ? 'Rose Gold Meteor' : 'Immortality',
+      slotType: 'defense',
+      category: 'Defense',
+      reason:
+        threats.magicBurstHeroes.length >= 2
+          ? 'Lifeline Magic shield to survive counter-burst during dive'
+          : 'Revive safety to escape or finish backline combos',
+    });
+  } else {
+    // Sustain / Bruiser Fighter (Terizla, Yu Zhong, Phoveus, Lukas, Arlott, Alpha, Ruby, Cici, Khaleed)
+    pushUnique({
+      name: 'War Axe',
+      slotType: 'core',
+      category: 'Attack',
+      reason: 'Core Fighter spell vamp, true damage stacks & 10% CDR',
+    });
+    pushUnique({
+      name: hero.attributes.sustain >= 82 ? 'Queen\'s Wings' : 'Hunter Strike',
+      slotType: 'core',
+      category: 'Defense',
+      reason:
+        hero.attributes.sustain >= 82
+          ? '30% damage reduction at low HP + spell vamp brawl power'
+          : 'Physical PEN & chase speed for diving backline carries',
+    });
+
+    if (needAntiHeal) {
+      pushUnique({
+        name: 'Dominance Ice',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Frontline Anti-Heal aura vs ${sustainNames.join(' & ')}`,
+        triggeredBy: sustainNames,
+      });
+    } else {
+      pushUnique({
+        name: 'Brute Force Breastplate',
+        slotType: 'core',
+        category: 'Defense',
+        reason: 'Stacking Hybrid DEF, movement speed & CC reduction',
+      });
+    }
+
+    if (threats.magicBurstHeroes.length >= 1) {
+      pushUnique({
+        name: 'Athena\'s Shield',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Absorbs enemy Magic burst (${threats.magicBurstHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(', ')})`,
+        triggeredBy: threats.magicBurstHeroes.slice(0, 2).map((h) => h.name),
+      });
+    } else if (threats.magicDpsHeroes.length >= 1) {
+      pushUnique({
+        name: 'Radiant Armor',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Mitigates sustained Magic DPS (${threats.magicDpsHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(', ')})`,
+        triggeredBy: threats.magicDpsHeroes.slice(0, 2).map((h) => h.name),
+      });
+    } else if (threats.physSkillBurstHeroes.length >= 1) {
+      pushUnique({
+        name: 'Antique Cuirass',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: 'Cuts Physical skill damage from enemy dives',
+        triggeredBy: threats.physSkillBurstHeroes.slice(0, 2).map((h) => h.name),
+      });
+    }
+
+    if (hero.attributes.sustain >= 80) {
+      pushUnique({
+        name: 'Oracle',
+        slotType: 'core',
+        category: 'Defense',
+        reason: 'Boosts self-healing & teammate shield/heal synergy',
+      });
+    }
+
+    pushUnique({
+      name: 'Immortality',
+      slotType: 'defense',
+      category: 'Defense',
+      reason: 'Essential late-game engage survivability',
+    });
+    pushUnique({
+      name: 'Sea Halberd',
+      slotType: 'core',
+      category: 'Attack',
+      reason: 'Anti-heal + extra damage into high-HP targets',
+    });
+  }
+
+  // Ensure exactly 6 clean slots
+  const fallbackFillers: BuildItemRecommendation[] = [
+    {
+      name: 'Blade of Despair',
+      slotType: 'core',
+      category: 'Attack',
+      reason: 'High late-game damage closer',
+    },
+    {
+      name: 'Immortality',
+      slotType: 'defense',
+      category: 'Defense',
+      reason: 'Late-game revive safety net',
+    },
+    {
+      name: 'Winter Crown',
+      slotType: 'defense',
+      category: 'Defense',
+      reason: 'Active freeze invulnerability vs burst combos',
+    },
+  ];
+  for (const f of fallbackFillers) {
+    if (items.length < 6) pushUnique(f);
+  }
+
+  const allyHealer = allyHeroes.find(
+    (a) => a.id !== hero.id && a.tags.includes('Healer')
+  );
+  const playstyleNote = allyHealer
+    ? `Paired with ${allyHealer.name}: consider Oracle / aggressive trades once ${items[1]?.name} finishes.`
+    : threats.sustainHeroes.length >= 2
+      ? `Rush ${items.find((i) => ['Dominance Ice', 'Glowing Wand', 'Sea Halberd'].includes(i.name))?.name ?? 'Anti-Heal'} by 6 mins before enemy sustain takes over.`
+      : `Spike around ${items[1]?.name} + ${items[2]?.name} (approx. 6–8 mins) to control Turtle/Mid pressure.`;
+
+  return {
+    hero,
+    side,
+    lane,
+    isUserHero,
+    battleSpell: spell,
+    battleSpellReason: spellReason,
+    emblem,
+    items: items.slice(0, 6),
+    playstyleNote,
+  };
+}
+
+/**
+ * Generates full team build plans for Blue & Red AND analyzes the COMBINATION
+ * of Enemy + Ally + User builds for macro item synergy & counter-itemization timing.
+ */
+export function generateCombinedBuildAnalysis(params: {
+  blueSlots: DraftSlot[];
+  redSlots: DraftSlot[];
+  heroMap: Map<string, Hero>;
+  userSide: TeamSide;
+  userSlotIndex: number | null;
+}): {
+  blueBuilds: HeroBuildPlan[];
+  redBuilds: HeroBuildPlan[];
+  combinationInsights: TeamCombinationBuildInsight[];
+} {
+  const { blueSlots, redSlots, heroMap, userSide, userSlotIndex } = params;
+
+  const blueDrafted = blueSlots
+    .map((s) => ({ slot: s, hero: s.heroId ? heroMap.get(s.heroId) ?? null : null }))
+    .filter((x): x is { slot: DraftSlot; hero: Hero } => x.hero !== null);
+  const redDrafted = redSlots
+    .map((s) => ({ slot: s, hero: s.heroId ? heroMap.get(s.heroId) ?? null : null }))
+    .filter((x): x is { slot: DraftSlot; hero: Hero } => x.hero !== null);
+
+  const blueHeroes = blueDrafted.map((d) => d.hero);
+  const redHeroes = redDrafted.map((d) => d.hero);
+
+  const blueBuilds = blueDrafted.map((d) =>
+    buildHeroPlan({
+      hero: d.hero,
+      side: 'blue',
+      lane: d.slot.lane,
+      enemyHeroes: redHeroes,
+      allyHeroes: blueHeroes,
+      isUserHero: userSide === 'blue' && userSlotIndex === d.slot.slotIndex,
+    })
+  );
+
+  const redBuilds = redDrafted.map((d) =>
+    buildHeroPlan({
+      hero: d.hero,
+      side: 'red',
+      lane: d.slot.lane,
+      enemyHeroes: blueHeroes,
+      allyHeroes: redHeroes,
+      isUserHero: userSide === 'red' && userSlotIndex === d.slot.slotIndex,
+    })
+  );
+
+  const combinationInsights: TeamCombinationBuildInsight[] = [];
+  const allyBuilds = userSide === 'blue' ? blueBuilds : redBuilds;
+  const enemyBuilds = userSide === 'blue' ? redBuilds : blueBuilds;
+  const allyHeroes = userSide === 'blue' ? blueHeroes : redHeroes;
+  const enemyHeroes = userSide === 'blue' ? redHeroes : blueHeroes;
+
+  if (allyBuilds.length > 0 && enemyBuilds.length > 0) {
+    const enemyThreats = analyzeEnemyThreats(enemyHeroes);
+    const antiHealCarriers = allyBuilds.filter((b) =>
+      b.items.some((i) =>
+        ['Dominance Ice', 'Glowing Wand', 'Sea Halberd'].includes(i.name)
+      )
+    );
+
+    if (enemyThreats.sustainHeroes.length >= 1) {
+      combinationInsights.push({
+        id: 'combo-antiheal',
+        side: 'ally',
+        severity: antiHealCarriers.length >= 1 ? 'good' : 'warning',
+        title: `Team Anti-Heal Coordination (${antiHealCarriers.length} carriers)`,
+        detail: `Enemy has ${enemyThreats.sustainHeroes
+          .map((h) => h.name)
+          .join(', ')}. Assign ${antiHealCarriers
+          .slice(0, 2)
+          .map((b) => `${b.hero.name} (${b.items.find((i) => ['Dominance Ice', 'Glowing Wand', 'Sea Halberd'].includes(i.name))?.name})`)
+          .join(' & ')} to rush Anti-Heal by 5–6 mins so your other carries keep full damage scaling.`,
+      });
+    }
+
+    const allyPhys = allyHeroes.filter((h) => h.damageType === 'Physical').length;
+    const allyMagic = allyHeroes.filter((h) => h.damageType === 'Magic').length;
+    if (allyPhys >= 3) {
+      combinationInsights.push({
+        id: 'combo-enemy-armor',
+        side: 'combined',
+        severity: 'warning',
+        title: 'Enemy Armor-Stacking Alert (3+ Physical Allies)',
+        detail: `Expect enemy frontline (${enemyThreats.tankyHeroes
+          .slice(0, 2)
+          .map((h) => h.name)
+          .join(', ') || 'Roam/EXP'}) to rush Antique Cuirass + Dominance Ice + Blade Armor. Your Gold/Jungle carries MUST build Malefic Roar / Malefic Gun by 3rd item.`,
+      });
+    } else if (allyMagic >= 3) {
+      combinationInsights.push({
+        id: 'combo-enemy-mr',
+        side: 'combined',
+        severity: 'warning',
+        title: 'Enemy Magic-DEF Alert (3+ Magic Allies)',
+        detail: `Enemy team will stack Athena’s Shield & Radiant Armor early. Build Divine Glaive 3rd item on your primary Mage/Magic Carry to prevent mid-game damage drop-off.`,
+      });
+    } else {
+      combinationInsights.push({
+        id: 'combo-balanced-dmg',
+        side: 'ally',
+        severity: 'good',
+        title: 'Balanced Hybrid Threat — Forces Split Enemy Defense',
+        detail: `Your team mixes Physical and Magic threats cleanly, forcing enemy tanks to split gold between Armor and Magic DEF — leaving them vulnerable to your 2-item spike.`,
+      });
+    }
+
+    // Predict enemy defensive actives against user/allies
+    const enemyActives = enemyBuilds
+      .map((b) => ({
+        hero: b.hero.name,
+        active: b.items.find((i) =>
+          ['Wind of Nature', 'Winter Crown', 'Immortality'].includes(i.name)
+        )?.name,
+      }))
+      .filter((x) => Boolean(x.active));
+
+    if (enemyActives.length > 0) {
+      combinationInsights.push({
+        id: 'combo-enemy-actives',
+        side: 'enemy',
+        severity: 'action',
+        title: 'Predicted Enemy Counter-Actives To Track',
+        detail: `Expect ${enemyActives
+          .slice(0, 3)
+          .map((x) => `${x.hero} → ${x.active}`)
+          .join(' | ')}. Bait defensive actives with poke/skirmishes before committing your main teamfight ultimates.`,
+      });
+    }
+  }
+
+  return { blueBuilds, redBuilds, combinationInsights };
+}

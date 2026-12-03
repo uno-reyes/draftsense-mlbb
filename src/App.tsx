@@ -47,6 +47,8 @@ import { CenterAnalytics } from './components/CenterAnalytics';
 import { TacticalReport } from './components/TacticalReport';
 import { HeroPool } from './components/HeroPool';
 import { SoloQueueAssistant } from './components/SoloQueueAssistant';
+import { BuildsAndLaningHub } from './components/BuildsAndLaningHub';
+import { StrategyPlaybookHub } from './components/StrategyPlaybookHub';
 import { AISettingsModal } from './components/AISettingsModal';
 
 type MobileTab = 'draft' | 'pool' | 'analytics';
@@ -712,7 +714,28 @@ export function App() {
 
       {/* Main Workspace */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
-        {appMode === 'soloq' ? (
+        {appMode === 'builds' ? (
+          <BuildsAndLaningHub
+            heroes={heroes}
+            heroMap={heroMap}
+            bracket={bracket}
+            blueSlots={blueSlots}
+            redSlots={redSlots}
+            bannedHeroIds={bannedHeroIds}
+            userSide={mySide}
+            userSlotIndex={myPickOrder - 1}
+            onQuickFill={handleQuickFill}
+          />
+        ) : appMode === 'strategy' ? (
+          <StrategyPlaybookHub
+            heroMap={heroMap}
+            blueSlots={blueSlots}
+            redSlots={redSlots}
+            allySide={mySide}
+            userSlotIndex={myPickOrder - 1}
+            onQuickFill={handleQuickFill}
+          />
+        ) : appMode === 'soloq' ? (
           <>
             <SoloQueueAssistant
               heroes={heroes}
