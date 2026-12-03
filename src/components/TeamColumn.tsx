@@ -13,6 +13,7 @@ import type {
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
 import { isTrapPick } from '../utils/draftCalculator';
+import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
 import {
   DAMAGE_BADGE,
   HeroAvatar,
@@ -242,7 +243,9 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
             activeTarget.index === idx;
           const heroStats = hero ? hero.stats[bracket] : null;
           const trap = hero ? isTrapPick(hero, bracket) : false;
-          const offLane = hero ? !hero.lanes.includes(slot.lane) : false;
+          const laneCompat = hero
+            ? getHeroLaneCompatibility(hero, slot.lane, bracket)
+            : null;
 
           return (
             <div
@@ -312,9 +315,23 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
                           {hero.name}
                         </span>
                         <TierBadge tier={heroStats.tier} compact />
-                        {offLane && (
-                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                            Off-Lane
+                        {laneCompat && (
+                          <span
+                            title={`${laneCompat.compatibilityPct}% ${slot.lane} Compatibility (${laneCompat.tierLabel}) — ${laneCompat.proNote}`}
+                            className={`text-[9px] font-mono-num font-bold uppercase px-1.5 py-0.5 rounded border ${
+                              laneCompat.isTournamentFlex && !hero.lanes.includes(slot.lane)
+                                ? 'bg-violet-500/20 text-violet-200 border-violet-400/50'
+                                : laneCompat.compatibilityPct >= 84
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                                  : laneCompat.compatibilityPct >= 64
+                                    ? 'bg-cyan-500/15 text-cyan-200 border-cyan-500/35'
+                                    : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                            }`}
+                          >
+                            {laneCompat.compatibilityPct}%
+                            {laneCompat.isTournamentFlex && !hero.lanes.includes(slot.lane)
+                              ? ' MPL Flex'
+                              : ' Fit'}
                           </span>
                         )}
                       </div>

@@ -36,6 +36,7 @@ import {
   getSoloQRecommendations,
 } from '../utils/soloQueueEngine';
 import { predictEnemyNextPicks } from '../utils/predictionEngine';
+import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
 import {
   DAMAGE_BADGE,
   HeroAvatar,
@@ -193,19 +194,52 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
     }
   };
 
+  const targetEvalLane: Lane | null = useMemo(() => {
+    if (pickerLane !== 'ALL') return pickerLane;
+    if (soloTarget?.type === 'pick') {
+      const slotList = soloTarget.side === 'blue' ? blueSlots : redSlots;
+      return slotList[soloTarget.index]?.lane ?? null;
+    }
+    return myLane !== 'ALL' ? myLane : null;
+  }, [pickerLane, soloTarget, blueSlots, redSlots, myLane]);
+
+  const pickerCompatMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getHeroLaneCompatibility>>();
+    if (!targetEvalLane) return map;
+    for (const h of heroes) {
+      map.set(h.id, getHeroLaneCompatibility(h, targetEvalLane, bracket));
+    }
+    return map;
+  }, [heroes, targetEvalLane, bracket]);
+
   const filteredPickerHeroes = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
     return heroes
       .filter((h) => {
-        if (pickerLane !== 'ALL' && !h.lanes.includes(pickerLane)) return false;
         if (!q) return true;
-        return [h.name, h.title, ...h.roles, ...h.lanes, ...h.tags]
+        const compat = pickerCompatMap.get(h.id);
+        return [
+          h.name,
+          h.title,
+          ...h.roles,
+          ...h.lanes,
+          ...h.tags,
+          compat?.tierLabel ?? '',
+          compat?.proNote ?? '',
+        ]
           .join(' ')
           .toLowerCase()
           .includes(q);
       })
-      .sort((a, b) => b.stats[bracket].winRate - a.stats[bracket].winRate);
-  }, [heroes, pickerSearch, pickerLane, bracket]);
+      .sort((a, b) => {
+        if (pickerLane !== 'ALL') {
+          const ca = pickerCompatMap.get(a.id)?.compatibilityPct ?? 50;
+          const cb = pickerCompatMap.get(b.id)?.compatibilityPct ?? 50;
+          if (cb !== ca) return cb - ca;
+        }
+        return b.stats[bracket].winRate - a.stats[bracket].winRate;
+      });
+  }, [heroes, pickerSearch, pickerLane, bracket, pickerCompatMap]);
 
   const myWinProb = mySide === 'blue' ? analysis.blueWinProb : analysis.redWinProb;
   const enemyWinProb = mySide === 'blue' ? analysis.redWinProb : analysis.blueWinProb;
@@ -650,22 +684,29 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   {myCurrentHero
-                    ? `Currently locked: ${myCurrentHero.name} — click another card to swap instantly.`
+                    ? `Currently locked: ${myCurrentHero.name} — showing top 6 live swap alternatives.`
                     : `Scored for ${context.stageLabel}: ${
                         context.stage === 'blind_early'
-                          ? 'heavy weight on Blind-Pick Safety & Flex Meta'
+                          ? 'heavy weight on Blind-Pick Safety & Flex Disguise'
                           : context.stage === 'late_counter'
                             ? 'heavy weight on Direct Counters & Comp Gaps'
-                            : 'balanced Counter, Synergy & Blind Safety'
+                            : 'balanced Counter, Skill Combos & Blind Safety'
                       }.`}
                 </p>
               </div>
-              {myCurrentHero && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Locked: {myCurrentHero.name}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-md bg-[#0D1320] border border-slate-700 text-[10px] font-mono-num text-cyan-300">
+                  Live: {enemySlots.filter((s) => s.heroId).length} Enemies ·{' '}
+                  {allySlots.filter((s, i) => i !== mySlotIndex && s.heroId).length} Allies ·{' '}
+                  {bannedHeroIds.size} Bans
                 </span>
-              )}
+                {myCurrentHero && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Locked: {myCurrentHero.name}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -703,6 +744,18 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                             >
                               {rec.verdict}
                             </span>
+                            {rec.laneCompatPct !== undefined && (
+                              <span
+                                className={`text-[9px] font-mono-num font-bold px-1.5 py-0.5 rounded border ${
+                                  rec.isTournamentFlex
+                                    ? 'bg-violet-500/20 text-violet-200 border-violet-400/45'
+                                    : 'bg-emerald-500/12 text-emerald-300 border-emerald-500/35'
+                                }`}
+                              >
+                                {rec.laneCompatPct}% {rec.recommendedLane ?? (myLane === 'ALL' ? 'Flex' : myLane)}
+                                {rec.isTournamentFlex ? ' Flex' : ''}
+                              </span>
+                            )}
                             <span className="text-[10px] font-mono-num text-slate-300 ml-auto">
                               {st.winRate.toFixed(1)}% WR
                             </span>
@@ -1027,12 +1080,18 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
             const taken = pickedHeroIds.has(hero.id) || bannedHeroIds.has(hero.id);
             const banned = bannedHeroIds.has(hero.id);
             const trap = isTrapPick(hero, bracket);
+            const compat = targetEvalLane ? pickerCompatMap.get(hero.id) : undefined;
 
             return (
               <button
                 key={`picker-${hero.id}`}
                 type="button"
                 disabled={taken || !soloTarget}
+                title={
+                  compat && targetEvalLane
+                    ? `${hero.name} in ${targetEvalLane}: ${compat.compatibilityPct}% (${compat.tierLabel}) — ${compat.proNote}`
+                    : undefined
+                }
                 onClick={() => {
                   onAssignHeroToTarget(hero.id);
                   setPickerSearch('');
@@ -1050,18 +1109,34 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                   <div className="font-display font-bold text-xs text-white truncate leading-tight">
                     {hero.name}
                   </div>
-                  <div className="flex items-center justify-between text-[9.5px] font-mono-num mt-0.5">
-                    <span
-                      className={
-                        st.tier === 'SS'
-                          ? 'text-[#F5B700] font-bold'
-                          : st.tier === 'Trap'
-                            ? 'text-[#FF2A5F] font-bold'
-                            : 'text-slate-400'
-                      }
-                    >
-                      {st.tier}
-                    </span>
+                  <div className="flex items-center justify-between text-[9.5px] font-mono-num mt-0.5 gap-1">
+                    {compat ? (
+                      <span
+                        className={`font-bold ${
+                          compat.isTournamentFlex && !hero.lanes.includes(targetEvalLane!)
+                            ? 'text-violet-300'
+                            : compat.compatibilityPct >= 82
+                              ? 'text-emerald-400'
+                              : compat.compatibilityPct >= 62
+                                ? 'text-cyan-300'
+                                : 'text-amber-300'
+                        }`}
+                      >
+                        {compat.compatibilityPct}%{compat.isTournamentFlex && !hero.lanes.includes(targetEvalLane!) ? 'F' : ''}
+                      </span>
+                    ) : (
+                      <span
+                        className={
+                          st.tier === 'SS'
+                            ? 'text-[#F5B700] font-bold'
+                            : st.tier === 'Trap'
+                              ? 'text-[#FF2A5F] font-bold'
+                              : 'text-slate-400'
+                        }
+                      >
+                        {st.tier}
+                      </span>
+                    )}
                     <span className="text-slate-300">{st.winRate.toFixed(0)}%</span>
                   </div>
                 </div>

@@ -112,27 +112,28 @@ interface CreepDefinition {
 export const TURTLE_PIT_BASE: MapCoordinate = { x: 310, y: 310 };
 export const LORD_PIT_BASE: MapCoordinate = { x: 690, y: 690 };
 
-// Authentic Mobile Legends: Bang Bang — Sanctum Island 16-camp layout (5 camps/side exact 180° symmetric + Crabs + Lithos + Turtle/Lord)
+// Authentic Mobile Legends: Bang Bang — Sanctum Island 16-camp layout (measured directly from official top-down map; 100% 180° symmetric!)
+// Purple Buff side = Purple Buff + Horned Lizard (2 camps); Orange Buff side = Orange Buff + Bear (Rockursa) + Fire Beetle/Crammer (3 camps)
 export const CREEP_DEFINITIONS: CreepDefinition[] = [
   // Blue Jungle — 5 Authentic MLBB Camps (Bottom-Left Half: y > x)
-  { id: 'blue_purple', name: 'Blue Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', campIcon: 'purple_buff', side: 'blue', x: 268, y: 495, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 52, goldValue: 118, expValue: 260 },
-  { id: 'blue_lizard', name: 'Blue Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', campIcon: 'lizard', side: 'blue', x: 208, y: 412, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 76, expValue: 170 },
-  { id: 'blue_rockursa', name: 'Blue Bear (Rockursa · Lava Golem)', shortLabel: 'Bear', kind: 'jungle', campIcon: 'bear', side: 'blue', x: 152, y: 312, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 80, expValue: 175 },
-  { id: 'blue_orange', name: 'Blue Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', campIcon: 'orange_buff', side: 'blue', x: 472, y: 745, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 50, goldValue: 118, expValue: 260 },
-  { id: 'blue_crammer', name: 'Blue Fire Beetle / Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', campIcon: 'crammer', side: 'blue', x: 635, y: 775, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 86, expValue: 185 },
+  { id: 'blue_purple', name: 'Blue Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', campIcon: 'purple_buff', side: 'blue', x: 254, y: 520, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 52, goldValue: 118, expValue: 260 },
+  { id: 'blue_lizard', name: 'Blue Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', campIcon: 'lizard', side: 'blue', x: 174, y: 444, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 76, expValue: 170 },
+  { id: 'blue_orange', name: 'Blue Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', campIcon: 'orange_buff', side: 'blue', x: 462, y: 782, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 50, goldValue: 118, expValue: 260 },
+  { id: 'blue_rockursa', name: 'Blue Bear (Rockursa · Next to Orange Buff)', shortLabel: 'Bear', kind: 'jungle', campIcon: 'bear', side: 'blue', x: 518, y: 728, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 80, expValue: 175 },
+  { id: 'blue_crammer', name: 'Blue Fire Beetle / Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', campIcon: 'crammer', side: 'blue', x: 624, y: 816, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 86, expValue: 185 },
 
   // Red Jungle — 5 Authentic MLBB Camps (Top-Right Half: y < x · Exact 180° opposite of Blue)
-  { id: 'red_purple', name: 'Red Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', campIcon: 'purple_buff', side: 'red', x: 732, y: 505, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 52, goldValue: 118, expValue: 260 },
-  { id: 'red_lizard', name: 'Red Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', campIcon: 'lizard', side: 'red', x: 792, y: 588, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 76, expValue: 170 },
-  { id: 'red_rockursa', name: 'Red Bear (Rockursa · Lava Golem)', shortLabel: 'Bear', kind: 'jungle', campIcon: 'bear', side: 'red', x: 848, y: 688, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 80, expValue: 175 },
-  { id: 'red_orange', name: 'Red Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', campIcon: 'orange_buff', side: 'red', x: 528, y: 255, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 50, goldValue: 118, expValue: 260 },
-  { id: 'red_crammer', name: 'Red Fire Beetle / Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', campIcon: 'crammer', side: 'red', x: 365, y: 225, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 86, expValue: 185 },
+  { id: 'red_purple', name: 'Red Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', campIcon: 'purple_buff', side: 'red', x: 746, y: 480, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 52, goldValue: 118, expValue: 260 },
+  { id: 'red_lizard', name: 'Red Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', campIcon: 'lizard', side: 'red', x: 826, y: 556, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 76, expValue: 170 },
+  { id: 'red_orange', name: 'Red Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', campIcon: 'orange_buff', side: 'red', x: 538, y: 218, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 50, goldValue: 118, expValue: 260 },
+  { id: 'red_rockursa', name: 'Red Bear (Rockursa · Next to Orange Buff)', shortLabel: 'Bear', kind: 'jungle', campIcon: 'bear', side: 'red', x: 482, y: 272, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 80, expValue: 175 },
+  { id: 'red_crammer', name: 'Red Fire Beetle / Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', campIcon: 'crammer', side: 'red', x: 376, y: 184, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 36, goldValue: 86, expValue: 185 },
 
   // River & Side-Lane Neutral Creeps (100% 180° Symmetric along River Diagonal y = x)
-  { id: 'litho_top', name: 'Lithowanderer (Turtle River · Walkie Grass)', shortLabel: 'Litho', kind: 'litho', campIcon: 'litho', side: 'neutral', x: 405, y: 405, firstSpawn: 43, respawnCycle: 120, clearWindowSec: 75, goldValue: 68, expValue: 140 },
-  { id: 'litho_bot', name: 'Lithowanderer (Lord River Alt Spawn)', shortLabel: 'Litho-B', kind: 'litho', campIcon: 'litho', side: 'neutral', x: 595, y: 595, firstSpawn: 103, respawnCycle: 120, clearWindowSec: 75, goldValue: 68, expValue: 140 },
-  { id: 'crab_exp', name: 'EXP Lane Scavenger Crab (Outer Corner)', shortLabel: 'EXP Crab', kind: 'crab', campIcon: 'crab', side: 'neutral', x: 118, y: 118, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 30, goldValue: 85, expValue: 125 },
-  { id: 'crab_gold', name: 'Gold Lane Scavenger Crab (Outer Corner)', shortLabel: 'Gold Crab', kind: 'crab', campIcon: 'crab', side: 'neutral', x: 882, y: 882, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 30, goldValue: 138, expValue: 110 },
+  { id: 'litho_top', name: 'Lithowanderer (Turtle River · Walkie Grass)', shortLabel: 'Litho', kind: 'litho', campIcon: 'litho', side: 'neutral', x: 394, y: 394, firstSpawn: 43, respawnCycle: 120, clearWindowSec: 75, goldValue: 68, expValue: 140 },
+  { id: 'litho_bot', name: 'Lithowanderer (Lord River Alt Spawn)', shortLabel: 'Litho-B', kind: 'litho', campIcon: 'litho', side: 'neutral', x: 606, y: 606, firstSpawn: 103, respawnCycle: 120, clearWindowSec: 75, goldValue: 68, expValue: 140 },
+  { id: 'crab_exp', name: 'EXP Lane Scavenger Crab (Pit-Side Alcove)', shortLabel: 'EXP Crab', kind: 'crab', campIcon: 'crab', side: 'neutral', x: 184, y: 265, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 30, goldValue: 85, expValue: 125 },
+  { id: 'crab_gold', name: 'Gold Lane Scavenger Crab (Pit-Side Alcove)', shortLabel: 'Gold Crab', kind: 'crab', campIcon: 'crab', side: 'neutral', x: 816, y: 735, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 30, goldValue: 138, expValue: 110 },
 
   // Major Epic Objectives (100% 180° Symmetric on Sanctum Island crescent islands)
   { id: 'turtle', name: 'Turtle / Healing Turtle', shortLabel: 'Turtle', kind: 'turtle', campIcon: 'turtle', side: 'neutral', x: TURTLE_PIT_BASE.x, y: TURTLE_PIT_BASE.y, firstSpawn: 120, respawnCycle: 120, clearWindowSec: 70, goldValue: 240, expValue: 380, activeUntil: 479 },

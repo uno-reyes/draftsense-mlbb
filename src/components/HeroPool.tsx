@@ -21,6 +21,7 @@ import type {
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
 import { isTrapPick } from '../utils/draftCalculator';
+import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
 import {
   DAMAGE_BADGE,
   HeroAvatar,
@@ -48,7 +49,7 @@ interface HeroPoolProps {
 const ROLES: HeroRole[] = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
 const TIER_ORDER: Record<Tier, number> = { SS: 0, S: 1, A: 2, B: 3, Trap: 4 };
 
-type SortMode = 'recommended' | 'tier' | 'winRate' | 'banRate' | 'name';
+type SortMode = 'laneFit' | 'recommended' | 'tier' | 'winRate' | 'banRate' | 'name';
 
 export const HeroPool: React.FC<HeroPoolProps> = ({
   heroes,
@@ -69,6 +70,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   const [roleFilter, setRoleFilter] = useState<HeroRole | 'ALL'>('ALL');
   const [sortBy, setSortBy] = useState<SortMode>('tier');
   const [hideTraps, setHideTraps] = useState(false);
+  const [onlyNativeLane, setOnlyNativeLane] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Speed-Draft Hotkey: Press '/' anywhere in Arena to focus instant hero search without leaking '/'!
@@ -106,14 +108,29 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
     return map;
   }, [recommendations]);
 
+  const evalLane: Lane | null = laneFilter !== 'ALL' ? laneFilter : activeLane;
+
+  const compatMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getHeroLaneCompatibility>>();
+    if (!evalLane) return map;
+    for (const h of heroes) {
+      map.set(h.id, getHeroLaneCompatibility(h, evalLane, bracket));
+    }
+    return map;
+  }, [heroes, evalLane, bracket]);
+
   const filteredHeroes = useMemo(() => {
     const q = search.trim().toLowerCase();
 
     const list = heroes.filter((hero) => {
       if (hideTraps && isTrapPick(hero, bracket)) return false;
-      if (laneFilter !== 'ALL' && !hero.lanes.includes(laneFilter)) return false;
+      // All 133 heroes remain playable in EVERY lane unless user explicitly toggles "Native Only"!
+      if (laneFilter !== 'ALL' && onlyNativeLane && !hero.lanes.includes(laneFilter)) {
+        return false;
+      }
       if (roleFilter !== 'ALL' && !hero.roles.includes(roleFilter)) return false;
       if (q) {
+        const compat = compatMap.get(hero.id);
         const hay = [
           hero.name,
           hero.title,
@@ -121,6 +138,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           ...hero.lanes,
           ...hero.tags,
           hero.damageType,
+          compat?.tierLabel ?? '',
+          compat?.proNote ?? '',
         ]
           .join(' ')
           .toLowerCase();
@@ -132,6 +151,12 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
     return [...list].sort((a, b) => {
       const sa = a.stats[bracket];
       const sb = b.stats[bracket];
+      if (sortBy === 'laneFit' || (laneFilter !== 'ALL' && sortBy === 'tier')) {
+        const ca = compatMap.get(a.id)?.compatibilityPct ?? 50;
+        const cb = compatMap.get(b.id)?.compatibilityPct ?? 50;
+        if (cb !== ca) return cb - ca;
+        return sb.winRate - sa.winRate;
+      }
       if (sortBy === 'recommended') {
         const ra = recRankMap.get(a.id)?.rec.totalScore ?? -1;
         const rb = recRankMap.get(b.id)?.rec.totalScore ?? -1;
@@ -151,7 +176,18 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       if (td !== 0) return td;
       return sb.winRate - sa.winRate;
     });
-  }, [heroes, bracket, search, laneFilter, roleFilter, sortBy, hideTraps, recRankMap]);
+  }, [
+    heroes,
+    bracket,
+    search,
+    laneFilter,
+    onlyNativeLane,
+    roleFilter,
+    sortBy,
+    hideTraps,
+    recRankMap,
+    compatMap,
+  ]);
 
   const isBanning = activeTarget?.type === 'ban';
   const isPicking = activeTarget?.type === 'pick';
@@ -245,6 +281,20 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                         <span className="text-[10px] font-mono-num text-slate-300">
                           {st.winRate.toFixed(1)}%
                         </span>
+                        {rec.laneCompatPct !== undefined && (
+                          <span
+                            className={`text-[9px] font-mono-num font-bold px-1 rounded border ${
+                              rec.isTournamentFlex
+                                ? 'bg-violet-500/20 text-violet-200 border-violet-400/45'
+                                : rec.laneCompatPct >= 85
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                                  : 'bg-amber-500/15 text-amber-200 border-amber-400/35'
+                            }`}
+                            title={`${rec.laneCompatPct}% ${activeLane} compatibility (${rec.laneCompatLabel})`}
+                          >
+                            {rec.laneCompatPct}%{rec.isTournamentFlex ? ' Flex' : ' Fit'}
+                          </span>
+                        )}
                         {rec.empiricalEdgePct !== undefined && Math.abs(rec.empiricalEdgePct) >= 0.5 && (
                           <span
                             className={`text-[9.5px] font-mono-num font-bold px-1 rounded ${
@@ -469,7 +519,23 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            {laneFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setOnlyNativeLane((prev) => !prev)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  !onlyNativeLane
+                    ? 'bg-violet-500/18 text-violet-200 border-violet-400/50'
+                    : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+                title="Every hero can play every lane — toggle between All 133 ranked by Compatibility % or Native Lane Only"
+              >
+                <Sparkles className="w-3 h-3" />
+                {onlyNativeLane ? 'Native Only' : `All 133 (${laneFilter} Fit %)`}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setHideTraps((prev) => !prev)}
@@ -496,6 +562,9 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               >
                 <option value="tier" className="bg-[#121826]">
                   Sort: Meta Tier
+                </option>
+                <option value="laneFit" className="bg-[#121826]">
+                  Sort: Lane Fit %
                 </option>
                 <option value="recommended" className="bg-[#121826]">
                   Sort: Smart Recommend
@@ -528,6 +597,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           const isBanned = bannedHeroIds.has(hero.id);
           const unavailable = isPicked || isBanned;
           const recInfo = isPicking ? recRankMap.get(hero.id) : undefined;
+          const laneCompat = evalLane ? compatMap.get(hero.id) : undefined;
 
           return (
             <button
@@ -535,6 +605,11 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               type="button"
               disabled={unavailable || !activeTarget}
               onClick={() => onSelectHero(hero.id)}
+              title={
+                laneCompat && evalLane
+                  ? `${hero.name} in ${evalLane}: ${laneCompat.compatibilityPct}% Compatibility (${laneCompat.tierLabel}) — ${laneCompat.proNote}`
+                  : undefined
+              }
               className={`relative text-left rounded-xl p-2.5 border transition-all flex flex-col justify-between ${
                 unavailable
                   ? 'bg-[#0A0E17]/70 border-slate-800/70 opacity-45 cursor-not-allowed'
@@ -584,22 +659,45 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                 </div>
               </div>
 
-              {/* Stats & Lanes Footer */}
-              <div className="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px]">
-                <div className="flex items-center gap-1 text-slate-400">
-                  {hero.lanes.slice(0, 2).map((l) => (
-                    <span
-                      key={l}
-                      className="inline-flex items-center gap-0.5 text-[9.5px] font-semibold text-slate-300"
-                      title={l}
-                    >
-                      <LaneIcon lane={l} className="w-3 h-3 opacity-80" />
-                      {l === 'Jungle' ? 'JGL' : l}
-                    </span>
-                  ))}
-                </div>
+              {/* Stats & Lane Compatibility % Footer */}
+              <div className="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1 text-[10px]">
+                {laneCompat && evalLane ? (
+                  <span
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono-num text-[9.5px] font-bold border truncate ${
+                      laneCompat.isTournamentFlex && !hero.lanes.includes(evalLane)
+                        ? 'bg-violet-500/20 text-violet-200 border-violet-400/50'
+                        : laneCompat.compatibilityPct >= 84
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                          : laneCompat.compatibilityPct >= 66
+                            ? 'bg-cyan-500/15 text-cyan-200 border-cyan-500/35'
+                            : laneCompat.compatibilityPct >= 48
+                              ? 'bg-amber-500/15 text-amber-200 border-amber-400/35'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                    }`}
+                  >
+                    {laneCompat.compatibilityPct}%{' '}
+                    {laneCompat.isTournamentFlex && !hero.lanes.includes(evalLane)
+                      ? 'MPL Flex'
+                      : evalLane === 'Jungle'
+                        ? 'JGL'
+                        : evalLane}
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-1 text-slate-400">
+                    {hero.lanes.slice(0, 2).map((l) => (
+                      <span
+                        key={l}
+                        className="inline-flex items-center gap-0.5 text-[9.5px] font-semibold text-slate-300"
+                        title={l}
+                      >
+                        <LaneIcon lane={l} className="w-3 h-3 opacity-80" />
+                        {l === 'Jungle' ? 'JGL' : l}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <span
-                  className={`font-mono-num font-bold ${
+                  className={`font-mono-num font-bold shrink-0 ${
                     st.winRate >= 53
                       ? 'text-[#10B981]'
                       : st.winRate < 46

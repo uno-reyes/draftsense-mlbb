@@ -61,6 +61,77 @@ export interface EnemyLaneForecast {
   candidates: PredictedEnemyPick[];
 }
 
+export interface HeroLaneCompatibility {
+  lane: Lane;
+  compatibilityPct: number; // 15-99 %
+  tierLabel: 'Natural Meta' | 'Tournament Flex' | 'Viable Flex' | 'Situational' | 'Off-Meta Risk';
+  isTournamentFlex: boolean;
+  proNote: string;
+}
+
+export type StrategyTriangleId = 'group_up' | 'pick_off' | 'split_push';
+
+export type DraftPatternId =
+  | 'aoe_teamfight'
+  | 'pickoff_catch'
+  | 'split_macro'
+  | 'protect_carry';
+
+export type ProPickCategory =
+  | 'Meta Anchor'
+  | 'Flex Disguise'
+  | 'Hard Counter'
+  | 'Combo Synergy'
+  | 'Deny / Secure';
+
+export interface DraftChecklistBox {
+  id: 'frontline' | 'engage' | 'peel' | 'damage_split' | 'wave_lord';
+  label: string;
+  passed: boolean;
+  score: number; // 0-100
+  detail: string;
+}
+
+export interface ClassifiedHeroPick {
+  heroId: string;
+  heroName: string;
+  slotIndex: number;
+  lane: Lane;
+  category: ProPickCategory;
+  laneCompatPct: number;
+  isTournamentFlex: boolean;
+  note: string;
+}
+
+export interface TeamProBlueprint {
+  side: TeamSide;
+  primaryTriangle: StrategyTriangleId;
+  triangleLabel: string;
+  triangleScores: Record<StrategyTriangleId, number>;
+  draftPattern: DraftPatternId;
+  draftPatternLabel: string;
+  winConditionClock: string;
+  flexDisguiseScore: number; // 0-100: how well lanes are hidden in early draft
+  contradictionWarning: string | null;
+  checklist: DraftChecklistBox[];
+  checklistPassedCount: number;
+  classifiedPicks: ClassifiedHeroPick[];
+  confessionSummary: string;
+}
+
+export interface ProDraftFrameworkAnalysis {
+  blue: TeamProBlueprint;
+  red: TeamProBlueprint;
+  triangleWinner: TeamSide | 'even';
+  triangleHeadline: string;
+  triangleExplanation: string;
+  triangleEdgePts: number; // signed advantage for blue (-5..+5)
+  phaseCoachStep: string;
+  phaseCoachAdvice: string;
+  recommendedCounterStyle: string;
+  strategicBanTip: string;
+}
+
 export interface HeroLaneViability {
   lane: Lane;
   viabilityScore: number; // 0-100
@@ -658,6 +729,10 @@ export interface SoloQRecommendation {
   openThreats: string[];
   bannedCounters: string[];
   fillsGap: string | null;
+  laneCompatPct?: number;
+  laneCompatLabel?: string;
+  isTournamentFlex?: boolean;
+  recommendedLane?: Lane;
 }
 
 export interface SoloQBanSuggestion {
@@ -828,6 +903,7 @@ export interface DraftAnalysisResult {
   blueDamageMix: { physical: number; magic: number; trueDmg: number };
   redDamageMix: { physical: number; magic: number; trueDmg: number };
   combatBreakdown?: DraftCombatBreakdown;
+  proFramework?: ProDraftFrameworkAnalysis;
 }
 
 export type HeroMasteryTag = 'main' | 'comfort' | 'avoid';
@@ -905,6 +981,9 @@ export interface PickRecommendation {
   reasons: string[];
   countersMatched: string[];
   fillsGap: string | null;
+  laneCompatPct?: number;
+  laneCompatLabel?: string;
+  isTournamentFlex?: boolean;
 }
 
 export interface LineupArchetype {

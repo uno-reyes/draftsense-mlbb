@@ -17,6 +17,10 @@ import {
   getHeroMetaScore,
   isTrapPick,
 } from './draftCalculator';
+import {
+  getHeroLaneCompatibility,
+  TOURNAMENT_FLEX_META,
+} from './laneCompatibility';
 
 const GOLD_FLEX_NON_MM = new Set([
   'harith',
@@ -119,8 +123,8 @@ export function evaluateHeroInAll5Lanes(params: {
 
   return LANES.map((lane) => {
     const laneIdx = hero.lanes.indexOf(lane);
-    const baseFamiliarity =
-      laneIdx === 0 ? 94 : laneIdx === 1 ? 84 : laneIdx >= 2 ? 75 : 44;
+    const compat = getHeroLaneCompatibility(hero, lane, bracket);
+    const baseFamiliarity = compat.compatibilityPct;
 
     // 1. Farming / Clear Speed Score for this specific lane
     let farmSpeedScore = 62;
@@ -221,9 +225,12 @@ export function evaluateHeroInAll5Lanes(params: {
     }
     partnerSynergyScore = clamp(Math.round(partnerSynergyScore), 30, 98);
 
-    // 4. Win Condition Alignment (accounts for pro flex tech like Fighter/Mage Gold!)
+    // 4. Win Condition Alignment (accounts for pro tournament flex tech like Minotaur EXP & Fighter/Mage Gold!)
     let winConditionFit = 64;
-    let specialNote = '';
+    let specialNote = compat.isTournamentFlex && laneIdx === -1 ? compat.proNote : '';
+    if (compat.isTournamentFlex && laneIdx === -1) {
+      winConditionFit += bracket === 'pro_meta' ? 14 : 10;
+    }
     if (lane === 'Gold' && !hero.roles.includes('Marksman')) {
       if (GOLD_FLEX_NON_MM.has(hero.id) || (hero.attributes.sustain >= 76 && hero.attributes.burst >= 74)) {
         if (enemyHasHeavyDive) {
@@ -405,9 +412,13 @@ export function predictEnemyNextPicks(params: {
   }[] = [];
 
   for (const lane of openEnemyLanes) {
-    const lanePool = heroes.filter(
-      (h) => !takenIds.has(h.id) && h.lanes.includes(lane)
-    );
+    const lanePool = heroes.filter((h) => {
+      if (takenIds.has(h.id)) return false;
+      if (h.lanes.includes(lane)) return true;
+      // Include genuine MPL tournament flex picks (e.g., Minotaur EXP, Ruby Gold, Badang Roam)!
+      const flex = TOURNAMENT_FLEX_META[h.id]?.[lane];
+      return Boolean(flex && flex.pct >= 80);
+    });
 
     const scored = lanePool.map((candidate) => {
       const st = candidate.stats[bracket];
@@ -602,7 +613,18 @@ export function predictTeamLaning(
 
   const fitScore = (hero: Hero, lane: Lane, assigned: Lane, clearSec: number): number => {
     const idx = hero.lanes.indexOf(lane);
-    let score = idx === 0 ? 31 : idx === 1 ? 26.5 : idx >= 2 ? 22 : 6;
+    const compat = getHeroLaneCompatibility(hero, lane, bracket);
+    const proFlex = TOURNAMENT_FLEX_META[hero.id]?.[lane];
+    let score =
+      idx === 0
+        ? 31
+        : idx === 1
+          ? 27
+          : proFlex && proFlex.pct >= 80
+            ? 26.5 + (bracket === 'pro_meta' ? 2.2 : 0.8)
+            : idx >= 2
+              ? 22.5
+              : Math.max(5, compat.compatibilityPct * 0.24);
 
     // 1. Jungle clear-speed tiebreaker: fastest jungler strongly claims Jungle
     if (lane === 'Jungle') {

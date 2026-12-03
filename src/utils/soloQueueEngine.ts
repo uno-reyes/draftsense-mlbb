@@ -20,6 +20,9 @@ import {
   isTrapPick,
 } from './draftCalculator';
 import { getPersonalMasteryModifier } from './playerProfile';
+import { getHeroLaneCompatibility } from './laneCompatibility';
+import { detectTeamSkillCombos } from './combatMechanics';
+import { LANES } from '../data/metaLoader';
 
 /**
  * Standard MLBB Ranked / Tournament Snake Draft Order (1-2-2-2-2-1):
@@ -252,11 +255,18 @@ export function getSoloQRecommendations(params: {
   const allyPickedIds = new Set<string>();
   const enemyPickedIds = new Set<string>();
   const takenIds = new Set<string>(bannedIds);
+  const myCurrentHeroId = allySlots[mySlotIndex]?.heroId ?? null;
+  if (myCurrentHeroId) {
+    // Exclude already-locked hero so "Best Picks For You" immediately updates to top swap alternatives!
+    takenIds.add(myCurrentHeroId);
+  }
 
+  const filledAllyLanes = new Set<Lane>();
   for (const s of allySlots) {
     if (s.slotIndex !== mySlotIndex && s.heroId) {
       allyPickedIds.add(s.heroId);
       takenIds.add(s.heroId);
+      filledAllyLanes.add(s.lane);
     }
   }
   for (const s of enemySlots) {
@@ -275,10 +285,37 @@ export function getSoloQRecommendations(params: {
     .map((s) => ({ lane: s.lane, hero: heroMap.get(s.heroId!)! }))
     .filter((x) => Boolean(x.hero));
 
+  // React dynamically to ACTUAL enemies & allies currently on the board (even if user tests picks out of strict S1..S5 order!)
+  const actualEnemies = enemyDrafted.length;
+  const effectiveHiddenEnemies = Math.max(
+    0,
+    Math.min(context.hiddenEnemiesAfterCount, 5 - actualEnemies)
+  );
+  const effectiveStage: SoloQStage =
+    actualEnemies >= 4 || context.stage === 'late_counter'
+      ? 'late_counter'
+      : actualEnemies >= 2 || context.stage === 'mid_draft'
+        ? 'mid_draft'
+        : 'blind_early';
+
+  const effectiveContext: SoloQPickContext = {
+    ...context,
+    stage: effectiveStage,
+    enemiesBeforeCount: Math.max(context.enemiesBeforeCount, actualEnemies),
+    hiddenEnemiesAfterCount: effectiveHiddenEnemies,
+    alliesBeforeCount: Math.max(context.alliesBeforeCount, allyHeroes.length),
+  };
+
   const slotsWithoutMine = allySlots.map((s) =>
     s.slotIndex === mySlotIndex ? { ...s, heroId: null } : s
   );
   const baselineComp = evaluateTeamComposition(slotsWithoutMine, heroMap);
+
+  const baselineCombos = detectTeamSkillCombos(
+    allyHeroes.map((h) => ({ hero: h })),
+    enemyDrafted.map((e) => ({ hero: e.hero })),
+    side
+  );
 
   const needsFrontline =
     allyHeroes.length >= 1 && !allyHeroes.some((h) => h.attributes.frontline >= 78);
@@ -288,18 +325,37 @@ export function getSoloQRecommendations(params: {
   const magicCount = allyHeroes.filter((h) => h.damageType === 'Magic').length;
   const needsMagic = physCount >= 2 && magicCount === 0;
   const needsPhysical = magicCount >= 2 && physCount === 0;
+  const openTeamLanes = LANES.filter((l) => !filledAllyLanes.has(l));
 
   const results: SoloQRecommendation[] = [];
 
   for (const candidate of heroes) {
     if (takenIds.has(candidate.id)) continue;
-    if (lane !== 'ALL' && !candidate.lanes.includes(lane)) continue;
 
-    const effectiveLane: Lane = lane === 'ALL' ? candidate.lanes[0] : lane;
+    // Determine best lane for candidate: exact chosen `lane`, OR in FLEX ('ALL') mode the highest-fit OPEN team lane!
+    let effectiveLane: Lane;
+    if (lane !== 'ALL') {
+      effectiveLane = lane;
+    } else {
+      const candidateLanes = openTeamLanes.length > 0 ? openTeamLanes : LANES;
+      effectiveLane = candidateLanes.reduce((best, l) =>
+        getHeroLaneCompatibility(candidate, l, bracket).compatibilityPct >
+        getHeroLaneCompatibility(candidate, best, bracket).compatibilityPct
+          ? l
+          : best
+      );
+    }
+
+    const laneCompat = getHeroLaneCompatibility(candidate, effectiveLane, bracket);
+    // Allow ALL heroes including MPL Tournament Flexes (e.g., Minotaur EXP 85%), pruning only sub-58% off-meta clutter from Top 6
+    if (laneCompat.compatibilityPct < 58 && !candidate.lanes.includes(effectiveLane)) {
+      continue;
+    }
+
     const trap = isTrapPick(candidate, bracket);
     const metaScore = getHeroMetaScore(candidate, bracket, effectiveLane);
 
-    // 1. Blind-Pick Safety based on remaining hidden enemy slots & unbanned counters
+    // 1. Blind-Pick Safety based on effective remaining hidden enemy slots & unbanned counters
     const { blindSafetyScore, openThreats, bannedCounters } = computeBlindSafety(
       candidate,
       heroMap,
@@ -307,26 +363,26 @@ export function getSoloQRecommendations(params: {
       allyPickedIds,
       enemyPickedIds,
       bracket,
-      context.hiddenEnemiesAfterCount
+      effectiveHiddenEnemies
     );
 
-    // 2. Counter Matchup Score against already-revealed enemies
+    // 2. Counter Matchup Score against ALL currently revealed enemies (with stronger live reactivity!)
     let rawCounter = 0;
     const countersMatched: string[] = [];
     for (const enemy of enemyDrafted) {
       const sameLane = enemy.lane === effectiveLane;
       const edge = evaluateHeroMatchup(candidate, enemy.hero, sameLane);
-      rawCounter += edge.delta;
-      if (edge.delta >= 6.5) {
+      rawCounter += edge.delta * (sameLane ? 1.25 : 1.0);
+      if (edge.delta >= 5.5) {
         countersMatched.push(enemy.hero.name);
       }
     }
     const counterScore =
       enemyDrafted.length > 0
-        ? clamp(Math.round(50 + rawCounter * 2.15), 10, 100)
-        : 55;
+        ? clamp(Math.round(50 + rawCounter * 3.1), 8, 100)
+        : 52;
 
-    // 3. Team Comp Gap Fix & Synergy
+    // 3. Team Comp Gap Fix, Empirical Synergy & Multi-Hero Skill Combo Unlocks
     const simulatedSlots = allySlots.map((s) =>
       s.slotIndex === mySlotIndex
         ? { ...s, lane: effectiveLane, heroId: candidate.id }
@@ -335,78 +391,130 @@ export function getSoloQRecommendations(params: {
     const simComp = evaluateTeamComposition(simulatedSlots, heroMap);
     const compGain = simComp.compositeScore - baselineComp.compositeScore;
 
-    const allySynergies = allyHeroes
-      .filter(
-        (ally) =>
-          candidate.synergiesWith.includes(ally.id) ||
-          ally.synergiesWith.includes(candidate.id)
-      )
-      .map((a) => a.name);
+    const allySynergies: string[] = [];
+    let antiSynPenalty = 0;
+    for (const ally of allyHeroes) {
+      const empSyn =
+        candidate.empiricalSynergies?.[ally.id] ?? ally.empiricalSynergies?.[candidate.id];
+      if (typeof empSyn === 'number') {
+        if (empSyn >= 1.8) allySynergies.push(ally.name);
+        if (empSyn <= -4.0) antiSynPenalty += Math.min(18, Math.abs(empSyn) * 1.5);
+      } else if (
+        candidate.synergiesWith.includes(ally.id) ||
+        ally.synergiesWith.includes(candidate.id)
+      ) {
+        allySynergies.push(ally.name);
+      }
+    }
+
+    const simCombos = detectTeamSkillCombos(
+      [...allyHeroes, candidate].map((h) => ({ hero: h })),
+      enemyDrafted.map((e) => ({ hero: e.hero })),
+      side
+    );
+    const unlockedCombo = simCombos.find(
+      (c) =>
+        c.heroIds.includes(candidate.id) &&
+        !baselineCombos.some((bc) => bc.id === c.id)
+    );
+    const comboBonus = unlockedCombo
+      ? clamp(Math.round((unlockedCombo.synergyStrength - 52) * 0.28), 5, 13)
+      : 0;
 
     let gapBonus = 0;
     let fillsGap: string | null = null;
     if (needsFrontline && candidate.attributes.frontline >= 80) {
-      gapBonus += 13;
+      gapBonus += 16;
       fillsGap = 'Adds Frontline Tank';
     } else if (needsCC && candidate.attributes.cc >= 80) {
-      gapBonus += 12;
+      gapBonus += 14;
       fillsGap = 'Fixes Missing Hard CC';
     } else if (needsMagic && candidate.damageType === 'Magic') {
-      gapBonus += 11;
+      gapBonus += 13;
       fillsGap = 'Balances Magic Damage';
     } else if (needsPhysical && candidate.damageType === 'Physical') {
-      gapBonus += 11;
+      gapBonus += 13;
       fillsGap = 'Balances Physical Damage';
     }
 
     const synergyScore = clamp(
-      Math.round(54 + compGain * 1.45 + allySynergies.length * 8.5 + gapBonus),
-      15,
+      Math.round(
+        52 +
+          compGain * 1.65 +
+          allySynergies.length * 9.5 +
+          gapBonus +
+          comboBonus -
+          antiSynPenalty
+      ),
+      12,
       100
     );
 
     // 4. Solo-Q Carry Agency
     const carryScore = computeSoloCarryScore(candidate, effectiveLane);
 
-    // 5. Pick-order-aware dynamic weighting
+    // 5. Dynamic Pick-Order + Live Board State Weighting (strongly responsive to enemies, allies & bans!)
     let weighted = 0;
-    if (context.stage === 'blind_early') {
+    if (effectiveStage === 'blind_early') {
+      const hasAnyEnemy = enemyDrafted.length > 0;
+      const hasAnyAlly = allyHeroes.length > 0;
+      weighted = hasAnyEnemy || hasAnyAlly
+        ? metaScore * 0.26 +
+          blindSafetyScore * 0.24 +
+          counterScore * (hasAnyEnemy ? 0.22 : 0.08) +
+          synergyScore * (hasAnyAlly ? 0.18 : 0.12) +
+          carryScore * 0.12
+        : metaScore * 0.30 +
+          blindSafetyScore * 0.38 +
+          carryScore * 0.18 +
+          synergyScore * 0.08 +
+          counterScore * 0.06;
+    } else if (effectiveStage === 'mid_draft') {
       weighted =
-        metaScore * 0.34 +
-        blindSafetyScore * 0.3 +
-        carryScore * 0.16 +
-        counterScore * 0.1 +
-        synergyScore * 0.1;
-    } else if (context.stage === 'mid_draft') {
-      weighted =
-        metaScore * 0.3 +
-        counterScore * 0.26 +
-        synergyScore * 0.22 +
-        blindSafetyScore * 0.14 +
+        metaScore * 0.22 +
+        counterScore * 0.34 +
+        synergyScore * 0.24 +
+        blindSafetyScore * 0.12 +
         carryScore * 0.08;
     } else {
       weighted =
-        counterScore * 0.36 +
-        synergyScore * 0.3 +
-        metaScore * 0.24 +
-        carryScore * 0.1;
+        counterScore * 0.44 +
+        synergyScore * 0.30 +
+        metaScore * 0.18 +
+        carryScore * 0.08;
     }
+
+    // Subtle flex-disguise bonus on Blue S1 / Red S1-S2 so Pick Slot changes visibly reshape early picks!
+    const isMultiFlex = candidate.lanes.length >= 2 || laneCompat.isTournamentFlex;
+    const pickOrderFlexLift =
+      context.globalTurn <= 3 && isMultiFlex ? 4.5 : context.globalTurn >= 8 && countersMatched.length > 0 ? 4 : 0;
+
+    const laneFitAdj =
+      laneCompat.compatibilityPct >= 86
+        ? 1.5
+        : laneCompat.isTournamentFlex && laneCompat.compatibilityPct >= 80
+          ? 0.5
+          : -(84 - laneCompat.compatibilityPct) * 0.36;
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
     const trapPenalty = trap ? 28 : 0;
-    const totalScore = clamp(Math.round(weighted + mastery.scoreDelta - trapPenalty), 1, 99);
+    const totalScore = clamp(
+      Math.round(weighted + pickOrderFlexLift + laneFitAdj + mastery.scoreDelta - trapPenalty),
+      1,
+      99
+    );
 
     // Verdict label
     let verdict: SoloQVerdict = 'Meta Staple';
-    if (context.stage === 'blind_early' && blindSafetyScore < 58) {
+    if (effectiveStage === 'blind_early' && blindSafetyScore < 58 && enemyDrafted.length === 0) {
       verdict = 'Risky Blind Pick';
-    } else if (countersMatched.length >= 2 || (counterScore >= 76 && countersMatched.length >= 1)) {
+    } else if (countersMatched.length >= 2 || (counterScore >= 72 && countersMatched.length >= 1)) {
       verdict = 'Hard Counter Pick';
     } else if (fillsGap) {
       verdict = 'Comp Fixer';
-    } else if (context.stage === 'blind_early' && blindSafetyScore >= 74) {
+    } else if (effectiveStage === 'blind_early' && blindSafetyScore >= 74) {
       verdict = 'Safe Blind Pick';
-    } else if (carryScore >= 82 && candidate.stats[bracket].winRate >= 52) {
+    } else if (carryScore >= 82 && candidate.stats[bracket].winRate >= 51.5) {
       verdict = 'Solo Carry';
     }
 
@@ -414,16 +522,22 @@ export function getSoloQRecommendations(params: {
     if (mastery.badgeText) {
       reasons.push(mastery.badgeText);
     }
+    if (laneCompat.isTournamentFlex && !candidate.lanes.includes(effectiveLane)) {
+      reasons.push(`Pro Flex ${laneCompat.compatibilityPct}% ${effectiveLane}`);
+    }
     if (countersMatched.length > 0) {
       reasons.push(`Counters ${countersMatched.slice(0, 2).join(', ')}`);
     }
     if (fillsGap) {
       reasons.push(fillsGap);
     }
-    if (context.stage === 'blind_early' && candidate.lanes.length >= 2) {
+    if (unlockedCombo) {
+      reasons.push(`Combo: ${unlockedCombo.name}`);
+    }
+    if (effectiveStage === 'blind_early' && isMultiFlex) {
       reasons.push(`Flex (${candidate.lanes.slice(0, 2).join('/')}) hides lane`);
     }
-    if (bannedCounters.length > 0 && context.hiddenEnemiesAfterCount > 0) {
+    if (bannedCounters.length > 0 && effectiveHiddenEnemies > 0) {
       reasons.push(`Safer: ${bannedCounters[0]} banned`);
     }
     if (allySynergies.length > 0) {
@@ -434,7 +548,7 @@ export function getSoloQRecommendations(params: {
       reasons.push(`${tier}-Tier (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`);
     }
     if (reasons.length === 0) {
-      reasons.push(`Reliable ${effectiveLane} pick`);
+      reasons.push(`${laneCompat.compatibilityPct}% ${effectiveLane} fit`);
     }
 
     results.push({
@@ -446,19 +560,23 @@ export function getSoloQRecommendations(params: {
       synergyScore,
       carryScore,
       isTrap: trap,
-      isFlex: candidate.lanes.length >= 2,
+      isFlex: isMultiFlex,
       verdict,
       reasons: reasons.slice(0, 3),
       countersMatched,
       openThreats,
       bannedCounters,
       fillsGap,
+      laneCompatPct: laneCompat.compatibilityPct,
+      laneCompatLabel: laneCompat.tierLabel,
+      isTournamentFlex: laneCompat.isTournamentFlex,
+      recommendedLane: effectiveLane,
     });
   }
 
-  results.sort((a, b) => b.totalScore - a.totalScore);
+  results.sort((a, b) => b.totalScore - a.totalScore || b.counterScore - a.counterScore);
   return {
-    context,
+    context: effectiveContext,
     recommendations: results.slice(0, limit),
   };
 }

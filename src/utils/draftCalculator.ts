@@ -21,6 +21,8 @@ import {
   evaluateDraftCombatAndScenarios,
   evaluateKitRangePairwiseEdge,
 } from './combatMechanics';
+import { getHeroLaneCompatibility } from './laneCompatibility';
+import { evaluateProDraftFramework } from './proDraftFrameworks';
 
 const TIER_BASE_SCORE: Record<Tier, number> = {
   SS: 94,
@@ -66,38 +68,19 @@ export function getHeroMetaScore(
 
   let combined = wrScore * 0.58 + tierScore * 0.42 + presenceBonus;
 
-  if (assignedLane && !hero.lanes.includes(assignedLane)) {
-    // Kit-aware off-lane modifier: every hero CAN play any lane, but viability varies heavily by kit!
-    let penalty = 10;
-    if (assignedLane === 'Jungle') {
-      // Jungle demands clear speed & objective burn; high objective/DPS heroes flex decently, supports struggle
-      const clearFit = hero.attributes.objective * 0.55 + hero.attributes.sustainedDps * 0.45;
-      penalty = clearFit >= 78 ? 4 : clearFit >= 64 ? 8 : 15;
-    } else if (assignedLane === 'Gold') {
-      // Mage/Fighter Gold Lane (Harith, Ruby, Lunox, Alice, Bane, Freya) is real MLBB pro tech!
-      const goldFit =
-        hero.powerSpikes.late * 0.45 +
-        Math.max(hero.attributes.sustainedDps, hero.attributes.burst) * 0.35 +
-        hero.attributes.sustain * 0.2;
-      penalty = goldFit >= 78 ? 3 : goldFit >= 66 ? 7 : 13;
-    } else if (assignedLane === 'Roam') {
-      // Roam rewards hard CC, frontline, vision, or pick-off burst (e.g. Saber/Natalia/Chou/Kadita Roam)
-      const roamFit = Math.max(
-        hero.attributes.cc * 0.6 + hero.attributes.frontline * 0.4,
-        hero.tags.includes('Pick-Off') ? hero.attributes.burst * 0.85 : 0
-      );
-      penalty = roamFit >= 74 ? 4 : roamFit >= 60 ? 8 : 14;
-    } else if (assignedLane === 'EXP') {
-      const expFit = hero.attributes.sustain * 0.45 + hero.attributes.frontline * 0.35 + hero.powerSpikes.early * 0.2;
-      penalty = expFit >= 70 ? 4 : expFit >= 55 ? 8 : 14;
-    } else if (assignedLane === 'Mid') {
-      const midFit = hero.attributes.burst * 0.45 + hero.attributes.cc * 0.35 + hero.powerSpikes.early * 0.2;
-      penalty = midFit >= 72 ? 5 : 10;
+  if (assignedLane) {
+    // Every hero CAN play every lane — scored smoothly via live MPL Tournament Flex & Kit Compatibility %!
+    const compat = getHeroLaneCompatibility(hero, assignedLane, bracket);
+    if (compat.compatibilityPct >= 90) {
+      combined += 1.5;
+    } else if (compat.compatibilityPct >= 82) {
+      combined += compat.isTournamentFlex ? 0.5 : 0;
+    } else if (compat.compatibilityPct >= 70) {
+      combined -= (82 - compat.compatibilityPct) * 0.25;
+    } else {
+      // Smooth proportional penalty for lower-compatibility off-meta lane picks (15..69%)
+      combined -= 3 + (70 - compat.compatibilityPct) * 0.34;
     }
-    combined -= penalty;
-  } else if (assignedLane && hero.lanes[0] === assignedLane) {
-    // Slight primary-lane comfort edge
-    combined += 1.5;
   }
 
   return clamp(Math.round(combined * 10) / 10, 15, 100);
@@ -799,6 +782,14 @@ export function calculateDraftAnalysis(
   const combatScoreBlue = combatBreakdown.combatScoreBlue;
   const combatScoreRed = combatBreakdown.combatScoreRed;
 
+  // 5. MPL Pro Draft Blueprint (Lav Strategy Triangle, Monkeyplay 4 Patterns, Draft Coach 5-Box Audit)
+  const proFramework = evaluateProDraftFramework({
+    blueSlots,
+    redSlots,
+    heroMap,
+    bracket,
+  });
+
   // Compute weighted component deltas (Blue - Red)
   const metaDiff = metaScoreBlue - metaScoreRed;
   const counterDiff = counterScoreBlue - counterScoreRed;
@@ -809,7 +800,8 @@ export function calculateDraftAnalysis(
     WEIGHT_META * metaDiff +
     WEIGHT_COUNTER * counterDiff +
     WEIGHT_COMP * compDiff +
-    WEIGHT_COMBAT * combatDiff;
+    WEIGHT_COMBAT * combatDiff +
+    proFramework.triangleEdgePts * 0.45;
 
   // Smooth confidence scaling based on how many heroes are drafted on both sides
   const totalDrafted = blueDrafted.length + redDrafted.length;
@@ -894,6 +886,7 @@ export function calculateDraftAnalysis(
     blueDamageMix: blueComp.damageMix,
     redDamageMix: redComp.damageMix,
     combatBreakdown,
+    proFramework,
   };
 }
 
@@ -963,8 +956,13 @@ export function getTopRecommendations(
 
   for (const candidate of heroes) {
     if (takenIds.has(candidate.id)) continue;
-    // Recommend viable heroes for the selected lane
-    if (!candidate.lanes.includes(targetLane)) continue;
+
+    // EVERY hero is eligible for EVERY lane — scored smoothly by live MPL Tournament Flex & Kit Compatibility %!
+    const laneCompat = getHeroLaneCompatibility(candidate, targetLane, bracket);
+    // Keep genuinely playable natural + tournament flex picks competitive while letting lower-fit off-meta stay ranked lower
+    if (laneCompat.compatibilityPct < 58 && !candidate.lanes.includes(targetLane)) {
+      continue;
+    }
 
     const trap = isTrapPick(candidate, bracket);
     const metaScore = getHeroMetaScore(candidate, bracket, targetLane);
@@ -1113,8 +1111,14 @@ export function getTopRecommendations(
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
     const trapPenalty = trap ? 28 : 0;
+    const laneFitAdjustment =
+      laneCompat.compatibilityPct >= 86
+        ? 2
+        : laneCompat.isTournamentFlex && laneCompat.compatibilityPct >= 80
+          ? 0.5
+          : -(84 - laneCompat.compatibilityPct) * 0.38;
     const totalScore = clamp(
-      Math.round(weighted + mastery.scoreDelta - trapPenalty),
+      Math.round(weighted + mastery.scoreDelta + laneFitAdjustment - trapPenalty),
       1,
       99
     );
@@ -1126,12 +1130,15 @@ export function getTopRecommendations(
     if (mastery.badgeText) {
       reasons.push(mastery.badgeText);
     }
+    if (laneCompat.isTournamentFlex && !candidate.lanes.includes(targetLane)) {
+      reasons.push(`Pro Flex ${laneCompat.compatibilityPct}% ${targetLane}`);
+    }
     if (countersMatched.length > 0) {
       reasons.push(`Counters ${countersMatched.slice(0, 2).join(', ')}`);
     }
     if (pickStage === 'blind_early' && blindSafetyScore >= 78) {
       reasons.push(
-        candidate.lanes.length >= 2
+        candidate.lanes.length >= 2 || laneCompat.isTournamentFlex
           ? `Safe Blind Flex (${candidate.lanes.slice(0, 2).join('/')})`
           : `Safe Blind Pick (${blindSafetyScore})`
       );
@@ -1150,7 +1157,7 @@ export function getTopRecommendations(
       reasons.push(`${tier}-Tier (${candidate.stats[bracket].winRate.toFixed(1)}% WR)`);
     }
     if (reasons.length === 0) {
-      reasons.push(`Solid ${targetLane} fit`);
+      reasons.push(`${laneCompat.compatibilityPct}% ${targetLane} fit`);
     }
 
     scored.push({
@@ -1168,6 +1175,9 @@ export function getTopRecommendations(
       reasons: reasons.slice(0, 3),
       countersMatched,
       fillsGap,
+      laneCompatPct: laneCompat.compatibilityPct,
+      laneCompatLabel: laneCompat.tierLabel,
+      isTournamentFlex: laneCompat.isTournamentFlex,
     });
   }
 

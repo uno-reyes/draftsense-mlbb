@@ -54,6 +54,7 @@ import { DraftPhaseBanner } from './components/DraftPhaseBanner';
 import { TeamColumn } from './components/TeamColumn';
 import { CenterAnalytics } from './components/CenterAnalytics';
 import { TacticalReport } from './components/TacticalReport';
+import { ProDraftWarRoom } from './components/ProDraftWarRoom';
 import { HeroPool } from './components/HeroPool';
 import { SoloQueueAssistant } from './components/SoloQueueAssistant';
 import { AISettingsModal } from './components/AISettingsModal';
@@ -371,18 +372,25 @@ export function App() {
   };
 
   const handleChangeSlotLane = (side: TeamSide, index: number, newLane: Lane) => {
-    const updater = (prev: DraftSlot[]) => {
-      const currentLane = prev[index].lane;
-      const existingIdx = prev.findIndex((s, i) => i !== index && s.lane === newLane);
-      return prev.map((slot, i) => {
-        if (i === index) return { ...slot, lane: newLane };
-        if (i === existingIdx) return { ...slot, lane: currentLane };
-        return slot;
-      });
-    };
+    const targetSlots = side === 'blue' ? blueSlots : redSlots;
+    const currentLane = targetSlots[index]?.lane;
+    const existingIdx = targetSlots.findIndex((s, i) => i !== index && s.lane === newLane);
+    const nextSlots = targetSlots.map((slot, i) => {
+      if (i === index) return { ...slot, lane: newLane };
+      if (i === existingIdx && currentLane) return { ...slot, lane: currentLane };
+      return slot;
+    });
 
-    if (side === 'blue') setBlueSlots(updater);
-    else setRedSlots(updater);
+    if (side === 'blue') setBlueSlots(nextSlots);
+    else setRedSlots(nextSlots);
+
+    // Keep Solo-Q `myLane` strictly synchronized whenever the player's own slot lane changes (directly or via swap)!
+    if (side === mySide && myLane !== 'ALL') {
+      const updatedMyLane = nextSlots[myPickOrder - 1]?.lane;
+      if (updatedMyLane && updatedMyLane !== myLane) {
+        setMyLane(updatedMyLane);
+      }
+    }
     invalidateDeepCoach();
   };
 
@@ -1102,6 +1110,13 @@ export function App() {
                 onSelectHero={handleSelectHero}
               />
             </div>
+
+            {/* MPL Pro Draft War Room (Lav Strategy Triangle · Monkeyplay Patterns · Draft Coach 5-Box Audit) */}
+            {analysis.proFramework && (
+              <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
+                <ProDraftWarRoom framework={analysis.proFramework} />
+              </div>
+            )}
 
             {/* "Why They Are Winning" Tactical Breakdown & Deep AI Coach */}
             <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
