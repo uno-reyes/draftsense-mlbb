@@ -2021,8 +2021,9 @@ export function classifySanctumTerrain(
     };
   }
 
+  // Real MLBB turret attack radius (~105 map units); dead-center Mid River (500,500) is 124u from Mid T1 -> Open River!
   const nearTurret = turrets.find(
-    (tr) => tr.standing && Math.hypot(tr.x - center.x, tr.y - center.y) <= 145
+    (tr) => tr.standing && Math.hypot(tr.x - center.x, tr.y - center.y) <= 105
   );
   if (nearTurret) {
     return {

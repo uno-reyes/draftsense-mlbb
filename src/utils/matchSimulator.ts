@@ -2851,7 +2851,7 @@ export function simulateClashAtPoint(params: {
 
   let turretSupportSide: TeamSide | null = null;
   const nearbyTurret = snapshot.turrets.find(
-    (tr) => tr.standing && Math.hypot(tr.x - center.x, tr.y - center.y) <= 160
+    (tr) => tr.standing && Math.hypot(tr.x - center.x, tr.y - center.y) <= 105
   );
   if (nearbyTurret) {
     turretSupportSide = nearbyTurret.side;
