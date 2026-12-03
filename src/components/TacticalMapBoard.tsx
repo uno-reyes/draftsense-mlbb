@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import type {
+  ClashSimulationResult,
   CreepCampState,
   Lane,
   MapCoordinate,
@@ -7,6 +8,7 @@ import type {
   SimHeroState,
   SimulationSnapshot,
   TeamSide,
+  WhatIfWaypoint,
 } from '../types/draft';
 import { formatMatchClock } from '../utils/matchSimulator';
 
@@ -17,11 +19,20 @@ interface TacticalMapBoardProps {
   showAllyArrows: boolean;
   showEnemyArrows: boolean;
   showSightRanges: boolean;
+  fogOfWar: boolean;
+  showAmbushHeatmap: boolean;
   dragAnyHero: boolean;
+  branchModeActive: boolean;
+  whatIfWaypoints: WhatIfWaypoint[];
+  clashResult: ClashSimulationResult | null;
+  pickClashMode: boolean;
   selectedPlacementKey: string | null;
+  svgRefExternal?: React.MutableRefObject<SVGSVGElement | null>;
   onSelectPlacement: (key: string) => void;
   onDragHero: (heroKey: string, pos: MapCoordinate) => void;
+  onDragEndHero?: (heroKey: string, pos: MapCoordinate) => void;
   onClearDrag: () => void;
+  onPickMapPoint?: (pos: MapCoordinate) => void;
 }
 
 const LANE_SHORT: Record<Lane, string> = {
@@ -30,31 +41,6 @@ const LANE_SHORT: Record<Lane, string> = {
   Mid: 'MID',
   Gold: 'GLD',
   Roam: 'ROM',
-};
-
-const TURRETS = {
-  blue: [
-    { x: 115, y: 330, label: 'T1' },
-    { x: 115, y: 520, label: 'T2' },
-    { x: 115, y: 700, label: 'IN' },
-    { x: 385, y: 615, label: 'M1' },
-    { x: 290, y: 710, label: 'M2' },
-    { x: 210, y: 790, label: 'MI' },
-    { x: 670, y: 885, label: 'B1' },
-    { x: 480, y: 885, label: 'B2' },
-    { x: 300, y: 885, label: 'BI' },
-  ],
-  red: [
-    { x: 330, y: 115, label: 'T1' },
-    { x: 520, y: 115, label: 'T2' },
-    { x: 700, y: 115, label: 'IN' },
-    { x: 615, y: 385, label: 'M1' },
-    { x: 710, y: 290, label: 'M2' },
-    { x: 790, y: 210, label: 'MI' },
-    { x: 885, y: 670, label: 'B1' },
-    { x: 885, y: 480, label: 'B2' },
-    { x: 885, y: 300, label: 'BI' },
-  ],
 };
 
 function computeArrowPath(h: SimHeroState): string | null {
@@ -79,6 +65,10 @@ function computeArrowPath(h: SimHeroState): string | null {
   return `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
 }
 
+function pointsToSvgPolyline(pts: MapCoordinate[]): string {
+  return pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+}
+
 function creepVisual(c: CreepCampState): {
   r: number;
   fill: string;
@@ -91,7 +81,7 @@ function creepVisual(c: CreepCampState): {
     case 'orange_buff':
       return { r: 16, fill: '#431407', stroke: '#F97316', glyph: 'O' };
     case 'crab':
-      return { r: 14, fill: '#422006', stroke: '#F5B700', glyph: '$' };
+      return { r: 14, fill: '#422006', stroke: '#F5B700', glyph: 'G' };
     case 'litho':
       return { r: 13, fill: '#082F49', stroke: '#38BDF8', glyph: 'W' };
     case 'turtle':
@@ -110,17 +100,34 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
   showAllyArrows,
   showEnemyArrows,
   showSightRanges,
+  fogOfWar,
+  showAmbushHeatmap,
   dragAnyHero,
+  branchModeActive,
+  whatIfWaypoints,
+  clashResult,
+  pickClashMode,
   selectedPlacementKey,
+  svgRefExternal,
   onSelectPlacement,
   onDragHero,
+  onDragEndHero,
   onClearDrag,
+  onPickMapPoint,
 }) => {
-  const svgRef = useRef<SVGSVGElement | null>(null);
+  const internalRef = useRef<SVGSVGElement | null>(null);
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const lastDragPosRef = useRef<MapCoordinate | null>(null);
+
+  const setSvgRef = (el: SVGSVGElement | null) => {
+    internalRef.current = el;
+    if (svgRefExternal) {
+      svgRefExternal.current = el;
+    }
+  };
 
   const clientToSvgCoord = (clientX: number, clientY: number): MapCoordinate | null => {
-    const svg = svgRef.current;
+    const svg = internalRef.current;
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
@@ -129,23 +136,47 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
     return { x: Math.round(x), y: Math.round(y) };
   };
 
+  const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!pickClashMode || !onPickMapPoint) return;
+    const pt = clientToSvgCoord(e.clientX, e.clientY);
+    if (pt) {
+      onPickMapPoint(pt);
+    }
+  };
+
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingKey) return;
     const pt = clientToSvgCoord(e.clientX, e.clientY);
     if (pt) {
+      lastDragPosRef.current = pt;
       onDragHero(draggingKey, pt);
     }
   };
 
   const handlePointerUp = () => {
     if (draggingKey) {
+      if (lastDragPosRef.current && onDragEndHero) {
+        onDragEndHero(draggingKey, lastDragPosRef.current);
+      }
       setDraggingKey(null);
+      lastDragPosRef.current = null;
     }
   };
 
   const frame = snapshot.activeFrame;
   const feedback = snapshot.feedback;
   const activeDraggedHero = snapshot.heroes.find((h) => h.isDragged) ?? null;
+  const allyHeroes = snapshot.heroes.filter((h) => h.side === allySide);
+  const standingAllyTurrets = snapshot.turrets.filter(
+    (tr) => tr.side === allySide && tr.standing
+  );
+  const allyMinions = snapshot.minions.filter((m) => m.side === allySide);
+  const allyBase = allySide === 'blue' ? { x: 108, y: 895 } : { x: 892, y: 105 };
+  const whatIf = snapshot.whatIfComparison;
+
+  const highDangerBushes = snapshot.ambushZones.filter(
+    (b) => !b.isVisibleToAlly && b.dangerPct >= 38
+  );
 
   return (
     <div className="relative w-full rounded-2xl overflow-hidden border border-slate-700/80 bg-[#080D18] shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
@@ -158,10 +189,19 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
             {frame.eventTag}
           </span>
+          {fogOfWar && (
+            <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[9px] font-bold uppercase text-cyan-300">
+              FOG ON
+            </span>
+          )}
         </div>
 
-        {/* Live Vision & Drag Status Pill */}
-        {feedback.active ? (
+        {/* Live Mode / Vision / Drag Status Pill */}
+        {pickClashMode ? (
+          <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF2A5F]/25 border border-[#FF2A5F]/75 px-2.5 py-1 text-[10.5px] font-bold text-rose-100 backdrop-blur-sm">
+            Click anywhere on the map to simulate teamfight clash
+          </div>
+        ) : feedback.active ? (
           <div className="pointer-events-auto inline-flex items-center gap-2">
             <span
               className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider border backdrop-blur-sm ${
@@ -184,21 +224,30 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               Reset Pos
             </button>
           </div>
+        ) : branchModeActive ? (
+          <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B700]/20 border border-[#F5B700]/70 px-2.5 py-1 text-[10px] font-bold text-[#F5B700] backdrop-blur-sm">
+            WHAT-IF RECORDING · Drag hero &amp; scrub time to add waypoints
+          </div>
         ) : (
           <div className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0A0E17]/85 border border-[#F5B700]/45 px-2.5 py-1 text-[10px] font-semibold text-[#F5B700] backdrop-blur-sm">
-            Drag gold hero ball to simulate custom play
+            Drag gold hero ball to simulate · F = Fog · C = Clash
           </div>
         )}
       </div>
 
       <svg
-        ref={svgRef}
+        ref={setSvgRef}
         viewBox="0 0 1000 1000"
+        onPointerDown={handleSvgPointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
         className={`w-full h-auto block select-none touch-none ${
-          draggingKey ? 'cursor-grabbing' : 'cursor-default'
+          pickClashMode
+            ? 'cursor-crosshair'
+            : draggingKey
+              ? 'cursor-grabbing'
+              : 'cursor-default'
         }`}
         role="img"
         aria-label={`Land of Dawn Interactive Simulation Map — ${frame.title}`}
@@ -214,6 +263,70 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             <stop offset="50%" stopColor="#0EA5E9" stopOpacity="0.4" />
             <stop offset="100%" stopColor="#00E5FF" stopOpacity="0.22" />
           </linearGradient>
+
+          {/* Soft feathered cutout gradient for Fog-of-War vision circles */}
+          <radialGradient id="fogVisionCutout" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#000000" stopOpacity="1" />
+            <stop offset="76%" stopColor="#000000" stopOpacity="0.96" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+          </radialGradient>
+
+          {/* Ambush Heatmap crimson glow */}
+          <radialGradient id="ambushHeatHigh" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FF2A5F" stopOpacity="0.62" />
+            <stop offset="60%" stopColor="#FF2A5F" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#FF2A5F" stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id="ambushHeatMed" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.48" />
+            <stop offset="65%" stopColor="#F59E0B" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </radialGradient>
+
+          {/* True Allied Fog-of-War Mask: White = Dark Fog, Black = Lit Vision */}
+          <mask id="fog-of-war-mask">
+            <rect x="0" y="0" width="1000" height="1000" fill="#FFFFFF" />
+            {/* Allied Base Vision */}
+            <circle cx={allyBase.x} cy={allyBase.y} r="152" fill="url(#fogVisionCutout)" />
+            {/* Standing Allied Turrets */}
+            {standingAllyTurrets.map((tr) => (
+              <circle
+                key={`fog-tr-${tr.id}`}
+                cx={tr.x}
+                cy={tr.y}
+                r="112"
+                fill="url(#fogVisionCutout)"
+              />
+            ))}
+            {/* Allied Lane Minions */}
+            {allyMinions.map((m) => (
+              <circle
+                key={`fog-m-${m.id}`}
+                cx={m.x}
+                cy={m.y}
+                r="82"
+                fill="url(#fogVisionCutout)"
+              />
+            ))}
+            {/* Allied Heroes */}
+            {allyHeroes.map((h) => (
+              <circle
+                key={`fog-h-${h.key}`}
+                cx={h.x}
+                cy={h.y}
+                r={h.sightRadius + 10}
+                fill="url(#fogVisionCutout)"
+              />
+            ))}
+            {/* Healing Turtle Revealing Wisps */}
+            {mapVariant === 'healing_turtle' && (
+              <>
+                <circle cx="440" cy="440" r="82" fill="url(#fogVisionCutout)" />
+                <circle cx="560" cy="560" r="82" fill="url(#fogVisionCutout)" />
+              </>
+            )}
+          </mask>
 
           <marker
             id="arrow-ally"
@@ -306,7 +419,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           strokeLinecap="round"
         />
 
-        {/* Standard River & Sidelane Bushes (visually indicate stealth areas!) */}
+        {/* Standard River & Sidelane Bushes */}
         <g fill="#15803D" fillOpacity="0.24" stroke="#22C55E" strokeWidth="1.2" strokeOpacity="0.45">
           <ellipse cx="420" cy="310" rx="28" ry="15" transform="rotate(-35 420 310)" />
           <ellipse cx="580" cy="690" rx="28" ry="15" transform="rotate(-35 580 690)" />
@@ -419,7 +532,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               {c.alive ? (
                 <text
                   x={c.x}
-                  y={c.y + (isEpic ? 4 : 4)}
+                  y={c.y + 4}
                   textAnchor="middle"
                   fill={vis.stroke}
                   className={isEpic ? 'text-[11px] font-extrabold uppercase' : 'text-[11px] font-bold'}
@@ -438,7 +551,6 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                 </text>
               ) : null}
 
-              {/* Small camp name tag for buffs, crabs & litho */}
               {!isEpic && c.kind !== 'jungle' && (
                 <text
                   x={c.x}
@@ -478,30 +590,68 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           GOLD LANE
         </text>
 
-        {/* Turrets & Base Crystals */}
-        {TURRETS.blue.map((t, i) => (
-          <circle
-            key={`bt-${i}`}
-            cx={t.x}
-            cy={t.y}
-            r="11"
-            fill="#0A1B2E"
-            stroke={mapVariant === 'healing_turtle' && t.label === 'B1' ? '#F5B700' : '#00E5FF'}
-            strokeWidth={mapVariant === 'healing_turtle' && t.label === 'B1' ? '3' : '2'}
-          />
-        ))}
-        {TURRETS.red.map((t, i) => (
-          <circle
-            key={`rt-${i}`}
-            cx={t.x}
-            cy={t.y}
-            r="11"
-            fill="#260D17"
-            stroke={mapVariant === 'healing_turtle' && t.label === 'B1' ? '#F5B700' : '#FF2A5F'}
-            strokeWidth={mapVariant === 'healing_turtle' && t.label === 'B1' ? '3' : '2'}
-          />
-        ))}
+        {/* Dynamic Standing vs Destroyed Turrets */}
+        {snapshot.turrets.map((tr) => {
+          const isBlue = tr.side === 'blue';
+          const isGolden = mapVariant === 'healing_turtle' && tr.label === 'B1';
+          const stroke = isGolden ? '#F5B700' : isBlue ? '#00E5FF' : '#FF2A5F';
+          const fill = isBlue ? '#0A1B2E' : '#260D17';
 
+          if (!tr.standing) {
+            return (
+              <g key={tr.id} opacity="0.38">
+                <circle
+                  cx={tr.x}
+                  cy={tr.y}
+                  r="10"
+                  fill="#0B111E"
+                  stroke="#64748B"
+                  strokeWidth="1.5"
+                  strokeDasharray="3 3"
+                />
+                <line x1={tr.x - 4} y1={tr.y - 4} x2={tr.x + 4} y2={tr.y + 4} stroke="#64748B" strokeWidth="1.8" />
+                <line x1={tr.x + 4} y1={tr.y - 4} x2={tr.x - 4} y2={tr.y + 4} stroke="#64748B" strokeWidth="1.8" />
+              </g>
+            );
+          }
+
+          return (
+            <g key={tr.id}>
+              <circle
+                cx={tr.x}
+                cy={tr.y}
+                r="11.5"
+                fill={fill}
+                stroke={stroke}
+                strokeWidth={isGolden ? '3' : '2.2'}
+              />
+              {tr.hpPct < 92 && (
+                <rect
+                  x={tr.x - 11}
+                  y={tr.y + 14}
+                  width="22"
+                  height="3.5"
+                  rx="1.5"
+                  fill="#0A0E17"
+                  stroke="#334155"
+                  strokeWidth="0.6"
+                />
+              )}
+              {tr.hpPct < 92 && (
+                <rect
+                  x={tr.x - 11}
+                  y={tr.y + 14}
+                  width={(22 * tr.hpPct) / 100}
+                  height="3.5"
+                  rx="1.5"
+                  fill={tr.hpPct < 40 ? '#FF2A5F' : '#10B981'}
+                />
+              )}
+            </g>
+          );
+        })}
+
+        {/* Bases */}
         <g>
           <polygon points="95,840 160,905 95,940 60,905" fill="#00E5FF" fillOpacity="0.28" stroke="#00E5FF" strokeWidth="3" />
           <text x="108" y="962" textAnchor="middle" className="fill-[#00E5FF] text-[14px] font-bold">
@@ -513,18 +663,84 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </text>
         </g>
 
-        {/* Sight Range / Fog-of-War Vision Rings */}
+        {/* TRUE FOG-OF-WAR DARKENING OVERLAY (masks out allied hero/turret/minion/wisp vision!) */}
+        {fogOfWar && (
+          <rect
+            x="0"
+            y="0"
+            width="1000"
+            height="1000"
+            fill="#04070F"
+            fillOpacity="0.68"
+            mask="url(#fog-of-war-mask)"
+            pointerEvents="none"
+          />
+        )}
+
+        {/* UNLIT BUSH AMBUSH DANGER HEATMAP */}
+        {showAmbushHeatmap &&
+          highDangerBushes.map((b) => {
+            const isHigh = b.dangerPct >= 58;
+            return (
+              <g key={`heat-${b.id}`} pointerEvents="none">
+                <circle
+                  cx={b.x}
+                  cy={b.y}
+                  r={b.r + (isHigh ? 24 : 15)}
+                  fill={isHigh ? 'url(#ambushHeatHigh)' : 'url(#ambushHeatMed)'}
+                />
+                <circle
+                  cx={b.x}
+                  cy={b.y}
+                  r={b.r * 0.85}
+                  fill="none"
+                  stroke={isHigh ? '#FF2A5F' : '#F59E0B'}
+                  strokeWidth="1.8"
+                  strokeDasharray="4 4"
+                  opacity="0.82"
+                />
+                {b.dangerPct >= 50 && (
+                  <g>
+                    <rect
+                      x={b.x - 24}
+                      y={b.y - 10}
+                      width="48"
+                      height="17"
+                      rx="5"
+                      fill="#0A0E17"
+                      fillOpacity="0.92"
+                      stroke={isHigh ? '#FF2A5F' : '#F59E0B'}
+                      strokeWidth="1.2"
+                    />
+                    <text
+                      x={b.x}
+                      y={b.y + 2}
+                      textAnchor="middle"
+                      fill={isHigh ? '#FDA4AF' : '#FDE68A'}
+                      className="text-[9.5px] font-mono font-extrabold"
+                    >
+                      ! {b.dangerPct}%
+                    </text>
+                  </g>
+                )}
+              </g>
+            );
+          })}
+
+        {/* Sight Range Rings */}
         {showSightRanges &&
           snapshot.heroes.map((h) => {
             const isAlly = h.side === allySide;
+            if (fogOfWar && !isAlly && !h.visibleToAlly) return null;
             const showRing = h.isUserHero || h.isDragged || (!isAlly && Boolean(activeDraggedHero));
             if (!showRing) return null;
 
-            const ringStroke = h.isUserHero || h.isDragged
-              ? '#F5B700'
-              : isAlly
-                ? '#00E5FF'
-                : '#FF2A5F';
+            const ringStroke =
+              h.isUserHero || h.isDragged
+                ? '#F5B700'
+                : isAlly
+                  ? '#00E5FF'
+                  : '#FF2A5F';
 
             return (
               <circle
@@ -533,7 +749,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                 cy={h.y}
                 r={h.sightRadius}
                 fill={ringStroke}
-                fillOpacity={h.isUserHero || h.isDragged ? '0.07' : '0.04'}
+                fillOpacity={h.isUserHero || h.isDragged ? '0.06' : '0.035'}
                 stroke={ringStroke}
                 strokeWidth={h.isUserHero || h.isDragged ? '2' : '1.4'}
                 strokeDasharray="6 6"
@@ -560,9 +776,9 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                 cy={z.y}
                 r={z.radius}
                 fill={stroke}
-                fillOpacity="0.11"
+                fillOpacity="0.1"
                 stroke={stroke}
-                strokeWidth="2.6"
+                strokeWidth="2.4"
                 strokeDasharray="10 6"
               />
               <rect
@@ -589,25 +805,179 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           );
         })}
 
+        {/* WHAT-IF BRANCH DUAL TRAJECTORY OVERLAY (Original Ghost Path vs Custom Gold Branch) */}
+        {whatIf && whatIf.active && (
+          <g pointerEvents="none">
+            {whatIf.originalPath.length >= 2 && (
+              <polyline
+                points={pointsToSvgPolyline(whatIf.originalPath)}
+                fill="none"
+                stroke="#00E5FF"
+                strokeWidth="3"
+                strokeDasharray="7 7"
+                opacity="0.48"
+              />
+            )}
+            {whatIf.branchPath.length >= 2 && (
+              <polyline
+                points={pointsToSvgPolyline(whatIf.branchPath)}
+                fill="none"
+                stroke="#F5B700"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.95"
+              />
+            )}
+            {whatIfWaypoints.map((wp, idx) => (
+              <g key={`wp-${idx}-${wp.timeSec}`}>
+                <circle
+                  cx={wp.x}
+                  cy={wp.y}
+                  r="10"
+                  fill="#0A0E17"
+                  stroke="#F5B700"
+                  strokeWidth="2.5"
+                />
+                <text
+                  x={wp.x}
+                  y={wp.y + 3.5}
+                  textAnchor="middle"
+                  fill="#F5B700"
+                  className="text-[10px] font-mono font-extrabold"
+                >
+                  {idx + 1}
+                </text>
+                <rect
+                  x={wp.x - 20}
+                  y={wp.y + 12}
+                  width="40"
+                  height="14"
+                  rx="4"
+                  fill="#0A0E17"
+                  fillOpacity="0.9"
+                  stroke="#F5B700"
+                  strokeWidth="0.9"
+                />
+                <text
+                  x={wp.x}
+                  y={wp.y + 22}
+                  textAnchor="middle"
+                  fill="#FDE68A"
+                  className="text-[8.5px] font-mono font-bold"
+                >
+                  {formatMatchClock(wp.timeSec)}
+                </text>
+              </g>
+            ))}
+          </g>
+        )}
+
+        {/* CLASH SIMULATOR TARGET CROSSHAIR & ENGAGE / REINFORCEMENT RINGS */}
+        {clashResult && (
+          <g pointerEvents="none">
+            {/* Outer reinforcement arrival ring */}
+            <circle
+              cx={clashResult.center.x}
+              cy={clashResult.center.y}
+              r="395"
+              fill="none"
+              stroke="#F5B700"
+              strokeWidth="1.4"
+              strokeDasharray="6 8"
+              opacity="0.32"
+            />
+            {/* Core immediate fight radius */}
+            <circle
+              cx={clashResult.center.x}
+              cy={clashResult.center.y}
+              r={clashResult.radius}
+              fill={
+                clashResult.call === 'ENGAGE'
+                  ? '#10B981'
+                  : clashResult.call === 'CONTEST'
+                    ? '#F5B700'
+                    : '#FF2A5F'
+              }
+              fillOpacity="0.12"
+              stroke={
+                clashResult.call === 'ENGAGE'
+                  ? '#10B981'
+                  : clashResult.call === 'CONTEST'
+                    ? '#F5B700'
+                    : '#FF2A5F'
+              }
+              strokeWidth="2.8"
+            />
+            {/* Crosshair center */}
+            <line
+              x1={clashResult.center.x - 14}
+              y1={clashResult.center.y}
+              x2={clashResult.center.x + 14}
+              y2={clashResult.center.y}
+              stroke="#FFFFFF"
+              strokeWidth="2"
+            />
+            <line
+              x1={clashResult.center.x}
+              y1={clashResult.center.y - 14}
+              x2={clashResult.center.x}
+              y2={clashResult.center.y + 14}
+              stroke="#FFFFFF"
+              strokeWidth="2"
+            />
+            {/* Clash Verdict Floating Badge */}
+            <rect
+              x={clashResult.center.x - 95}
+              y={clashResult.center.y - clashResult.radius - 28}
+              width="190"
+              height="24"
+              rx="6"
+              fill="#0A0E17"
+              fillOpacity="0.95"
+              stroke={
+                clashResult.call === 'ENGAGE'
+                  ? '#10B981'
+                  : clashResult.call === 'CONTEST'
+                    ? '#F5B700'
+                    : '#FF2A5F'
+              }
+              strokeWidth="1.8"
+            />
+            <text
+              x={clashResult.center.x}
+              y={clashResult.center.y - clashResult.radius - 12}
+              textAnchor="middle"
+              fill="#FFFFFF"
+              className="text-[10.5px] font-mono font-extrabold"
+            >
+              CLASH: BLUE {clashResult.blueWinPct}% · RED {clashResult.redWinPct}%
+            </text>
+          </g>
+        )}
+
         {/* Curved Directional Movement Arrows (including Reactive AI Arrows!) */}
         {snapshot.heroes.map((h) => {
           const isAlly = h.side === allySide;
+          if (fogOfWar && !isAlly && !h.visibleToAlly) return null;
           if (isAlly && !showAllyArrows && !h.reactionProb) return null;
           if (!isAlly && !showEnemyArrows && !h.reactionProb) return null;
 
           const d = computeArrowPath(h);
           if (!d) return null;
 
-          const stroke = h.isUserHero || h.isDragged
-            ? '#F5B700'
-            : isAlly
-              ? '#00E5FF'
-              : '#FF2A5F';
-          const marker = h.isUserHero || h.isDragged
-            ? 'url(#arrow-user)'
-            : isAlly
-              ? 'url(#arrow-ally)'
-              : 'url(#arrow-enemy)';
+          const stroke =
+            h.isUserHero || h.isDragged || h.isBranchControlled
+              ? '#F5B700'
+              : isAlly
+                ? '#00E5FF'
+                : '#FF2A5F';
+          const marker =
+            h.isUserHero || h.isDragged || h.isBranchControlled
+              ? 'url(#arrow-user)'
+              : isAlly
+                ? 'url(#arrow-ally)'
+                : 'url(#arrow-enemy)';
 
           return (
             <g key={`arrow-${h.key}`} pointerEvents="none">
@@ -629,29 +999,40 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
         {/* Animated & Draggable Hero Balls */}
         {snapshot.heroes.map((h) => {
           const isAlly = h.side === allySide;
+          const isHiddenEnemyInFog = fogOfWar && !isAlly && !h.visibleToAlly;
           const isSelected = selectedPlacementKey === h.key;
-          const canDrag = dragAnyHero || h.isUserHero;
-          const ringColor = h.isUserHero || h.isDragged
-            ? '#F5B700'
-            : isAlly
-              ? '#00E5FF'
-              : '#FF2A5F';
+          const canDrag = !pickClashMode && (dragAnyHero || h.isUserHero);
+          const ringColor =
+            h.isUserHero || h.isDragged || h.isBranchControlled
+              ? '#F5B700'
+              : isAlly
+                ? '#00E5FF'
+                : '#FF2A5F';
 
           return (
             <g
               key={`token-${h.key}`}
+              opacity={isHiddenEnemyInFog ? 0.4 : 1}
               onPointerDown={(e) => {
+                if (pickClashMode) return;
                 e.stopPropagation();
                 onSelectPlacement(h.key);
                 if (canDrag) {
                   (e.currentTarget as SVGGElement).setPointerCapture?.(e.pointerId);
                   setDraggingKey(h.key);
+                  lastDragPosRef.current = { x: h.x, y: h.y };
                 }
               }}
-              className={canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
+              className={
+                pickClashMode
+                  ? 'cursor-crosshair'
+                  : canDrag
+                    ? 'cursor-grab active:cursor-grabbing'
+                    : 'cursor-pointer'
+              }
             >
               {/* Outer selection / drag halo */}
-              {(isSelected || h.isUserHero || h.isDragged) && (
+              {(isSelected || h.isUserHero || h.isDragged || h.isBranchControlled) && (
                 <circle
                   cx={h.x}
                   cy={h.y}
@@ -672,6 +1053,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                 fill="#0D1526"
                 stroke={ringColor}
                 strokeWidth={h.isUserHero || h.isDragged ? '4' : '3'}
+                strokeDasharray={isHiddenEnemyInFog ? '5 4' : undefined}
               />
 
               <text
@@ -696,27 +1078,51 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                 />
               )}
 
-              {/* Level Badge Top-Right */}
-              <circle
-                cx={h.x + 20}
-                cy={h.y - 19}
-                r="11"
-                fill="#0A0E17"
-                stroke={ringColor}
-                strokeWidth="1.6"
-              />
-              <text
-                x={h.x + 20}
-                y={h.y - 15.5}
-                textAnchor="middle"
-                fill="#F8FAFC"
-                className="text-[10px] font-mono font-bold"
-              >
-                {h.level}
-              </text>
+              {/* Fog "?" indicator for unseen enemies */}
+              {isHiddenEnemyInFog ? (
+                <>
+                  <circle
+                    cx={h.x + 20}
+                    cy={h.y - 19}
+                    r="11"
+                    fill="#0A0E17"
+                    stroke="#FF2A5F"
+                    strokeWidth="1.6"
+                  />
+                  <text
+                    x={h.x + 20}
+                    y={h.y - 15}
+                    textAnchor="middle"
+                    fill="#FDA4AF"
+                    className="text-[11px] font-mono font-extrabold"
+                  >
+                    ?
+                  </text>
+                </>
+              ) : (
+                <>
+                  <circle
+                    cx={h.x + 20}
+                    cy={h.y - 19}
+                    r="11"
+                    fill="#0A0E17"
+                    stroke={ringColor}
+                    strokeWidth="1.6"
+                  />
+                  <text
+                    x={h.x + 20}
+                    y={h.y - 15.5}
+                    textAnchor="middle"
+                    fill="#F8FAFC"
+                    className="text-[10px] font-mono font-bold"
+                  >
+                    {h.level}
+                  </text>
+                </>
+              )}
 
               {/* Live AI Reaction Probability Badge above Hero Ball */}
-              {h.reactionTag && (
+              {h.reactionTag && !isHiddenEnemyInFog && (
                 <g>
                   <rect
                     x={h.x - 42}
@@ -779,7 +1185,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full border-2 border-[#F5B700]" />
-            YOU (Draggable)
+            YOU / Branch
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-purple-500/70" />
@@ -790,16 +1196,18 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             O-Buff
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#F5B700]/80" />
-            Crab
-          </span>
-          <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
             Turtle / Lord
           </span>
+          {showAmbushHeatmap && (
+            <span className="inline-flex items-center gap-1 text-rose-300">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#FF2A5F]/70" />
+              Ambush Risk
+            </span>
+          )}
         </div>
-        <span className="text-slate-400">
-          {dragAnyHero ? 'Drag ANY hero ball on map' : 'Drag YOUR gold hero ball on map'}
+        <span className="text-[10px] font-mono-num text-slate-500">
+          Space Play · R Rewind · ←/→ ±5s · F Fog · C Clash
         </span>
       </div>
     </div>

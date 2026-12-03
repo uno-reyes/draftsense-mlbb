@@ -190,6 +190,121 @@ export interface MinionDot {
   y: number;
 }
 
+export interface TurretState {
+  id: string;
+  side: TeamSide;
+  lane: 'EXP' | 'Mid' | 'Gold';
+  tier: 1 | 2 | 3;
+  label: string;
+  x: number;
+  y: number;
+  standing: boolean;
+  hpPct: number;
+}
+
+export interface AmbushBushZone {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+  label: string;
+  dangerPct: number; // 0-100 likelihood of unseen enemy ambush
+  likelyAmbushers: string[];
+  isVisibleToAlly: boolean;
+}
+
+export interface WhatIfWaypoint {
+  timeSec: number;
+  x: number;
+  y: number;
+}
+
+export interface WhatIfBranchComparison {
+  active: boolean;
+  heroKey: string;
+  heroName: string;
+  startSec: number;
+  endSec: number;
+  waypointCount: number;
+  originalGold: number;
+  branchGold: number;
+  goldSwing: number;
+  expSwing: number;
+  winProbDelta: number; // percentage point swing for ally side
+  originalRiskPct: number;
+  branchRiskPct: number;
+  tradeCallout: string;
+  verdict: 'better' | 'risky' | 'even';
+  summary: string;
+  originalPath: MapCoordinate[];
+  branchPath: MapCoordinate[];
+}
+
+export interface ClashParticipant {
+  key: string;
+  side: TeamSide;
+  lane: Lane;
+  name: string;
+  hero: Hero | null;
+  level: number;
+  gold: number;
+  itemsCompleted: number;
+  battleSpell: string;
+  arrivalSec: number; // 0 = already in clash radius
+  effectivePower: number;
+  hasAntiHeal: boolean;
+}
+
+export interface RetributionDuelInfo {
+  objectiveName: string;
+  blueJungler: string;
+  blueLevel: number;
+  blueRetriDmg: number;
+  redJungler: string;
+  redLevel: number;
+  redRetriDmg: number;
+  blueSmiteWinPct: number;
+}
+
+export interface ClashSimulationResult {
+  center: MapCoordinate;
+  radius: number;
+  locationLabel: string;
+  timeSec: number;
+  blueWinPct: number;
+  redWinPct: number;
+  expectedBlueSurvivors: number;
+  expectedRedSurvivors: number;
+  estimatedTtkSec: number;
+  priorityTarget: {
+    side: TeamSide;
+    name: string;
+    lane: Lane;
+    ttkSec: number;
+  } | null;
+  retributionDuel: RetributionDuelInfo | null;
+  keySpellSwing: string;
+  antiHealNote: string;
+  ambushBonusSide: TeamSide | null;
+  turretSupportSide: TeamSide | null;
+  call: 'ENGAGE' | 'CONTEST' | 'DISENGAGE' | 'TRADE_CROSSMAP';
+  callHeadline: string;
+  tacticalBreakdown: string;
+  blueParticipants: ClashParticipant[];
+  redParticipants: ClashParticipant[];
+}
+
+export interface InitialStrategySimState {
+  mapVariant?: MapVariantId;
+  turretStance?: TurretStance;
+  strategyId?: HistoricalStrategyId | null;
+  enemyMentality?: EnemyMentality;
+  timeSec?: number;
+  fogOfWar?: boolean;
+  whatIfHeroKey?: string | null;
+  whatIfWaypoints?: WhatIfWaypoint[];
+}
+
 export interface SimHeroState {
   key: string;
   side: TeamSide;
@@ -197,6 +312,9 @@ export interface SimHeroState {
   hero: Hero | null;
   isUserHero: boolean;
   isDragged: boolean;
+  isBranchControlled?: boolean;
+  visibleToAlly: boolean;
+  battleSpell: string;
   x: number;
   y: number;
   from: MapCoordinate;
@@ -241,12 +359,15 @@ export interface SimulationSnapshot {
   activeFrame: StrategyEventFrame;
   creeps: CreepCampState[];
   minions: MinionDot[];
+  turrets: TurretState[];
+  ambushZones: AmbushBushZone[];
   heroes: SimHeroState[];
   blueTotalGold: number;
   redTotalGold: number;
   blueTotalExp: number;
   redTotalExp: number;
   feedback: ExperimentalFeedback;
+  whatIfComparison: WhatIfBranchComparison | null;
 }
 
 export type PickOrder = 1 | 2 | 3 | 4 | 5;

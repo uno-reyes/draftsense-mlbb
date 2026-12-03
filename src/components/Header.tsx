@@ -1,8 +1,10 @@
 import React from 'react';
 import {
   ArrowLeftRight,
+  Check,
   Clock,
   Layers,
+  Link2,
   Map as MapIcon,
   RotateCcw,
   Settings,
@@ -26,6 +28,8 @@ interface HeaderProps {
   onQuickFill: () => void;
   onSwapSides: () => void;
   onReset: () => void;
+  onShareDraft: () => void;
+  shareCopied: boolean;
   onOpenAISettings: () => void;
   hasGeminiKey: boolean;
   lastUpdated: string;
@@ -44,6 +48,8 @@ export const Header: React.FC<HeaderProps> = ({
   onQuickFill,
   onSwapSides,
   onReset,
+  onShareDraft,
+  shareCopied,
   onOpenAISettings,
   hasGeminiKey,
   lastUpdated,
@@ -205,6 +211,20 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             {/* Utility buttons */}
+            <button
+              type="button"
+              onClick={onShareDraft}
+              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                shareCopied
+                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
+                  : 'bg-[#121826] border-slate-700/80 text-slate-300 hover:text-[#00E5FF] hover:border-[#00E5FF]/40'
+              }`}
+              title={shareCopied ? 'Shareable link copied!' : 'Copy shareable draft link'}
+              aria-label="Copy shareable draft link"
+            >
+              {shareCopied ? <Check className="w-4 h-4" /> : <Link2 className="w-4 h-4" />}
+            </button>
+
             <button
               type="button"
               onClick={onSwapSides}

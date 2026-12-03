@@ -14,12 +14,17 @@ import type {
   DeepCoachResponse,
   DraftSlot,
   Hero,
+  InitialStrategySimState,
   Lane,
   MetaDataset,
   PickOrder,
   RankBracket,
   TeamSide,
 } from './types/draft';
+import {
+  buildPlaybookShareUrl,
+  decodePlaybookShareParam,
+} from './utils/playbookShare';
 import {
   getDraftSequence,
   LANES,
@@ -176,12 +181,41 @@ export function App() {
   const [deepCoach, setDeepCoach] = useState<DeepCoachResponse | null>(null);
   const [deepCoachLoading, setDeepCoachLoading] = useState(false);
   const [deepCoachNotice, setDeepCoachNotice] = useState<string | null>(null);
+  const [sharedSimState, setSharedSimState] =
+    useState<InitialStrategySimState | null>(null);
+  const [headerShareCopied, setHeaderShareCopied] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     loadMetaDataset()
       .then((data) => {
-        if (mounted) setDataset(data);
+        if (!mounted) return;
+        // Hydrate full Draft + Strategy Playbook state from ?p=... share link if present
+        if (typeof window !== 'undefined') {
+          const shareParam = new URLSearchParams(window.location.search).get('p');
+          if (shareParam) {
+            const loadedMap = new Map(data.heroes.map((h) => [h.id, h]));
+            const decoded = decodePlaybookShareParam(shareParam, loadedMap);
+            if (decoded) {
+              setAppMode(decoded.appMode);
+              setBracket(decoded.bracket);
+              setBanMode(decoded.banMode);
+              setBlueSlots(decoded.blueSlots);
+              setRedSlots(decoded.redSlots);
+              setBlueBans(decoded.blueBans);
+              setRedBans(decoded.redBans);
+              setMySide(decoded.mySide);
+              setMyPickOrder(decoded.myPickOrder);
+              setMyLane(decoded.myLane);
+              setActiveTarget(null);
+              setActivePresetLabel('Shared Playbook');
+              if (decoded.sim) {
+                setSharedSimState(decoded.sim);
+              }
+            }
+          }
+        }
+        setDataset(data);
       })
       .catch((err) => {
         if (mounted) {
@@ -647,6 +681,63 @@ export function App() {
     );
   }
 
+  const handleCopyShareLink = async (
+    simOverride?: InitialStrategySimState
+  ): Promise<boolean> => {
+    const shareUrl = buildPlaybookShareUrl({
+      appMode: simOverride ? 'strategy' : appMode,
+      bracket,
+      banMode,
+      blueSlots,
+      redSlots,
+      blueBans,
+      redBans,
+      mySide,
+      myPickOrder,
+      myLane,
+      sim: simOverride ?? sharedSimState ?? undefined,
+    });
+
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.replaceState(null, '', shareUrl);
+      } catch {
+        // Ignore history restrictions in embedded previews
+      }
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        return true;
+      }
+    } catch {
+      // Fallback below
+    }
+
+    try {
+      const input = document.createElement('textarea');
+      input.value = shareUrl;
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      input.remove();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleHeaderShare = async () => {
+    const ok = await handleCopyShareLink();
+    if (ok) {
+      setHeaderShareCopied(true);
+      window.setTimeout(() => setHeaderShareCopied(false), 2200);
+    }
+  };
+
   const hasAnyPicks = analysis.blueHeroCount + analysis.redHeroCount > 0;
 
   return (
@@ -669,6 +760,8 @@ export function App() {
         onQuickFill={handleQuickFill}
         onSwapSides={handleSwapSides}
         onReset={handleReset}
+        onShareDraft={handleHeaderShare}
+        shareCopied={headerShareCopied}
         onOpenAISettings={() => setAiModalOpen(true)}
         hasGeminiKey={hasGeminiKey}
         lastUpdated={dataset.lastUpdated}
@@ -760,7 +853,9 @@ export function App() {
               allySide={mySide}
               userSlotIndex={myPickOrder - 1}
               blueWinProb={analysis.blueWinProb}
+              initialSimState={sharedSimState}
               onQuickFill={handleQuickFill}
+              onCopyShareLink={handleCopyShareLink}
             />
           </Suspense>
         ) : appMode === 'soloq' ? (
