@@ -28,6 +28,7 @@ interface TacticalMapBoardProps {
   showAllyArrows: boolean;
   showEnemyArrows: boolean;
   showSightRanges: boolean;
+  showSkillRanges?: boolean;
   fogOfWar: boolean;
   showAmbushHeatmap: boolean;
   showCreeps: boolean;
@@ -282,6 +283,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
   showAllyArrows,
   showEnemyArrows,
   showSightRanges,
+  showSkillRanges = true,
   fogOfWar,
   showAmbushHeatmap,
   showCreeps,
@@ -804,7 +806,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </g>
         )}
 
-        {/* ALL 18 AUTHENTIC LAND OF DAWN CREEPS WITH DISTINCT SILHOUETTE ICONS (Bear, Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord) */}
+        {/* ALL 16 AUTHENTIC SANCTUM ISLAND CREEPS WITH DISTINCT SILHOUETTE ICONS (Bear, Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord) */}
         {showCreeps &&
           snapshot.creeps.map((c) => {
             const vis = creepVisual(c);
@@ -1117,36 +1119,101 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             );
           })}
 
-        {/* Selected Hero Skill / Engage Threat Range Envelope */}
-        {selectedPlacementKey &&
+        {/* Dual Skill Poke + Effective Engage / Flicker Reach Rings */}
+        {showSkillRanges &&
           (() => {
-            const sel = snapshot.heroes.find((h) => h.key === selectedPlacementKey);
-            if (!sel) return null;
-            const isAlly = sel.side === allySide;
-            if (fogOfWar && !isAlly && !sel.visibleToAlly) return null;
-            const stroke = sel.isUserHero ? '#F5B700' : isAlly ? '#00E5FF' : '#FF2A5F';
+            const targetKey = activeDraggedHero?.key ?? selectedPlacementKey;
+            const sel = targetKey
+              ? snapshot.heroes.find((h) => h.key === targetKey) ?? null
+              : null;
+            const enemyThreatRings =
+              !sel && clashResult
+                ? snapshot.heroes
+                    .filter(
+                      (h) =>
+                        h.side !== allySide &&
+                        (!fogOfWar || h.visibleToAlly) &&
+                        Math.hypot(h.x - clashResult.center.x, h.y - clashResult.center.y) <= 270
+                    )
+                    .slice(0, 2)
+                : [];
+
             return (
               <g pointerEvents="none">
-                <circle
-                  cx={sel.x}
-                  cy={sel.y}
-                  r={sel.skillRangeRadius}
-                  fill={stroke}
-                  fillOpacity="0.06"
-                  stroke={stroke}
-                  strokeWidth="1.8"
-                  strokeDasharray="3 5"
-                  opacity="0.85"
-                />
-                <text
-                  x={sel.x}
-                  y={sel.y + sel.skillRangeRadius - 6}
-                  textAnchor="middle"
-                  fill={stroke}
-                  className="text-[9px] font-mono font-bold uppercase opacity-85"
-                >
-                  SKILL / ENGAGE RANGE
-                </text>
+                {sel &&
+                  !(fogOfWar && sel.side !== allySide && !sel.visibleToAlly) &&
+                  (() => {
+                    const isAlly = sel.side === allySide;
+                    const stroke = sel.isUserHero
+                      ? '#F5B700'
+                      : isAlly
+                        ? '#00E5FF'
+                        : '#FF2A5F';
+                    const pokeR = sel.skillRangeRadius;
+                    const engageR = sel.engageRangeRadius ?? sel.skillRangeRadius;
+                    const outerR = Math.max(pokeR, engageR);
+                    const innerR = Math.min(pokeR, engageR);
+                    const showDual = outerR - innerR >= 16;
+                    const outerIsEngage = engageR >= pokeR;
+
+                    return (
+                      <g>
+                        <circle
+                          cx={sel.x}
+                          cy={sel.y}
+                          r={outerR}
+                          fill={stroke}
+                          fillOpacity="0.055"
+                          stroke={stroke}
+                          strokeWidth="1.9"
+                          strokeDasharray="6 5"
+                          opacity="0.88"
+                        />
+                        {showDual && (
+                          <circle
+                            cx={sel.x}
+                            cy={sel.y}
+                            r={innerR}
+                            fill={stroke}
+                            fillOpacity="0.04"
+                            stroke={stroke}
+                            strokeWidth="1.4"
+                            strokeDasharray="2 4"
+                            opacity="0.72"
+                          />
+                        )}
+                        <text
+                          x={sel.x}
+                          y={Math.min(982, sel.y + outerR - 6)}
+                          textAnchor="middle"
+                          fill={stroke}
+                          className="text-[9px] font-mono font-extrabold uppercase opacity-90"
+                        >
+                          {showDual
+                            ? `${outerIsEngage ? 'ENGAGE' : 'POKE'} ${outerR}u · ${outerIsEngage ? 'POKE' : 'ENGAGE'} ${innerR}u`
+                            : `SKILL / ENGAGE ${outerR}u`}
+                        </text>
+                      </g>
+                    );
+                  })()}
+
+                {enemyThreatRings.map((eh) => {
+                  const eR = eh.engageRangeRadius ?? eh.skillRangeRadius;
+                  return (
+                    <circle
+                      key={`threat-ring-${eh.key}`}
+                      cx={eh.x}
+                      cy={eh.y}
+                      r={eR}
+                      fill="#FF2A5F"
+                      fillOpacity="0.035"
+                      stroke="#FF2A5F"
+                      strokeWidth="1.35"
+                      strokeDasharray="5 6"
+                      opacity="0.58"
+                    />
+                  );
+                })}
               </g>
             );
           })()}
@@ -1475,7 +1542,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               }
             >
               <title>
-                {`${h.hero ? h.hero.name : h.lane} (${h.side.toUpperCase()} ${h.lane}) · Lv.${h.level} · ${h.gold}g · ${h.movement.effectiveMs} MS (${h.movement.kitNote})`}
+                {`${h.hero ? h.hero.name : h.lane} (${h.side.toUpperCase()} ${h.lane}) · Lv.${h.level} · ${h.gold}g · ${h.movement.effectiveMs} MS (${h.movement.kitNote}) · Poke ${h.skillRangeRadius}u / Engage ${h.engageRangeRadius ?? h.skillRangeRadius}u${h.combat ? ` · Combo: ${h.combat.signatureCombo}` : ''}`}
               </title>
 
               {/* Outer selection / controlled / autonomous halo */}

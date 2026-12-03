@@ -2,6 +2,7 @@ import type {
   AmbushBushZone,
   AutonomousHappening,
   ClashParticipant,
+  ClashScenarioOutcome,
   ClashSimulationResult,
   CreepCampState,
   CreepIconKind,
@@ -32,6 +33,11 @@ import type {
 import { clamp } from './draftCalculator';
 import { estimateHeroMovementProfile } from './movementSpeed';
 import { estimateJungleClearSec } from './predictionEngine';
+import {
+  classifySanctumTerrain,
+  detectTeamSkillCombos,
+  getHeroCombatProfile,
+} from './combatMechanics';
 
 export const MAX_MATCH_TIME_SEC = 1080; // 18:00 full match simulation
 
@@ -2039,7 +2045,18 @@ export function computeSimulationSnapshot(params: {
       KEY_ACTIVE_ITEMS.find((itemName) => liveItems.includes(itemName)) ?? null;
 
     const flags: HeroScenarioFlags = heroFlags[key] ?? {};
-    const skillRangeRadius = estimateSkillRangeRadius(p.hero, battleSpell, flags);
+    const combat = getHeroCombatProfile(p.hero, {
+      battleSpell,
+      spellReady: !flags.spellDown,
+      ultReady: !flags.ultDown,
+      level,
+      liveItems,
+    });
+    const skillRangeRadius = Math.max(
+      combat.pokeRangeUnits,
+      estimateSkillRangeRadius(p.hero, battleSpell, flags)
+    );
+    const engageRangeRadius = combat.engageRangeUnits;
 
     const movement = estimateHeroMovementProfile({
       hero: p.hero,
@@ -2067,6 +2084,8 @@ export function computeSimulationSnapshot(params: {
       liveItems,
       keyItemActive,
       skillRangeRadius,
+      engageRangeRadius,
+      combat,
       scenarioFlags: flags,
       jungleLv4Sec,
       x: pos.x,
@@ -2224,7 +2243,7 @@ export function computeSimulationSnapshot(params: {
     subject.expToNextPct = expEcon.expToNextPct;
     subject.itemsCompleted = expEcon.itemsCompleted;
 
-    // Factor subject's live survival items & spell readiness into gank risk!
+    // Factor subject's live survival items, spell readiness, enemy SKILL ENGAGE RANGES & MS chase speed!
     const survivalRelief =
       (subject.keyItemActive &&
       ['Wind of Nature', 'Winter Crown', 'Immortality'].includes(subject.keyItemActive) &&
@@ -2232,20 +2251,69 @@ export function computeSimulationSnapshot(params: {
         ? -14
         : 0) + (subject.scenarioFlags.spellDown ? 15 : 0);
 
+    // Check which enemies can INSTANTLY reach subject via their real Engage Range (incl. Flicker/Ult/Hook)
+    const oppHeroes = baseHeroes.filter((e) => e.side === oppSide);
+    const enemiesInEngageReach = oppHeroes.filter((e) => {
+      const dist = Math.hypot(e.x - subject.x, e.y - subject.y);
+      const reach = e.engageRangeRadius ?? e.skillRangeRadius;
+      return dist <= reach;
+    });
+    const inEnemyEngageRangeOf = enemiesInEngageReach.map((e) => {
+      const name = e.hero ? e.hero.name : e.lane;
+      const reach = e.engageRangeRadius ?? e.skillRangeRadius;
+      const ccLabel = e.combat?.ccType === 'Suppress' ? 'Suppress' : e.battleSpell === 'Flicker' && !e.scenarioFlags.spellDown ? 'Flicker' : 'Engage';
+      return `${name} (${ccLabel} ${reach}u)`;
+    });
+    const suppressThreatBonus = enemiesInEngageReach.some((e) => e.combat?.ccType === 'Suppress')
+      ? 10
+      : 0;
+    const engageRangeThreat = Math.min(28, enemiesInEngageReach.length * 11) + suppressThreatBonus;
+
+    // Movement Speed Chase vs Escape Odds against fastest nearby enemy
+    const fastestPursuer = [...nearbyEnemies].sort(
+      (a, b) => b.movement.effectiveMs - a.movement.effectiveMs
+    )[0];
+    let escapeOddsPct = 82;
+    let msChaseSummary = `Safe spacing (${subject.movement.effectiveMs} MS) — no enemy inside chase range.`;
+    if (fastestPursuer) {
+      const msGap = subject.movement.effectiveMs - fastestPursuer.movement.effectiveMs;
+      const wallEdge =
+        (subject.movement.wallIgnore ? 12 : 0) -
+        (fastestPursuer.movement.wallIgnore ? 12 : 0);
+      const spellEdge =
+        !subject.scenarioFlags.spellDown &&
+        ['Flicker', 'Sprint', 'Purify'].includes(subject.battleSpell)
+          ? 14
+          : -10;
+      escapeOddsPct = clamp(
+        Math.round(58 + msGap * 0.22 + wallEdge + spellEdge - enemiesInEngageReach.length * 14),
+        8,
+        95
+      );
+      const pName = fastestPursuer.hero ? fastestPursuer.hero.name : fastestPursuer.lane;
+      msChaseSummary =
+        msGap >= 20
+          ? `Can outrun/kite ${pName} (+${msGap} MS · ${escapeOddsPct}% escape)`
+          : msGap <= -20
+            ? `Out-sped by ${pName} (${msGap} MS gap · ${escapeOddsPct}% escape)`
+            : `Even foot speed vs ${pName} (${subject.movement.effectiveMs} vs ${fastestPursuer.movement.effectiveMs} MS · ${escapeOddsPct}% escape)`;
+    }
+
     const gankRiskPct = isSpotted
       ? clamp(
           Math.round(
-            (24 +
-              nearbyEnemies.length * 19 +
+            (22 +
+              nearbyEnemies.length * 16 +
+              engageRangeThreat +
               (nearEnemyTower ? 18 : 0) -
               nearbyAllies.length * 14 +
               survivalRelief) *
               aggro
           ),
           8,
-          96
+          98
         )
-      : clamp(Math.round(10 + nearbyEnemies.length * 6), 5, 38);
+      : clamp(Math.round(10 + nearbyEnemies.length * 6 + enemiesInEngageReach.length * 5), 5, 44);
 
     const ambushOpportunityPct =
       !isSpotted && inBush
@@ -2254,10 +2322,11 @@ export function computeSimulationSnapshot(params: {
               52 +
                 nearbyEnemies.length * 14 +
                 nearbyAllies.length * 8 +
+                (subject.combat && subject.combat.comboBurstSec <= 1.4 ? 8 : 0) +
                 (mapVariant === 'dangerous_grass' ? 12 : 0)
             ),
             25,
-            94
+            96
           )
         : isSpotted
           ? 14
@@ -2274,11 +2343,13 @@ export function computeSimulationSnapshot(params: {
     const subjectName = subject.hero ? subject.hero.name : subject.lane;
     let tacticalVerdict = '';
     if (!isSpotted && inBush) {
-      tacticalVerdict = `${subjectName} (${subject.movement.effectiveMs} MS) hidden in bush (${ambushOpportunityPct}% First-Strike edge, ${gankRiskPct}% risk).`;
-    } else if (isSpotted && gankRiskPct >= 65) {
-      tacticalVerdict = `High Danger (${gankRiskPct}% Collapse Risk)! ${subjectName} spotted by ${spottedBy.join(
-        ', '
-      )}${subject.scenarioFlags.spellDown ? ` with ${subject.battleSpell} DOWN` : ''} — autonomous enemies are converging.`;
+      tacticalVerdict = `${subjectName} (${subject.movement.effectiveMs} MS · ${subject.engageRangeRadius ?? subject.skillRangeRadius}u reach) hidden in bush (${ambushOpportunityPct}% First-Strike edge).`;
+    } else if (isSpotted && (gankRiskPct >= 65 || enemiesInEngageReach.length > 0)) {
+      tacticalVerdict = `High Danger (${gankRiskPct}% Risk)! ${subjectName} ${
+        inEnemyEngageRangeOf.length > 0
+          ? `inside ${inEnemyEngageRangeOf.slice(0, 2).join(', ')} reach`
+          : `spotted by ${spottedBy.join(', ')}`
+      }${subject.scenarioFlags.spellDown ? ` with ${subject.battleSpell} DOWN` : ''} — ${msChaseSummary}.`;
     } else if (nearObjective) {
       tacticalVerdict = `${subjectName} controls ${nearObjective.shortLabel} angle (+${Math.max(
         0,
@@ -2290,7 +2361,7 @@ export function computeSimulationSnapshot(params: {
       }`;
     } else {
       tacticalVerdict = isSpotted
-        ? `${subjectName} visible to ${spottedBy.join(', ')} (${gankRiskPct}% risk). Check autonomous reactions below.`
+        ? `${subjectName} visible to ${spottedBy.join(', ')} (${gankRiskPct}% risk). ${msChaseSummary}`
         : `${subjectName} hidden in Fog of War (${gankRiskPct}% risk, ${subject.movement.effectiveMs} MS) — prime flank angle.`;
     }
 
@@ -2307,6 +2378,9 @@ export function computeSimulationSnapshot(params: {
       enemyMentalitySummary:
         ENEMY_MENTALITY_META.find((m) => m.id === enemyMentality)?.description ?? '',
       tacticalVerdict,
+      inEnemyEngageRangeOf,
+      msChaseSummary,
+      escapeOddsPct,
       reactiveAgents: happenings.slice(0, 6).map((h) => ({
         heroName: h.heroName,
         side: h.side,
@@ -2415,10 +2489,21 @@ export function simulateClashAtPoint(params: {
   const baseReinforcementRadius = 395;
   const mins = snapshot.timeSec / 60;
 
+  const turtlePit = flipMapCoord(TURTLE_PIT_BASE, snapshot.flippedLanes);
+  const lordPit = flipMapCoord(LORD_PIT_BASE, snapshot.flippedLanes);
+  const { terrainType, terrainNote } = classifySanctumTerrain(
+    center,
+    snapshot.turrets,
+    turtlePit,
+    lordPit
+  );
+
   const inClashReach = (h: SimHeroState): boolean => {
     const dist = Math.hypot(h.x - center.x, h.y - center.y);
+    const pokeExt = (h.combat?.pokeRangeUnits ?? 120) >= 195 ? 70 : 0;
     const reach =
       baseReinforcementRadius +
+      pokeExt +
       (h.movement.globalReach && !h.scenarioFlags.ultDown ? 290 : 0) +
       (h.movement.wallIgnore ? 65 : 0);
     return dist <= reach;
@@ -2431,16 +2516,30 @@ export function simulateClashAtPoint(params: {
     const dist = Math.hypot(h.x - center.x, h.y - center.y);
     if (!inClashReach(h)) return null;
 
+    const combat =
+      h.combat ??
+      getHeroCombatProfile(h.hero, {
+        battleSpell: h.battleSpell,
+        spellReady: !h.scenarioFlags.spellDown,
+        ultReady: !h.scenarioFlags.ultDown,
+        level: h.level,
+        liveItems: h.liveItems,
+      });
+
+    // Long-range artillery (Pharsa/Novaria/Yve/Xavier/Granger/Beatrix/Layla) contributes with 0.0s ETA from outside core engageRadius!
+    const rangedContribution =
+      dist > engageRadius && dist <= engageRadius + combat.pokeRangeUnits * 0.55 && combat.pokeRangeUnits >= 180;
+
     const speedPerSec = h.movement.mapUnitsPerSec;
     const rawEta =
-      dist <= engageRadius
+      dist <= engageRadius || rangedContribution
         ? 0
         : h.movement.globalReach && !h.scenarioFlags.ultDown && dist > 320
-          ? 2.2
+          ? 2.0
           : (dist - engageRadius) / Math.max(36, speedPerSec);
 
     const arrivalSec =
-      dist <= engageRadius ? 0 : Number(clamp(rawEta, 0.5, 4.8).toFixed(1));
+      dist <= engageRadius || rangedContribution ? 0 : Number(clamp(rawEta, 0.5, 4.8).toFixed(1));
 
     const spikes = h.hero?.powerSpikes ?? { early: 72, mid: 75, late: 75 };
     const phaseWeight =
@@ -2448,6 +2547,18 @@ export function simulateClashAtPoint(params: {
 
     const levelPower = 52 + h.level * 6.8 + (h.level >= 4 ? 14 : 0);
     const itemPower = h.itemsCompleted * 15 + (h.gold / 1000) * 2.4;
+
+    // Terrain synergy bonus tailored to exact Sanctum Island terrain at `center`
+    let terrainBonus = 0;
+    if (terrainType === 'Pit Choke' && (combat.preferredTerrain === 'Tight-Choke' || combat.comboRoles.includes('AoE-Setter') || combat.comboRoles.includes('AoE-Followup'))) {
+      terrainBonus = 14;
+    } else if (terrainType === 'Jungle Corridor' && (combat.preferredTerrain === 'Wall-Dense' || combat.preferredTerrain === 'Bush-Ambush' || combat.comboRoles.includes('Wall-Combo') || h.movement.wallIgnore)) {
+      terrainBonus = 15;
+    } else if (terrainType === 'Open Lane / River' && (combat.rangeTier === 'Artillery' || combat.preferredTerrain === 'Open-Lane' || h.movement.effectiveMs >= 430)) {
+      terrainBonus = 12;
+    } else if (terrainType === 'Turret Siege' && (combat.rangeTier === 'Artillery' || combat.rangeTier === 'Long-Range')) {
+      terrainBonus = 11;
+    }
 
     // Live item passive bonuses evaluated directly against actual enemy lineup in this clash!
     let liveItemBonus = 0;
@@ -2483,6 +2594,10 @@ export function simulateClashAtPoint(params: {
         if (!opp.hero) continue;
         if (h.hero.strongAgainst.includes(opp.hero.id)) counterMod += 8.5;
         if (h.hero.weakAgainst.includes(opp.hero.id)) counterMod -= 7.5;
+        // Suppress beats untargetable hyper-mobility even in clash!
+        if (combat.ccType === 'Suppress' && opp.combat?.hasUntargetable && !h.scenarioFlags.ultDown) {
+          counterMod += 9;
+        }
       }
     }
 
@@ -2500,7 +2615,7 @@ export function simulateClashAtPoint(params: {
     );
 
     const rawPower =
-      (levelPower + itemPower + liveItemBonus + phaseWeight * 0.45 + counterMod) *
+      (levelPower + itemPower + liveItemBonus + terrainBonus + phaseWeight * 0.45 + counterMod) *
       arrivalFactor *
       ultFactor *
       spellFactor;
@@ -2523,6 +2638,10 @@ export function simulateClashAtPoint(params: {
       ultReady: !h.scenarioFlags.ultDown,
       spellReady: !h.scenarioFlags.spellDown,
       keyItemReady,
+      pokeRangeUnits: combat.pokeRangeUnits,
+      engageRangeUnits: combat.engageRangeUnits,
+      rangedContribution,
+      signatureCombo: combat.signatureCombo,
     };
   };
 
@@ -2545,6 +2664,123 @@ export function simulateClashAtPoint(params: {
 
   let bluePower = blueParticipants.reduce((s, p) => s + p.effectivePower, 0);
   let redPower = redParticipants.reduce((s, p) => s + p.effectivePower, 0);
+
+  // Detect live multi-hero team skill combos among heroes actually in this clash!
+  const blueComboInput = blueParticipants
+    .filter((p): p is ClashParticipant & { hero: Hero } => p.hero !== null)
+    .map((p) => ({
+      hero: p.hero,
+      ultReady: p.ultReady,
+      spellReady: p.spellReady,
+      battleSpell: p.battleSpell,
+    }));
+  const redComboInput = redParticipants
+    .filter((p): p is ClashParticipant & { hero: Hero } => p.hero !== null)
+    .map((p) => ({
+      hero: p.hero,
+      ultReady: p.ultReady,
+      spellReady: p.spellReady,
+      battleSpell: p.battleSpell,
+    }));
+
+  const activeBlueCombos = detectTeamSkillCombos(blueComboInput, redComboInput, 'blue');
+  const activeRedCombos = detectTeamSkillCombos(redComboInput, blueComboInput, 'red');
+
+  const comboPowerForSide = (combos: typeof activeBlueCombos): number =>
+    combos.reduce((sum, c) => {
+      if (!c.activeNow) return sum;
+      let val = Math.max(8, (c.synergyStrength - 45) * 0.85);
+      if (terrainType === 'Pit Choke' && c.id.endsWith('-wombo')) val *= 1.25;
+      else if (terrainType === 'Jungle Corridor' && c.id.endsWith('-wall-trap')) val *= 1.25;
+      else if (terrainType === 'Turret Siege' && c.id.endsWith('-artillery')) val *= 1.22;
+      return sum + val;
+    }, 0);
+
+  bluePower += comboPowerForSide(activeBlueCombos);
+  redPower += comboPowerForSide(activeRedCombos);
+
+  // Skill Range / Artillery Out-Range & Movement Speed Chase/Kite Power Modifiers
+  const blueAvgPoke =
+    blueParticipants.length > 0
+      ? Math.round(
+          blueParticipants.reduce((s, p) => s + (p.pokeRangeUnits ?? 125), 0) /
+            blueParticipants.length
+        )
+      : 0;
+  const redAvgPoke =
+    redParticipants.length > 0
+      ? Math.round(
+          redParticipants.reduce((s, p) => s + (p.pokeRangeUnits ?? 125), 0) /
+            redParticipants.length
+        )
+      : 0;
+  const blueAvgEngage =
+    blueParticipants.length > 0
+      ? Math.round(
+          blueParticipants.reduce((s, p) => s + (p.engageRangeUnits ?? 135), 0) /
+            blueParticipants.length
+        )
+      : 0;
+  const redAvgEngage =
+    redParticipants.length > 0
+      ? Math.round(
+          redParticipants.reduce((s, p) => s + (p.engageRangeUnits ?? 135), 0) /
+            redParticipants.length
+        )
+      : 0;
+  const blueAvgMs =
+    blueParticipants.length > 0
+      ? Math.round(
+          blueParticipants.reduce((s, p) => s + p.effectiveMs, 0) /
+            blueParticipants.length
+        )
+      : 0;
+  const redAvgMs =
+    redParticipants.length > 0
+      ? Math.round(
+          redParticipants.reduce((s, p) => s + p.effectiveMs, 0) /
+            redParticipants.length
+        )
+      : 0;
+
+  let rangeEdgeNote = `Even skill reach (Blue ${blueAvgPoke}u vs Red ${redAvgPoke}u poke) — engage execution decides.`;
+  let speedEdgeNote = `Even combat mobility (Blue ${blueAvgMs} vs Red ${redAvgMs} eff. MS).`;
+
+  if (blueParticipants.length > 0 && redParticipants.length > 0) {
+    const pokeDiff = blueAvgPoke - redAvgPoke;
+    const rangeTerrainMult =
+      terrainType === 'Open Lane / River' || terrainType === 'Turret Siege' ? 1.25 : 0.9;
+    const rangePowerDelta = clamp(pokeDiff * 0.32 * rangeTerrainMult, -24, 24);
+    if (rangePowerDelta > 0) bluePower += rangePowerDelta;
+    else redPower += Math.abs(rangePowerDelta);
+
+    const rangedHelpersBlue = blueParticipants.filter((p) => p.rangedContribution).length;
+    const rangedHelpersRed = redParticipants.filter((p) => p.rangedContribution).length;
+
+    if (pokeDiff >= 18) {
+      rangeEdgeNote = `Blue out-ranges Red (${blueAvgPoke}u vs ${redAvgPoke}u poke${
+        rangedHelpersBlue > 0 ? `, ${rangedHelpersBlue} artillery zoning outside pit` : ''
+      }) — chip 3–4s before hard-engaging.`;
+    } else if (pokeDiff <= -18) {
+      rangeEdgeNote = `Red out-ranges Blue (${redAvgPoke}u vs ${blueAvgPoke}u poke${
+        rangedHelpersRed > 0 ? `, ${rangedHelpersRed} artillery zoning outside pit` : ''
+      }) — force instant flank/Flicker engage (${blueAvgEngage}u reach) instead of eating poke.`;
+    } else if (Math.abs(blueAvgEngage - redAvgEngage) >= 20) {
+      const engSide = blueAvgEngage > redAvgEngage ? 'Blue' : 'Red';
+      rangeEdgeNote = `${engSide} holds longer hard-engage reach (Blue ${blueAvgEngage}u vs Red ${redAvgEngage}u) — first-strike initiation favors ${engSide}.`;
+    }
+
+    const msDiff = blueAvgMs - redAvgMs;
+    const msPowerDelta = clamp(msDiff * 0.24, -20, 20);
+    if (msPowerDelta > 0) bluePower += msPowerDelta;
+    else redPower += Math.abs(msPowerDelta);
+
+    if (msDiff >= 18) {
+      speedEdgeNote = `Blue MS tempo edge (${blueAvgMs} vs ${redAvgMs} eff. MS) — superior chase-down, kiting, and flank arrival speed.`;
+    } else if (msDiff <= -18) {
+      speedEdgeNote = `Red MS tempo edge (${redAvgMs} vs ${blueAvgMs} eff. MS) — hard to escape if Blue overcommits without hard CC.`;
+    }
+  }
 
   const blueCC = blueParticipants.reduce(
     (s, p) => s + (p.hero?.attributes.cc ?? 55) * (p.ultReady ? 1 : 0.65),
@@ -2780,6 +3016,107 @@ export function simulateClashAtPoint(params: {
   const allyCount = allyParticipants.length;
   const enemyCount = enemyParticipants.length;
 
+  // 4-Scenario Clash Outcome Matrix (Standard Front-to-Back, Allied Ambush, Enemy Ambush, 4s Poke & Kite)
+  const allyPower = allySide === 'blue' ? bluePower : redPower;
+  const enemyPower = allySide === 'blue' ? redPower : bluePower;
+  const allyCombos = allySide === 'blue' ? activeBlueCombos : activeRedCombos;
+  const enemyCombos = allySide === 'blue' ? activeRedCombos : activeBlueCombos;
+  const activeAllyComboCount = allyCombos.filter((c) => c.activeNow).length;
+  const activeEnemyComboCount = enemyCombos.filter((c) => c.activeNow).length;
+  const allyAvgPoke = allySide === 'blue' ? blueAvgPoke : redAvgPoke;
+  const enemyAvgPoke = allySide === 'blue' ? redAvgPoke : blueAvgPoke;
+  const allyAvgMs = allySide === 'blue' ? blueAvgMs : redAvgMs;
+  const enemyAvgMs = allySide === 'blue' ? redAvgMs : blueAvgMs;
+
+  const winPctForPowers = (aP: number, eP: number): number => {
+    if (allyCount === 0 && enemyCount > 0) return 6;
+    if (enemyCount === 0 && allyCount > 0) return 94;
+    if (aP + eP <= 0) return 50;
+    const diff = (aP - eP) / Math.max(180, (aP + eP) * 0.5);
+    return clamp(Math.round(100 / (1 + Math.exp(-3.1 * diff))), 5, 95);
+  };
+
+  const allyAmbushPct =
+    allyCount === 0
+      ? 6
+      : enemyCount === 0
+        ? 95
+        : clamp(
+            Math.max(
+              allyWinPct + 3,
+              winPctForPowers(
+                allyPower * (1.15 + activeAllyComboCount * 0.045),
+                enemyPower * 0.96
+              )
+            ),
+            6,
+            95
+          );
+  const enemyAmbushPct =
+    enemyCount === 0
+      ? 94
+      : allyCount === 0
+        ? 5
+        : clamp(
+            Math.min(
+              allyWinPct - 3,
+              winPctForPowers(
+                allyPower * 0.96,
+                enemyPower * (1.15 + activeEnemyComboCount * 0.045)
+              )
+            ),
+            5,
+            94
+          );
+  const pokeMult =
+    1 +
+    clamp(
+      (allyAvgPoke - enemyAvgPoke) * 0.0024 + (allyAvgMs - enemyAvgMs) * 0.0009,
+      -0.16,
+      0.2
+    );
+  const pokeKitePct = winPctForPowers(allyPower * pokeMult, enemyPower);
+
+  const scenarioMatrix: ClashScenarioOutcome[] = [
+    {
+      id: 'standard',
+      label: 'Standard Front-to-Back',
+      allyWinPct,
+      deltaFromBase: 0,
+      note: `${terrainType} · Clean ${allyCount}v${enemyCount} head-on engage with current HP/Ult timers.`,
+    },
+    {
+      id: 'ally_ambush',
+      label: 'Allied First-Strike Ambush',
+      allyWinPct: allyAmbushPct,
+      deltaFromBase: allyAmbushPct - allyWinPct,
+      note:
+        allyCombos[0]?.activeNow
+          ? `Land ${allyCombos[0].name} from Fog before enemy can react.`
+          : 'Catch enemy carry first from unlit bush / flank angle.',
+    },
+    {
+      id: 'enemy_ambush',
+      label: 'Enemy Ambush / Facecheck',
+      allyWinPct: enemyAmbushPct,
+      deltaFromBase: enemyAmbushPct - allyWinPct,
+      note:
+        enemyCombos[0]?.activeNow
+          ? `Warning: Eating ${enemyCombos[0].name} drops odds sharply — check bush with skills.`
+          : 'Facechecking unlit grass gives enemy free first-strike CC burst.',
+    },
+    {
+      id: 'poke_kite',
+      label: '4s Pre-Fight Poke & Kite',
+      allyWinPct: pokeKitePct,
+      deltaFromBase: pokeKitePct - allyWinPct,
+      note:
+        allyAvgPoke >= enemyAvgPoke + 12
+          ? `Out-range (${allyAvgPoke}u vs ${enemyAvgPoke}u) & kite (${allyAvgMs} MS) to chip HP before all-in.`
+          : `Enemy out-pokes (${enemyAvgPoke}u vs ${allyAvgPoke}u) — skip poking and hard-engage fast.`,
+    },
+  ];
+
   let call: ClashSimulationResult['call'];
   let callHeadline: string;
   if (allyWinPct >= 60) {
@@ -2799,11 +3136,11 @@ export function simulateClashAtPoint(params: {
   const locationLabel = describeMapPoint(center, mapVariant, snapshot.flippedLanes);
   const tacticalBreakdown =
     call === 'ENGAGE'
-      ? `Favorable ${allyCount}v${enemyCount} at ${locationLabel}. Focus ${
+      ? `Favorable ${allyCount}v${enemyCount} at ${locationLabel} (${terrainType}). Focus ${
           priorityTarget ? `${priorityTarget.name} (${priorityTarget.ttkSec}s TTK)` : 'enemy backline'
         }${ambushBonusSide === allySide ? ' using Fog-of-War First-Strike burst' : ''}.`
       : call === 'CONTEST'
-        ? `Close ${allyCount}v${enemyCount} skirmish at ${locationLabel}. Wait for reinforcements (${
+        ? `Close ${allyCount}v${enemyCount} skirmish at ${locationLabel} (${terrainType}). Wait for reinforcements (${
             allyParticipants.find((p) => p.arrivalSec > 0)?.name ?? 'flankers'
           }) and play around ${keySpellSwing.split('—')[0].trim()}.`
         : `Disadvantaged clash at ${locationLabel} (${allyWinPct}% win odds${
@@ -2831,5 +3168,12 @@ export function simulateClashAtPoint(params: {
     tacticalBreakdown,
     blueParticipants,
     redParticipants,
+    terrainType,
+    terrainNote,
+    rangeEdgeNote,
+    speedEdgeNote,
+    activeBlueCombos,
+    activeRedCombos,
+    scenarioMatrix,
   };
 }

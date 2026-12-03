@@ -16,6 +16,11 @@ import type {
   Tier,
 } from '../types/draft';
 import { getPersonalMasteryModifier } from './playerProfile';
+import {
+  detectTeamSkillCombos,
+  evaluateDraftCombatAndScenarios,
+  evaluateKitRangePairwiseEdge,
+} from './combatMechanics';
 
 const TIER_BASE_SCORE: Record<Tier, number> = {
   SS: 94,
@@ -25,9 +30,10 @@ const TIER_BASE_SCORE: Record<Tier, number> = {
   Trap: 42,
 };
 
-const WEIGHT_META = 0.4;
-const WEIGHT_COUNTER = 0.3;
-const WEIGHT_COMP = 0.3;
+const WEIGHT_META = 0.34;
+const WEIGHT_COUNTER = 0.28;
+const WEIGHT_COMP = 0.24;
+const WEIGHT_COMBAT = 0.14;
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -234,6 +240,16 @@ export function evaluateHeroMatchup(
   ) {
     delta -= 4.5;
     reasonsB.push('Dive burst punishes low mobility');
+  }
+
+  // 7. Skill-Range, Suppress-vs-Untargetable, Artillery-vs-Immobile & Dive-Reach Interactions
+  const kitRangeEdge = evaluateKitRangePairwiseEdge(heroA, heroB, sameLane);
+  if (kitRangeEdge.delta !== 0) {
+    delta += kitRangeEdge.delta;
+    if (kitRangeEdge.reason) {
+      if (kitRangeEdge.delta > 0) reasonsA.push(kitRangeEdge.reason);
+      else reasonsB.push(kitRangeEdge.reason);
+    }
   }
 
   if (sameLane && delta !== 0) {
@@ -771,20 +787,29 @@ export function calculateDraftAnalysis(
   const counterScoreBlue = clamp(Math.round((50 + normalizedCounterShift) * 10) / 10, 26, 74);
   const counterScoreRed = clamp(Math.round((50 - normalizedCounterShift) * 10) / 10, 26, 74);
 
-  // 3. Team Composition & Synergy Score (30% weight)
+  // 3. Team Composition & Synergy Score (24% weight)
   const blueComp = evaluateTeamComposition(blueSlots, heroMap);
   const redComp = evaluateTeamComposition(redSlots, heroMap);
 
   const compScoreBlue = blueComp.compositeScore;
   const compScoreRed = redComp.compositeScore;
 
+  // 4. Combat Mechanics: Skill Ranges, Multi-Hero Combos, MS Tempo & 5-Scenario Outlook (14% weight)
+  const combatBreakdown = evaluateDraftCombatAndScenarios(blueSlots, redSlots, heroMap);
+  const combatScoreBlue = combatBreakdown.combatScoreBlue;
+  const combatScoreRed = combatBreakdown.combatScoreRed;
+
   // Compute weighted component deltas (Blue - Red)
   const metaDiff = metaScoreBlue - metaScoreRed;
   const counterDiff = counterScoreBlue - counterScoreRed;
   const compDiff = compScoreBlue - compScoreRed;
+  const combatDiff = combatScoreBlue - combatScoreRed;
 
   const rawAdvantage =
-    WEIGHT_META * metaDiff + WEIGHT_COUNTER * counterDiff + WEIGHT_COMP * compDiff;
+    WEIGHT_META * metaDiff +
+    WEIGHT_COUNTER * counterDiff +
+    WEIGHT_COMP * compDiff +
+    WEIGHT_COMBAT * combatDiff;
 
   // Smooth confidence scaling based on how many heroes are drafted on both sides
   const totalDrafted = blueDrafted.length + redDrafted.length;
@@ -811,7 +836,8 @@ export function calculateDraftAnalysis(
   const absWeightedSum =
     Math.abs(WEIGHT_META * metaDiff) +
     Math.abs(WEIGHT_COUNTER * counterDiff) +
-    Math.abs(WEIGHT_COMP * compDiff);
+    Math.abs(WEIGHT_COMP * compDiff) +
+    Math.abs(WEIGHT_COMBAT * combatDiff);
 
   const scaleToProbPoints = (weightedComponent: number): number => {
     if (totalDrafted === 0 || absWeightedSum < 0.01) return 0;
@@ -856,6 +882,9 @@ export function calculateDraftAnalysis(
       compScoreBlue,
       compScoreRed,
       compDeltaWeighted: scaleToProbPoints(WEIGHT_COMP * compDiff),
+      combatScoreBlue,
+      combatScoreRed,
+      combatDeltaWeighted: scaleToProbPoints(WEIGHT_COMBAT * combatDiff),
     },
     bluePillars: blueComp.pillars,
     redPillars: redComp.pillars,
@@ -864,6 +893,7 @@ export function calculateDraftAnalysis(
     redWarnings,
     blueDamageMix: blueComp.damageMix,
     redDamageMix: redComp.damageMix,
+    combatBreakdown,
   };
 }
 
@@ -1029,8 +1059,32 @@ export function getTopRecommendations(
       fillsGap = 'Balances Physical Damage';
     }
 
+    const baselineCombos = detectTeamSkillCombos(
+      allyHeroes.map((h) => ({ hero: h })),
+      enemyDrafted.map((e) => ({ hero: e.hero })),
+      targetSide
+    );
+    const simCombos = detectTeamSkillCombos(
+      [...allyHeroes, candidate].map((h) => ({ hero: h })),
+      enemyDrafted.map((e) => ({ hero: e.hero })),
+      targetSide
+    );
+    const unlockedCombo = simCombos.find(
+      (c) =>
+        c.heroIds.includes(candidate.id) &&
+        !baselineCombos.some((bc) => bc.id === c.id)
+    );
+    const comboBonus = unlockedCombo ? clamp(Math.round((unlockedCombo.synergyStrength - 55) * 0.24), 4, 10) : 0;
+
     const synergyScore = clamp(
-      Math.round(55 + compGain * 1.4 + allySynergies.length * 8.5 + gapBonus - antiSynPenalty),
+      Math.round(
+        55 +
+          compGain * 1.4 +
+          allySynergies.length * 8.5 +
+          gapBonus +
+          comboBonus -
+          antiSynPenalty
+      ),
       12,
       100
     );
@@ -1084,6 +1138,9 @@ export function getTopRecommendations(
     }
     if (fillsGap) {
       reasons.push(fillsGap);
+    }
+    if (unlockedCombo) {
+      reasons.push(`Combo: ${unlockedCombo.name}`);
     }
     if (allySynergies.length > 0) {
       reasons.push(`Synergy w/ ${allySynergies.slice(0, 2).join(', ')}`);

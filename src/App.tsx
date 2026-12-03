@@ -1126,9 +1126,9 @@ export function App() {
           <div className="flex items-center gap-2">
             <Activity className="w-3.5 h-3.5 text-[#00E5FF]" />
             <span>
-              <strong className="text-slate-300">DraftSense MLBB</strong> — Deterministic
-              Win-Rate Model (40% Meta · 30% Counter Matrix · 30% 5-Pillar Comp) &amp;
-              Solo-Q Pick-Order Copilot
+              <strong className="text-slate-300">DraftSense MLBB</strong> — 4-Engine
+              Precision Model (34% Meta · 28% Counter &amp; Kit · 24% Comp Pillars · 14%
+              Range, Skill Combos &amp; MS) &amp; Solo-Q Copilot
             </span>
           </div>
           <div>

@@ -271,6 +271,104 @@ export interface WhatIfWaypoint {
   y: number;
 }
 
+export type CombatRangeTier = 'Melee' | 'Short-Mid' | 'Long-Range' | 'Artillery';
+
+export type HardCcType =
+  | 'None'
+  | 'Soft-Slow'
+  | 'Stun-Knockup'
+  | 'Displacement-Hook'
+  | 'Suppress';
+
+export type ComboRoleTag =
+  | 'AoE-Setter'
+  | 'AoE-Followup'
+  | 'Pickoff-Hook'
+  | 'Dive-Finisher'
+  | 'Global-Drop'
+  | 'Shield-Save'
+  | 'Anti-Engage'
+  | 'Poke-Artillery'
+  | 'Suppress-Lock'
+  | 'Wall-Combo';
+
+export type PreferredTerrain =
+  | 'Tight-Choke'
+  | 'Open-Lane'
+  | 'Wall-Dense'
+  | 'Bush-Ambush'
+  | 'River-Open';
+
+export interface HeroCombatProfile {
+  basicAttackRangeYards: number;
+  pokeRangeUnits: number;      // effective poke/harass skill reach in 1000x1000 map units
+  engageRangeUnits: number;    // effective threat/engage reach (dash/hook/ult) in 1000x1000 map units
+  rangeTier: CombatRangeTier;
+  signatureCombo: string;      // e.g. "Flicker → Implosion (Ult) → Sacred Hammer (S2)"
+  comboBurstSec: number;       // seconds to unload full lethal combo
+  ccDurationSec: number;       // total hard-CC chain seconds
+  ccType: HardCcType;
+  hasUntargetable: boolean;
+  hasCcImmunity: boolean;
+  wallPinOrJump: boolean;
+  comboRoles: ComboRoleTag[];
+  preferredTerrain: PreferredTerrain;
+}
+
+export interface DetectedTeamCombo {
+  id: string;
+  name: string;
+  side: TeamSide;
+  heroes: string[];
+  heroIds: string[];
+  comboChain: string;          // e.g. "Tigreal [Flicker-Ult] → Zhuxin [Lantern Lift] → Granger [Death Sonata]"
+  synergyStrength: number;     // 0-100 net strength after enemy combo-breakers
+  counteredBy: string[];       // enemy heroes/mechanics dampening this combo (e.g. "Diggie Ult", "Franco Suppress")
+  bestTerrain: string;
+  activeNow?: boolean;         // for live clash: all combo heroes present & Ults ready
+}
+
+export interface DraftScenarioForecast {
+  id:
+    | 'objective_5v5'
+    | 'bush_pickoff'
+    | 'siege_poke'
+    | 'split_macro'
+    | 'early_invade';
+  label: string;
+  shortLabel: string;
+  blueWinPct: number;
+  redWinPct: number;
+  favoredSide: TeamSide | 'even';
+  keyDriver: string;
+}
+
+export interface DraftCombatBreakdown {
+  blueAvgPokeUnits: number;
+  redAvgPokeUnits: number;
+  blueAvgEngageUnits: number;
+  redAvgEngageUnits: number;
+  blueAvgEffectiveMs: number;
+  redAvgEffectiveMs: number;
+  blueComboScore: number;
+  redComboScore: number;
+  rangeVerdict: string;
+  speedVerdict: string;
+  blueCombos: DetectedTeamCombo[];
+  redCombos: DetectedTeamCombo[];
+  scenarios: DraftScenarioForecast[];
+  combatScoreBlue: number;
+  combatScoreRed: number;
+}
+
+export interface ClashScenarioOutcome {
+  id: 'standard' | 'ally_ambush' | 'enemy_ambush' | 'poke_kite';
+  label: string;
+  allyWinPct: number;
+  deltaFromBase: number;
+  note: string;
+}
+
 export interface HeroMovementProfile {
   baseMs: number;
   bootsMs: number;
@@ -346,6 +444,10 @@ export interface ClashParticipant {
   ultReady: boolean;
   spellReady: boolean;
   keyItemReady: string | null;
+  pokeRangeUnits?: number;
+  engageRangeUnits?: number;
+  rangedContribution?: boolean; // true if contributing via long-range poke/artillery from outside core clash circle
+  signatureCombo?: string;
 }
 
 export interface RetributionDuelInfo {
@@ -385,6 +487,13 @@ export interface ClashSimulationResult {
   tacticalBreakdown: string;
   blueParticipants: ClashParticipant[];
   redParticipants: ClashParticipant[];
+  terrainType?: 'Pit Choke' | 'Jungle Corridor' | 'Open Lane / River' | 'Turret Siege';
+  terrainNote?: string;
+  rangeEdgeNote?: string;
+  speedEdgeNote?: string;
+  activeBlueCombos?: DetectedTeamCombo[];
+  activeRedCombos?: DetectedTeamCombo[];
+  scenarioMatrix?: ClashScenarioOutcome[];
 }
 
 export type MapBackgroundMode = 'vector' | 'terrain' | 'custom';
@@ -430,6 +539,8 @@ export interface SimHeroState {
   liveItems: string[];
   keyItemActive: string | null;
   skillRangeRadius: number;
+  engageRangeRadius?: number;
+  combat?: HeroCombatProfile;
   scenarioFlags: HeroScenarioFlags;
   jungleLv4Sec: number | null;
   x: number;
@@ -462,6 +573,9 @@ export interface ExperimentalFeedback {
   expRateDelta: number;  // +/- exp/min from experimental positioning
   enemyMentalitySummary: string;
   tacticalVerdict: string;
+  inEnemyEngageRangeOf?: string[];
+  msChaseSummary?: string;
+  escapeOddsPct?: number;
   reactiveAgents: {
     heroName: string;
     side: TeamSide;
@@ -693,6 +807,9 @@ export interface ComponentBreakdown {
   compScoreBlue: number;
   compScoreRed: number;
   compDeltaWeighted: number;
+  combatScoreBlue?: number;
+  combatScoreRed?: number;
+  combatDeltaWeighted?: number;
 }
 
 export interface DraftAnalysisResult {
@@ -710,6 +827,7 @@ export interface DraftAnalysisResult {
   redWarnings: TeamWarning[];
   blueDamageMix: { physical: number; magic: number; trueDmg: number };
   redDamageMix: { physical: number; magic: number; trueDmg: number };
+  combatBreakdown?: DraftCombatBreakdown;
 }
 
 export type HeroMasteryTag = 'main' | 'comfort' | 'avoid';

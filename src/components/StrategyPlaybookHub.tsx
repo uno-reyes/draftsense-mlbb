@@ -167,6 +167,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   const [showAllyArrows, setShowAllyArrows] = useState(true);
   const [showEnemyArrows, setShowEnemyArrows] = useState(true);
   const [showSightRanges, setShowSightRanges] = useState(false);
+  const [showSkillRanges, setShowSkillRanges] = useState(true);
   const [fogOfWar, setFogOfWar] = useState<boolean>(
     initialSimState?.fogOfWar ?? false
   );
@@ -659,7 +660,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Move any of the 10 heroes to trigger highest-probability autonomous reactions powered by hero skills, passive movement speed, vision, and all 18 Land of Dawn creeps.
+              Move any of the 10 heroes to trigger highest-probability autonomous reactions powered by hero skill ranges, combos, passive movement speed, vision, and all 16 Sanctum Island creeps.
             </p>
           </div>
 
@@ -1120,10 +1121,24 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   ? 'bg-amber-500/18 text-amber-200 border-amber-400/50'
                   : 'bg-[#0D1320] text-slate-500 border-slate-800'
               }`}
-              title="Toggle all 18 Land of Dawn creep icons (Bear, Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord)"
+              title="Toggle all 16 Sanctum Island creep icons (Bear, EXP/Gold Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord)"
             >
               <Sparkles className="w-3 h-3" />
               Creeps (16)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowSkillRanges((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                showSkillRanges
+                  ? 'bg-cyan-500/18 text-cyan-200 border-cyan-400/50'
+                  : 'bg-[#0D1320] text-slate-500 border-slate-800'
+              }`}
+              title="Show selected hero live Poke & Flicker/Engage range rings on the map"
+            >
+              <Crosshair className="w-3 h-3" />
+              Ranges
             </button>
 
             <button
@@ -1256,6 +1271,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             showAllyArrows={showAllyArrows}
             showEnemyArrows={showEnemyArrows}
             showSightRanges={showSightRanges}
+            showSkillRanges={showSkillRanges}
             fogOfWar={fogOfWar}
             showAmbushHeatmap={showAmbushHeatmap}
             showCreeps={showCreeps}
@@ -1311,7 +1327,9 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-400 truncate">
-                        {inspectedHero.movement.kitNote} · Skill Range {inspectedHero.skillRangeRadius}u
+                        {inspectedHero.movement.kitNote} · Poke {inspectedHero.skillRangeRadius}u · Engage{' '}
+                        {inspectedHero.engageRangeRadius ?? inspectedHero.skillRangeRadius}u
+                        {inspectedHero.combat ? ` · ${inspectedHero.combat.rangeTier}` : ''}
                       </div>
                     </div>
                   </div>
@@ -1364,6 +1382,36 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     )}
                   </div>
                 </div>
+
+                {/* Signature Skill Combo, CC & Preferred Terrain */}
+                {inspectedHero.combat && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] rounded-lg bg-[#0D1320]/90 border border-slate-800/90 px-2.5 py-1.5">
+                    <span className="inline-flex items-center gap-1 text-[#00E5FF] font-bold uppercase text-[9.5px] shrink-0">
+                      <Zap className="w-3 h-3" />
+                      Combo:
+                    </span>
+                    <span className="text-slate-200 font-medium">
+                      {inspectedHero.combat.signatureCombo}
+                    </span>
+                    <span className="font-mono-num text-[9.5px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-bold">
+                      {inspectedHero.combat.comboBurstSec}s burst
+                    </span>
+                    {inspectedHero.combat.ccType !== 'None' && (
+                      <span
+                        className={`font-mono-num text-[9.5px] px-1.5 py-0.5 rounded font-bold border ${
+                          inspectedHero.combat.ccType === 'Suppress'
+                            ? 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/50'
+                            : 'bg-purple-500/15 text-purple-200 border-purple-400/40'
+                        }`}
+                      >
+                        {inspectedHero.combat.ccType} {inspectedHero.combat.ccDurationSec}s
+                      </span>
+                    )}
+                    <span className="font-mono-num text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                      Best: {inspectedHero.combat.preferredTerrain}
+                    </span>
+                  </div>
+                )}
 
                 {/* Live Built Items at Current Match Minute */}
                 <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
@@ -1880,6 +1928,54 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   {snapshot.feedback.tacticalVerdict}
                 </div>
 
+                {/* Live Enemy Skill/Flicker Engage Threat & MS Chase/Escape Odds */}
+                {snapshot.feedback.active &&
+                  ((snapshot.feedback.inEnemyEngageRangeOf &&
+                    snapshot.feedback.inEnemyEngageRangeOf.length > 0) ||
+                    snapshot.feedback.msChaseSummary) && (
+                    <div className="space-y-1.5 text-[10.5px]">
+                      {snapshot.feedback.inEnemyEngageRangeOf &&
+                        snapshot.feedback.inEnemyEngageRangeOf.length > 0 && (
+                          <div className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/45 px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 font-bold uppercase text-[9.5px] text-[#FF2A5F]">
+                              <AlertTriangle className="w-3 h-3" />
+                              In Engage Range:
+                            </span>
+                            {snapshot.feedback.inEnemyEngageRangeOf.map((threat) => (
+                              <span
+                                key={`eng-threat-${threat}`}
+                                className="px-1.5 py-0.5 rounded bg-[#0A0E17]/85 border border-[#FF2A5F]/50 text-rose-200 font-semibold"
+                              >
+                                {threat}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                      {snapshot.feedback.msChaseSummary && (
+                        <div className="rounded-lg bg-[#0D1320] border border-slate-700/80 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                          <span className="text-slate-200 leading-snug">
+                            <strong className="text-emerald-300">MS Escape / Chase: </strong>
+                            {snapshot.feedback.msChaseSummary}
+                          </span>
+                          {typeof snapshot.feedback.escapeOddsPct === 'number' && (
+                            <span
+                              className={`font-mono-num text-[10.5px] font-extrabold px-1.5 py-0.5 rounded shrink-0 border ${
+                                snapshot.feedback.escapeOddsPct >= 62
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/45'
+                                  : snapshot.feedback.escapeOddsPct >= 42
+                                    ? 'bg-[#F5B700]/15 text-[#F5B700] border-[#F5B700]/45'
+                                    : 'bg-[#FF2A5F]/15 text-rose-200 border-[#FF2A5F]/50'
+                              }`}
+                            >
+                              {snapshot.feedback.escapeOddsPct}% Escape
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                 {/* Live Highest-Probability Autonomous Happenings Feed */}
                 {snapshot.happenings.length > 0 && (
                   <div className="space-y-1.5">
@@ -2040,15 +2136,22 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                           : 'bg-[#FF2A5F]/14 border-[#FF2A5F]/55'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <span className="text-[10px] font-mono-num font-bold uppercase text-slate-300">
                         {clashResult.locationLabel} @ {formatMatchClock(clashResult.timeSec)}
                       </span>
-                      {clashResult.ambushBonusSide && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/20 text-[#F5B700] text-[9.5px] font-bold uppercase">
-                          {clashResult.ambushBonusSide} Ambush +13%
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1">
+                        {clashResult.terrainType && (
+                          <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-400/45 text-[9.5px] font-bold uppercase">
+                            {clashResult.terrainType}
+                          </span>
+                        )}
+                        {clashResult.ambushBonusSide && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/20 text-[#F5B700] text-[9.5px] font-bold uppercase">
+                            {clashResult.ambushBonusSide} Ambush +13%
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="font-display text-base font-extrabold text-white mt-0.5">
                       {clashResult.callHeadline}
@@ -2056,6 +2159,11 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     <p className="text-[11.5px] text-slate-200 mt-1 leading-snug">
                       {clashResult.tacticalBreakdown}
                     </p>
+                    {clashResult.terrainNote && (
+                      <p className="text-[10px] text-slate-400 mt-1 leading-snug">
+                        Terrain: {clashResult.terrainNote}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -2131,13 +2239,138 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     </div>
                   )}
 
+                  {/* 4-Scenario Fight Outcomes Matrix */}
+                  {clashResult.scenarioMatrix && clashResult.scenarioMatrix.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                        4-Scenario Fight Outcomes (Your Side Win Odds)
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {clashResult.scenarioMatrix.map((sc) => (
+                          <div
+                            key={sc.id}
+                            title={sc.note}
+                            className={`rounded-lg p-2 border space-y-0.5 ${
+                              sc.allyWinPct >= 60
+                                ? 'bg-emerald-500/10 border-emerald-500/35'
+                                : sc.allyWinPct >= 46
+                                  ? 'bg-[#0D1320] border-slate-700'
+                                  : 'bg-[#FF2A5F]/10 border-[#FF2A5F]/35'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[10px] font-bold text-slate-200 truncate">
+                                {sc.label}
+                              </span>
+                              <span
+                                className={`font-mono-num text-xs font-extrabold shrink-0 ${
+                                  sc.allyWinPct >= 60
+                                    ? 'text-emerald-300'
+                                    : sc.allyWinPct >= 46
+                                      ? 'text-[#F5B700]'
+                                      : 'text-[#FF2A5F]'
+                                }`}
+                              >
+                                {sc.allyWinPct}%
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-1 text-[9.5px]">
+                              <span className="text-slate-400 truncate">{sc.note}</span>
+                              {sc.deltaFromBase !== 0 && (
+                                <span
+                                  className={`font-mono-num font-bold shrink-0 ${
+                                    sc.deltaFromBase > 0 ? 'text-emerald-400' : 'text-[#FF2A5F]'
+                                  }`}
+                                >
+                                  {sc.deltaFromBase > 0 ? '+' : ''}
+                                  {sc.deltaFromBase}%
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Active Multi-Hero Skill Combos in This Clash */}
+                  {((clashResult.activeBlueCombos && clashResult.activeBlueCombos.length > 0) ||
+                    (clashResult.activeRedCombos && clashResult.activeRedCombos.length > 0)) && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                        Active Skill Combos In Range
+                      </div>
+                      <div className="space-y-1">
+                        {[
+                          ...(clashResult.activeBlueCombos ?? []),
+                          ...(clashResult.activeRedCombos ?? []),
+                        ].map((combo) => (
+                          <div
+                            key={`clash-combo-${combo.id}`}
+                            className={`rounded-lg px-2.5 py-1.5 border text-[10.5px] space-y-0.5 ${
+                              combo.side === 'blue'
+                                ? 'bg-[#00E5FF]/[0.06] border-[#00E5FF]/35'
+                                : 'bg-[#FF2A5F]/[0.06] border-[#FF2A5F]/35'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`text-[9px] font-extrabold uppercase px-1 py-0.5 rounded ${
+                                    combo.side === 'blue'
+                                      ? 'bg-[#00E5FF]/20 text-[#00E5FF]'
+                                      : 'bg-[#FF2A5F]/20 text-rose-200'
+                                  }`}
+                                >
+                                  {combo.side}
+                                </span>
+                                <span className="font-bold text-white truncate">
+                                  {combo.name}
+                                </span>
+                              </div>
+                              <span
+                                className={`font-mono-num text-[9.5px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${
+                                  combo.activeNow
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : 'bg-slate-800 text-rose-300'
+                                }`}
+                              >
+                                {combo.activeNow ? `READY · ${combo.synergyStrength}` : 'ULT CD'}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-300 truncate">
+                              {combo.comboChain}
+                            </div>
+                            {combo.counteredBy.length > 0 && (
+                              <div className="text-[9.5px] text-amber-300">
+                                Checked by: {combo.counteredBy.join(' · ')}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="space-y-1.5 text-[11px]">
+                    {clashResult.rangeEdgeNote && (
+                      <div className="rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-1.5 text-cyan-100">
+                        <strong className="text-[#00E5FF]">Skill Range: </strong>
+                        {clashResult.rangeEdgeNote}
+                      </div>
+                    )}
+                    {clashResult.speedEdgeNote && (
+                      <div className="rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-1.5 text-emerald-100">
+                        <strong className="text-emerald-400">MS Tempo: </strong>
+                        {clashResult.speedEdgeNote}
+                      </div>
+                    )}
                     <div className="rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-1.5 text-amber-100">
                       <strong className="text-[#F5B700]">Spell Swing: </strong>
                       {clashResult.keySpellSwing}
                     </div>
-                    <div className="rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-1.5 text-cyan-100">
-                      <strong className="text-[#00E5FF]">Anti-Heal: </strong>
+                    <div className="rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-1.5 text-slate-200">
+                      <strong className="text-purple-300">Anti-Heal: </strong>
                       {clashResult.antiHealNote}
                     </div>
                   </div>
@@ -2157,14 +2390,24 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                           grp.list.map((p) => (
                             <div
                               key={p.key}
+                              title={
+                                p.signatureCombo
+                                  ? `${p.name} · Poke ${p.pokeRangeUnits ?? 120}u / Engage ${p.engageRangeUnits ?? 130}u · Combo: ${p.signatureCombo}`
+                                  : undefined
+                              }
                               className="rounded bg-[#0D1320] border border-slate-800 px-2 py-1 text-[10.5px] flex items-center justify-between gap-1"
                             >
                               <div className="min-w-0">
-                                <div className="font-bold text-white truncate">
-                                  {p.name}
+                                <div className="font-bold text-white truncate flex items-center gap-1">
+                                  <span className="truncate">{p.name}</span>
+                                  {p.rangedContribution && (
+                                    <span className="text-[8.5px] font-mono-num uppercase px-1 rounded bg-cyan-500/20 text-cyan-300 shrink-0">
+                                      Ranged
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="text-[9.5px] text-slate-400">
-                                  Lv.{p.level} · {p.effectiveMs} MS · {p.battleSpell.split(' ')[0]}
+                                  Lv.{p.level} · {p.effectiveMs} MS · {p.pokeRangeUnits ?? 120}u · {p.battleSpell.split(' ')[0]}
                                   {!p.ultReady && (
                                     <span className="ml-1 text-[#FF2A5F] font-bold">UltCD</span>
                                   )}

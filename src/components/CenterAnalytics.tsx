@@ -4,8 +4,11 @@ import {
   BarChart3,
   Clock,
   Cpu,
+  Crosshair,
   Flame,
+  Gauge,
   Scale,
+  Sparkles,
   Swords,
   TrendingUp,
 } from 'lucide-react';
@@ -190,32 +193,40 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
           </div>
         </div>
 
-        {/* 3 Weighted Deterministic Engine Pillars (40% / 30% / 30%) */}
-        <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800/80">
+        {/* 4 Weighted Precision Engine Pillars (34% / 28% / 24% / 14%) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-slate-800/80">
           {[
             {
               label: 'Meta Strength',
-              weight: '40%',
+              weight: '34%',
               blue: components.metaScoreBlue,
               red: components.metaScoreRed,
               delta: components.metaDeltaWeighted,
               icon: TrendingUp,
             },
             {
-              label: 'Counter Matrix',
-              weight: '30%',
+              label: 'Counter & Kit',
+              weight: '28%',
               blue: components.counterScoreBlue,
               red: components.counterScoreRed,
               delta: components.counterDeltaWeighted,
               icon: Swords,
             },
             {
-              label: 'Comp & Synergy',
-              weight: '30%',
+              label: 'Comp Pillars',
+              weight: '24%',
               blue: components.compScoreBlue,
               red: components.compScoreRed,
               delta: components.compDeltaWeighted,
               icon: Scale,
+            },
+            {
+              label: 'Range & Combo',
+              weight: '14%',
+              blue: components.combatScoreBlue ?? 50,
+              red: components.combatScoreRed ?? 50,
+              delta: components.combatDeltaWeighted ?? 0,
+              icon: Crosshair,
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -355,6 +366,153 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
 
       {/* Live 0:00 -> 18:00 Moonton Power-Spike Win-Probability Curve */}
       {powerCurve && hasAny && <MatchPowerCurveCard curve={powerCurve} compact />}
+
+      {/* Skill Ranges, Movement Tempo, Detected Team Combos & 5-Scenario Match Predictor */}
+      {analysis.combatBreakdown && hasAny && (
+        <div className="hud-panel rounded-xl p-4 space-y-3 border border-cyan-500/25">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Crosshair className="w-4 h-4 text-[#00E5FF]" />
+              <h3 className="font-display text-sm font-bold uppercase tracking-widest text-slate-200">
+                Ranges, Skill Combos &amp; Scenarios
+              </h3>
+            </div>
+            <span className="text-[10px] font-mono-num text-slate-400">
+              Kit + MS + Terrain
+            </span>
+          </div>
+
+          {/* Effective Skill Range & Team Movement Speed Comparison */}
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-[#0D1320]/90 border border-slate-800 p-2">
+              <div className="text-[9.5px] uppercase text-slate-400">Avg Poke Range</div>
+              <div className="font-mono-num text-xs font-bold mt-0.5">
+                <span className="text-[#00E5FF]">{analysis.combatBreakdown.blueAvgPokeUnits}u</span>
+                <span className="text-slate-600 mx-1">/</span>
+                <span className="text-[#FF2A5F]">{analysis.combatBreakdown.redAvgPokeUnits}u</span>
+              </div>
+            </div>
+            <div className="rounded-lg bg-[#0D1320]/90 border border-slate-800 p-2">
+              <div className="text-[9.5px] uppercase text-slate-400">Engage Reach</div>
+              <div className="font-mono-num text-xs font-bold mt-0.5">
+                <span className="text-[#00E5FF]">{analysis.combatBreakdown.blueAvgEngageUnits}u</span>
+                <span className="text-slate-600 mx-1">/</span>
+                <span className="text-[#FF2A5F]">{analysis.combatBreakdown.redAvgEngageUnits}u</span>
+              </div>
+            </div>
+            <div className="rounded-lg bg-[#0D1320]/90 border border-slate-800 p-2">
+              <div className="text-[9.5px] uppercase text-slate-400 flex items-center justify-center gap-1">
+                <Gauge className="w-2.5 h-2.5 text-[#F5B700]" />
+                Avg Eff. MS
+              </div>
+              <div className="font-mono-num text-xs font-bold mt-0.5">
+                <span className="text-[#00E5FF]">{analysis.combatBreakdown.blueAvgEffectiveMs}</span>
+                <span className="text-slate-600 mx-1">/</span>
+                <span className="text-[#FF2A5F]">{analysis.combatBreakdown.redAvgEffectiveMs}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-[#0B111E] border border-slate-800/90 px-2.5 py-2 space-y-1 text-[10.5px] text-slate-300 leading-snug">
+            <div>
+              <span className="text-[#00E5FF] font-bold">Range:</span>{' '}
+              {analysis.combatBreakdown.rangeVerdict}
+            </div>
+            <div>
+              <span className="text-[#F5B700] font-bold">Tempo:</span>{' '}
+              {analysis.combatBreakdown.speedVerdict}
+            </div>
+          </div>
+
+          {/* Detected Multi-Hero Skill Combos */}
+          {(analysis.combatBreakdown.blueCombos.length > 0 ||
+            analysis.combatBreakdown.redCombos.length > 0) && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                <Sparkles className="w-3 h-3 text-[#F5B700]" />
+                Detected Team Skill Combos
+              </div>
+              {[
+                ...analysis.combatBreakdown.blueCombos.slice(0, 2),
+                ...analysis.combatBreakdown.redCombos.slice(0, 2),
+              ].map((c) => {
+                const isBlue = c.side === 'blue';
+                return (
+                  <div
+                    key={c.id}
+                    className={`rounded-lg px-2.5 py-2 border text-[11px] space-y-0.5 ${
+                      isBlue
+                        ? 'bg-[#00E5FF]/[0.06] border-[#00E5FF]/30'
+                        : 'bg-[#FF2A5F]/[0.06] border-[#FF2A5F]/30'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-bold ${
+                          isBlue ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
+                        }`}
+                      >
+                        {isBlue ? 'BLUE' : 'RED'} · {c.name}
+                      </span>
+                      <span className="font-mono-num text-[10px] font-extrabold text-amber-300 shrink-0">
+                        {c.synergyStrength}/100
+                      </span>
+                    </div>
+                    <div className="text-[10.5px] text-slate-200 leading-snug">
+                      {c.comboChain}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[9.5px] text-slate-400">
+                      <span>Best in: {c.bestTerrain}</span>
+                      {c.counteredBy.length > 0 && (
+                        <span className="text-amber-300">
+                          Checked by: {c.counteredBy.join(', ')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* 5 Possible Match Scenarios Win-Odds Breakdown */}
+          {analysis.combatBreakdown.scenarios.length > 0 && (
+            <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                5 Possible Match Scenarios (Blue vs Red)
+              </div>
+              {analysis.combatBreakdown.scenarios.map((sc) => (
+                <div
+                  key={sc.id}
+                  className="rounded-lg bg-[#0D1320]/85 border border-slate-800/90 px-2.5 py-1.5 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                    <span className="font-bold text-slate-200">{sc.label}</span>
+                    <span className="font-mono-num font-extrabold shrink-0">
+                      <span className="text-[#00E5FF]">{sc.blueWinPct}%</span>
+                      <span className="text-slate-600 mx-1">·</span>
+                      <span className="text-[#FF2A5F]">{sc.redWinPct}%</span>
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full overflow-hidden bg-slate-800 flex">
+                    <div
+                      className="h-full bg-[#00E5FF]"
+                      style={{ width: `${sc.blueWinPct}%` }}
+                    />
+                    <div
+                      className="h-full bg-[#FF2A5F]"
+                      style={{ width: `${sc.redWinPct}%` }}
+                    />
+                  </div>
+                  <div className="text-[9.5px] text-slate-400 leading-snug">
+                    {sc.keyDriver}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Key Pairwise Counter Matchups */}
       {keyMatchups.length > 0 && (
