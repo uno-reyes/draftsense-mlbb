@@ -813,6 +813,16 @@ export interface Hero {
   empiricalSynergies?: Record<string, number>;
   timeCurve?: HeroTimeCurve;
   blindPickScore?: number;
+  patchStatus?: 'revamped' | 'buffed' | 'nerfed' | 'adjusted' | 'new';
+  patchNote?: string;
+  trend1dDelta?: number; // Live 1-day vs 7-day Mythical Glory+ win-rate trend (%)
+  proTournament?: {
+    picks: number;
+    bans: number;
+    winRate: number;
+    contestRate: number; // % of MPL games picked or banned
+    mplLanes?: Partial<Record<Lane, { picks: number; winRate: number }>>;
+  };
 }
 
 export interface MetaDataset {
@@ -827,6 +837,7 @@ export interface DraftSlot {
   slotIndex: number;
   lane: Lane;
   heroId: string | null;
+  laneAuto?: boolean; // When true, lane is unknown and auto-inferred live by the 120-perm situational solver
 }
 
 export type ActiveTarget =

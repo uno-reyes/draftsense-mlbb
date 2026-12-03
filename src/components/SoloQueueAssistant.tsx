@@ -35,8 +35,13 @@ import {
   getRoleTailoredBans,
   getSoloQRecommendations,
 } from '../utils/soloQueueEngine';
-import { predictEnemyNextPicks } from '../utils/predictionEngine';
+import {
+  predictEnemyNextPicks,
+  predictTeamLaning,
+} from '../utils/predictionEngine';
 import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
+import { QuickDraftOmnibox } from './QuickDraftOmnibox';
+import type { QuickInputAction } from '../utils/quickHeroParser';
 import {
   DAMAGE_BADGE,
   HeroAvatar,
@@ -67,7 +72,11 @@ interface SoloQueueAssistantProps {
   onAssignHeroToTarget: (heroId: string, overrideTarget?: ActiveTarget) => void;
   onClearPick: (side: TeamSide, index: number) => void;
   onClearBan: (side: TeamSide, index: number) => void;
-  onChangeSlotLane: (side: TeamSide, index: number, lane: Lane) => void;
+  onChangeSlotLane: (side: TeamSide, index: number, lane: Lane | 'AUTO') => void;
+  onAutoSolveEnemyLanes: () => void;
+  onQuickCommit: (action: QuickInputAction, heroIds: string[]) => void;
+  canUndo: boolean;
+  onUndo: () => void;
   onSimulateLobby: () => void;
   onResetLobby: () => void;
 }
@@ -106,6 +115,10 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   onClearPick,
   onClearBan,
   onChangeSlotLane,
+  onAutoSolveEnemyLanes,
+  onQuickCommit,
+  canUndo,
+  onUndo,
   onSimulateLobby,
   onResetLobby,
 }) => {
@@ -178,6 +191,18 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
       }),
     [mySide, blueSlots, redSlots, bannedHeroIds, heroes, bracket]
   );
+
+  // Live 120-permutation Auto-Lane solver for enemy picks whose lane isn't known yet!
+  const enemyFlexByHeroId = useMemo(() => {
+    const preds = predictTeamLaning(enemySlots, heroMap, allySlots, bracket);
+    return new Map(preds.map((p) => [p.heroId, p]));
+  }, [enemySlots, heroMap, allySlots, bracket]);
+
+  const unavailableHeroIds = useMemo(() => {
+    const set = new Set<string>(bannedHeroIds);
+    for (const id of pickedHeroIds) set.add(id);
+    return set;
+  }, [bannedHeroIds, pickedHeroIds]);
 
   // Quick-assign ban into the next open ban slot
   const handleQuickBan = (heroId: string) => {
@@ -343,27 +368,57 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
             )}
           </div>
 
-          {/* Lane Picker */}
+          {/* Lane Picker (Enemy slots support AUTO unknown-lane prediction!) */}
           <div onClick={(e) => e.stopPropagation()}>
-            <div
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${LANE_COLORS[slot.lane]}`}
-            >
-              <LaneIcon lane={slot.lane} className="w-3 h-3" />
-              <select
-                aria-label={`Lane for ${slotSide} S${idx + 1}`}
-                value={slot.lane}
-                onChange={(e) =>
-                  onChangeSlotLane(slotSide, idx, e.target.value as Lane)
-                }
-                className="bg-transparent text-[10px] font-bold uppercase focus:outline-none cursor-pointer"
-              >
-                {LANES.map((l) => (
-                  <option key={l} value={l} className="bg-[#121826] text-slate-100">
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {(() => {
+              const isAutoEnemy = !isMyTeam && slot.laneAuto !== false;
+              const flexInfo = !isMyTeam && hero ? enemyFlexByHeroId.get(hero.id) : undefined;
+              return (
+                <div
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${
+                    isAutoEnemy
+                      ? 'bg-violet-500/18 text-violet-200 border-violet-400/50'
+                      : LANE_COLORS[slot.lane]
+                  }`}
+                  title={
+                    isAutoEnemy && flexInfo
+                      ? `AI Auto-Lane: ${flexInfo.predictedLane} (${flexInfo.confidence}%)${
+                          flexInfo.altLane ? ` · Alt: ${flexInfo.altLane} (${flexInfo.altConfidence}%)` : ''
+                        } — Click dropdown to lock a specific lane if known`
+                      : isAutoEnemy
+                        ? 'Auto-Lane: AI automatically infers enemy lane when hero is entered'
+                        : `Locked lane: ${slot.lane}`
+                  }
+                >
+                  {isAutoEnemy ? (
+                    <Sparkles className="w-3 h-3 text-violet-300 shrink-0" />
+                  ) : (
+                    <LaneIcon lane={slot.lane} className="w-3 h-3" />
+                  )}
+                  <select
+                    aria-label={`Lane for ${slotSide} S${idx + 1}`}
+                    value={isAutoEnemy ? 'AUTO' : slot.lane}
+                    onChange={(e) =>
+                      onChangeSlotLane(slotSide, idx, e.target.value as Lane | 'AUTO')
+                    }
+                    className="bg-transparent text-[10px] font-bold uppercase focus:outline-none cursor-pointer"
+                  >
+                    {!isMyTeam && (
+                      <option value="AUTO" className="bg-[#121826] text-violet-200">
+                        {hero
+                          ? `AUTO: ${slot.lane}${flexInfo ? ` ${flexInfo.confidence}%` : ''}`
+                          : 'AUTO (AI)'}
+                      </option>
+                    )}
+                    {LANES.map((l) => (
+                      <option key={l} value={l} className="bg-[#121826] text-slate-100">
+                        {!isMyTeam ? `Lock ${l}` : l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -389,7 +444,11 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                     {DAMAGE_BADGE[hero.damageType].short}
                   </span>
                   <span className="text-slate-400 truncate">
-                    {hero.roles.join('/')}
+                    {!isMyTeam &&
+                    slot.laneAuto !== false &&
+                    enemyFlexByHeroId.get(hero.id)?.altLane
+                      ? `AI: ${slot.lane} ${enemyFlexByHeroId.get(hero.id)!.confidence}% · or ${enemyFlexByHeroId.get(hero.id)!.altLane} ${enemyFlexByHeroId.get(hero.id)!.altConfidence}%`
+                      : hero.roles.join('/')}
                   </span>
                   <span
                     className={`ml-auto font-mono-num font-semibold ${
@@ -630,6 +689,18 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Blazing-Fast On-Site Draft Omnibox (Shorthand, Batch Input, 1-Tap Hot Meta & Auto-Lane!) */}
+      <QuickDraftOmnibox
+        mode="soloq"
+        mySide={mySide}
+        heroes={heroes}
+        bracket={bracket}
+        unavailableIds={unavailableHeroIds}
+        canUndo={canUndo}
+        onUndo={onUndo}
+        onQuickCommit={onQuickCommit}
+      />
 
       {/* Main 3-Column Solo-Q Workspace: My Team | Smart Recommendations | Enemy Team */}
       <div className="grid grid-cols-1 lg:grid-cols-[295px_minmax(0,1fr)_295px] xl:grid-cols-[320px_minmax(0,1fr)_320px] gap-4 items-start">
@@ -1000,16 +1071,27 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
           </div>
         </section>
 
-        {/* Right: Enemy Team Slots */}
+        {/* Right: Enemy Team Slots (Auto-Lane Unknown Enemy Support!) */}
         <section className="hud-panel rounded-xl p-3 space-y-2">
-          <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
+          <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-slate-800">
             <h3 className="font-display text-base font-bold uppercase tracking-wider text-[#FF2A5F] flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#FF2A5F]" />
-              Enemy Team ({enemySide === 'blue' ? 'Blue' : 'Red'})
+              Enemy ({enemySide === 'blue' ? 'Blue' : 'Red'})
             </h3>
-            <span className="text-[10px] font-mono-num text-slate-400">
-              {enemySlots.filter((s) => s.heroId).length}/5 picked
-            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onAutoSolveEnemyLanes}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/18 border border-violet-400/45 text-[9.5px] font-bold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
+                title="Reset all enemy slots to AI Auto-Lane and re-solve their most likely lanes live"
+              >
+                <Sparkles className="w-2.5 h-2.5" />
+                Auto Lanes
+              </button>
+              <span className="text-[10px] font-mono-num text-slate-400">
+                {enemySlots.filter((s) => s.heroId).length}/5
+              </span>
+            </div>
           </div>
 
           <div className="space-y-2">

@@ -388,7 +388,22 @@ export function getHeroLaneCompatibility(
   let isTournamentFlex = false;
   let proNote = '';
 
-  if (curated) {
+  // Check LIVE empirical MPL tournament role picks first (e.g., Minotaur EXP 16g 71.7% WR, Cici Gold 60g 60.2% WR!)
+  const liveMplLane = hero.proTournament?.mplLanes?.[lane];
+  const hasStrongLiveMpl = Boolean(liveMplLane && liveMplLane.picks >= 3);
+
+  if (hasStrongLiveMpl && liveMplLane) {
+    const pickBoost = Math.min(12, Math.round(Math.log2(liveMplLane.picks + 1) * 2.5));
+    const wrBoost = clampVal(Math.round((liveMplLane.winRate - 50) * 0.2), -5, 6);
+    const baseLive = nativeIdx === 0 ? 86 : 79;
+    const livePct = clampVal(baseLive + pickBoost + wrBoost + (bracket === 'pro_meta' ? 2 : 0), 76, 98);
+    const curatedPct = curated ? curated.pct + (bracket === 'pro_meta' && nativeIdx === -1 ? 3 : 0) : 0;
+    compatibilityPct = clampVal(Math.max(livePct, Math.round(curatedPct)), 76, 98);
+    isTournamentFlex = nativeIdx !== 0;
+    proNote = `Live MPL Data: ${liveMplLane.picks} pro games (${liveMplLane.winRate.toFixed(1)}% WR) in ${lane}${
+      curated ? ` — ${curated.note}` : ''
+    }`;
+  } else if (curated) {
     // Boost tournament flex recognition slightly in Pro / Tournament bracket!
     const proLift = bracket === 'pro_meta' && nativeIdx === -1 ? 3 : 0;
     compatibilityPct = clampVal(Math.round(curated.pct + proLift), 20, 99);
@@ -417,7 +432,7 @@ export function getHeroLaneCompatibility(
   }
 
   let tierLabel: HeroLaneCompatibility['tierLabel'];
-  if (nativeIdx === 0 || compatibilityPct >= 90) {
+  if (nativeIdx === 0 || (nativeIdx !== -1 && compatibilityPct >= 90)) {
     tierLabel = 'Natural Meta';
   } else if (isTournamentFlex && compatibilityPct >= 78) {
     tierLabel = 'Tournament Flex';

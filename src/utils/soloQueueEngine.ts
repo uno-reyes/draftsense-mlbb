@@ -497,9 +497,24 @@ export function getSoloQRecommendations(params: {
           : -(84 - laneCompat.compatibilityPct) * 0.36;
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
-    const trapPenalty = trap ? 28 : 0;
+    // Preserve authentic off-meta surgical counter-drafting even when a counter hero is B-tier or out of raw meta!
+    const isSurgicalOffMetaCounter =
+      countersMatched.length >= 1 &&
+      counterScore >= 72 &&
+      (candidate.stats[bracket].tier === 'B' || candidate.stats[bracket].tier === 'A' || trap);
+    const surgicalCounterLift = isSurgicalOffMetaCounter
+      ? clamp(Math.round((counterScore - 64) * 0.45), 4, 14)
+      : 0;
+    const trapPenalty = trap ? (isSurgicalOffMetaCounter ? 10 : 28) : 0;
     const totalScore = clamp(
-      Math.round(weighted + pickOrderFlexLift + laneFitAdj + mastery.scoreDelta - trapPenalty),
+      Math.round(
+        weighted +
+          surgicalCounterLift +
+          pickOrderFlexLift +
+          laneFitAdj +
+          mastery.scoreDelta -
+          trapPenalty
+      ),
       1,
       99
     );
@@ -521,6 +536,9 @@ export function getSoloQRecommendations(params: {
     const reasons: string[] = [];
     if (mastery.badgeText) {
       reasons.push(mastery.badgeText);
+    }
+    if (isSurgicalOffMetaCounter && candidate.stats[bracket].tier === 'B') {
+      reasons.push(`Off-Meta Counter vs ${countersMatched[0]}`);
     }
     if (laneCompat.isTournamentFlex && !candidate.lanes.includes(effectiveLane)) {
       reasons.push(`Pro Flex ${laneCompat.compatibilityPct}% ${effectiveLane}`);

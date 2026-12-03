@@ -246,6 +246,16 @@ export async function loadMetaDataset(): Promise<MetaDataset> {
 }
 
 export function formatMetaTimestamp(isoString: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoString.trim())) {
+    const [year, month, day] = isoString.trim().split('-').map(Number);
+    const utcDate = new Date(Date.UTC(year, month - 1, day));
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(utcDate);
+  }
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {
     return isoString;

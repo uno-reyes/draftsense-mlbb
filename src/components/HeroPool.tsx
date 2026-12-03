@@ -648,13 +648,37 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   <div className="font-display font-bold text-sm text-white leading-tight truncate">
                     {hero.name}
                   </div>
-                  <div className="flex items-center gap-1 mt-1">
+                  <div className="flex items-center gap-1 mt-1 flex-wrap">
                     <TierBadge tier={st.tier} compact />
                     <span
                       className={`text-[9px] font-mono-num font-bold px-1 py-0.5 rounded border ${DAMAGE_BADGE[hero.damageType].className}`}
                     >
                       {DAMAGE_BADGE[hero.damageType].short}
                     </span>
+                    {hero.patchStatus && (
+                      <span
+                        title={hero.patchNote}
+                        className={`text-[8.5px] font-mono-num font-extrabold uppercase px-1 py-0.5 rounded border ${
+                          hero.patchStatus === 'buffed'
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/45'
+                            : hero.patchStatus === 'nerfed'
+                              ? 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/45'
+                              : hero.patchStatus === 'revamped'
+                                ? 'bg-[#F5B700]/20 text-[#F5B700] border-[#F5B700]/45'
+                                : 'bg-cyan-500/18 text-cyan-200 border-cyan-400/45'
+                        }`}
+                      >
+                        {hero.patchStatus === 'buffed'
+                          ? 'BUFF'
+                          : hero.patchStatus === 'nerfed'
+                            ? 'NERF'
+                            : hero.patchStatus === 'revamped'
+                              ? 'REVAMP'
+                              : hero.patchStatus === 'new'
+                                ? 'NEW'
+                                : 'ADJ'}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

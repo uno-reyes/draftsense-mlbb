@@ -611,20 +611,32 @@ export function predictTeamLaning(
   const clearTimes = drafted.map((d) => estimateJungleClearSec(d.hero));
   const fastestClear = Math.min(...clearTimes);
 
-  const fitScore = (hero: Hero, lane: Lane, assigned: Lane, clearSec: number): number => {
+  const fitScore = (
+    hero: Hero,
+    lane: Lane,
+    assigned: Lane,
+    clearSec: number,
+    isAuto: boolean
+  ): number => {
     const idx = hero.lanes.indexOf(lane);
     const compat = getHeroLaneCompatibility(hero, lane, bracket);
     const proFlex = TOURNAMENT_FLEX_META[hero.id]?.[lane];
+    const mplLane = hero.proTournament?.mplLanes?.[lane];
     let score =
       idx === 0
-        ? 31
+        ? 31.5
         : idx === 1
-          ? 27
-          : proFlex && proFlex.pct >= 80
-            ? 26.5 + (bracket === 'pro_meta' ? 2.2 : 0.8)
+          ? 27.5
+          : (proFlex && proFlex.pct >= 80) || (mplLane && mplLane.picks >= 6)
+            ? 23.5 + (compat.compatibilityPct - 75) * 0.35 + (bracket === 'pro_meta' ? 1.8 : 0.7)
             : idx >= 2
               ? 22.5
               : Math.max(5, compat.compatibilityPct * 0.24);
+
+    // Live empirical MPL role frequency bonus (e.g. Minotaur EXP 16g, Cici Gold 60g, Paquito Gold 56g!)
+    if (mplLane && mplLane.picks >= 3) {
+      score += Math.min(3.5, Math.log2(mplLane.picks + 1) * 0.75);
+    }
 
     // 1. Jungle clear-speed tiebreaker: fastest jungler strongly claims Jungle
     if (lane === 'Jungle') {
@@ -632,8 +644,12 @@ export function predictTeamLaning(
       score += clamp(6 - clearGap * 0.35, -10, 6);
     }
 
-    // 2. No Marksman drafted -> Mage/Fighter Gold flexes (Harith, Ruby, Lunox, Alice, Bane) spike in Gold!
-    if (lane === 'Gold' && !teamHasPureMarksman && GOLD_FLEX_NON_MM.has(hero.id)) {
+    // 2. No Marksman drafted -> Mage/Fighter Gold flexes (Harith, Ruby, Lunox, Alice, Bane, Cici, Paquito) spike in Gold!
+    if (
+      lane === 'Gold' &&
+      !teamHasPureMarksman &&
+      (GOLD_FLEX_NON_MM.has(hero.id) || (mplLane && mplLane.picks >= 8))
+    ) {
       score += oppHasDiveAssassins ? 9.5 : 6.5;
     }
 
@@ -650,9 +666,9 @@ export function predictTeamLaning(
       score += 1.8;
     }
 
-    // Gentle hint toward currently assigned slot (small enough that clear situational evidence overrides it!)
-    if (lane === assigned) {
-      score += 1.2;
+    // Strong boost when user explicitly locked this slot's lane (`laneAuto === false`)
+    if (!isAuto && lane === assigned) {
+      score += 1.8;
     }
 
     return score;
@@ -667,15 +683,26 @@ export function predictTeamLaning(
         drafted[i].hero,
         perm[i],
         drafted[i].slot.lane,
-        clearTimes[i]
+        clearTimes[i],
+        Boolean(drafted[i].slot.laneAuto)
       );
     }
     assignmentScores.push({ perm, score });
   }
 
   const maxScore = Math.max(...assignmentScores.map((a) => a.score));
-  const weights = assignmentScores.map((a) => Math.exp((a.score - maxScore) / 8.5));
+  const weights = assignmentScores.map((a) => Math.exp((a.score - maxScore) / 5.2));
   const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
+
+  // Joint MAP (Maximum A Posteriori) optimal collision-free lane assignment
+  let bestPerm = assignmentScores[0].perm;
+  let bestPermScore = -Infinity;
+  for (const entry of assignmentScores) {
+    if (entry.score > bestPermScore) {
+      bestPermScore = entry.score;
+      bestPerm = entry.perm;
+    }
+  }
 
   return drafted.map((entry, heroIdx) => {
     const laneTotals = new Map<Lane, number>();
@@ -700,8 +727,10 @@ export function predictTeamLaning(
       allLaneProbs[l] = Math.round(((laneTotals.get(l) ?? 0) / totalWeight) * 100);
     }
 
+    const mapLane = bestPerm[heroIdx];
     const ranked = LANES.map((lane) => ({ lane, pct: allLaneProbs[lane] })).sort(
-      (a, b) => b.pct - a.pct
+      (a, b) =>
+        b.pct - a.pct || (a.lane === mapLane ? -1 : b.lane === mapLane ? 1 : 0)
     );
 
     const best = ranked[0];
@@ -746,6 +775,99 @@ export function predictTeamLaning(
       allLaneProbs,
       situationalReason: reasonParts.join(' · '),
     };
+  });
+}
+
+/**
+ * Automatically assigns collision-free optimal predicted lanes (exact Joint MAP across
+ * all 120 permutations) to any drafted slots whose lane is unknown (`laneAuto: true`),
+ * while strictly respecting any slots whose lane the user manually locked (`laneAuto === false`).
+ */
+export function resolveAutoSlotLanes(
+  slots: DraftSlot[],
+  heroMap: Map<string, Hero>,
+  opposingSlots: DraftSlot[],
+  bracket: RankBracket
+): DraftSlot[] {
+  const drafted = slots
+    .map((s) => ({
+      slot: s,
+      hero: s.heroId ? heroMap.get(s.heroId) ?? null : null,
+    }))
+    .filter((x): x is { slot: DraftSlot; hero: Hero } => x.hero !== null);
+
+  const autoDrafted = drafted.filter((d) => d.slot.laneAuto !== false);
+  if (autoDrafted.length === 0) return slots;
+
+  const preds = predictTeamLaning(slots, heroMap, opposingSlots, bracket);
+  const predByHero = new Map(preds.map((p) => [p.heroId, p]));
+
+  // Find the single highest-scoring collision-free joint permutation that obeys all locked slots!
+  let bestPerm: Lane[] | null = null;
+  let bestLogProb = -Infinity;
+
+  for (const perm of ALL_LANE_PERMS) {
+    let valid = true;
+    let jointScore = 0;
+    for (let i = 0; i < drafted.length; i++) {
+      const d = drafted[i];
+      const lane = perm[i];
+      if (d.slot.laneAuto === false && lane !== d.slot.lane) {
+        valid = false;
+        break;
+      }
+      const p = predByHero.get(d.hero.id);
+      const prob = Math.max(0.5, p?.allLaneProbs[lane] ?? 1);
+      // Combine log-probability with hero's direct lane compatibility so joint optimum never leaves Roam/Jungle stranded!
+      const compat = getHeroLaneCompatibility(d.hero, lane, bracket);
+      const primaryBonus = d.hero.lanes[0] === lane ? 6 : 0;
+      jointScore += Math.log(prob) * 14 + compat.compatibilityPct * 0.45 + primaryBonus;
+    }
+    if (valid && jointScore > bestLogProb) {
+      bestLogProb = jointScore;
+      bestPerm = perm;
+    }
+  }
+
+  const assignedByIdx = new Map<number, Lane>();
+  const usedLanes = new Set<Lane>();
+
+  if (bestPerm) {
+    for (let i = 0; i < drafted.length; i++) {
+      const lane = bestPerm[i];
+      assignedByIdx.set(drafted[i].slot.slotIndex, lane);
+      usedLanes.add(lane);
+    }
+  } else {
+    // Fallback if user manually locked two heroes into the exact same lane
+    for (const d of drafted) {
+      if (d.slot.laneAuto === false) {
+        assignedByIdx.set(d.slot.slotIndex, d.slot.lane);
+        usedLanes.add(d.slot.lane);
+      }
+    }
+    for (const d of autoDrafted) {
+      const p = predByHero.get(d.hero.id);
+      const ranked = p
+        ? [...LANES].sort((l1, l2) => (p.allLaneProbs[l2] ?? 0) - (p.allLaneProbs[l1] ?? 0))
+        : LANES;
+      const chosen = ranked.find((l) => !usedLanes.has(l)) ?? d.slot.lane;
+      usedLanes.add(chosen);
+      assignedByIdx.set(d.slot.slotIndex, chosen);
+    }
+  }
+
+  // Assign leftover lanes cleanly to empty slots
+  const remaining = LANES.filter((l) => !usedLanes.has(l));
+  let remCursor = 0;
+
+  return slots.map((s) => {
+    if (s.heroId && s.laneAuto === false) return s;
+    if (s.heroId && assignedByIdx.has(s.slotIndex)) {
+      return { ...s, lane: assignedByIdx.get(s.slotIndex)!, laneAuto: true };
+    }
+    const nextLane = remaining[remCursor++] ?? s.lane;
+    return { ...s, lane: nextLane };
   });
 }
 

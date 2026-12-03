@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1.3.0",
-  "patchVersion": "Season 41 · All 133 Heroes",
+  "schemaVersion": "1.4.0",
+  "patchVersion": "Season 42 · Patch 2.2.23 · All 133 Heroes",
   "lastUpdated": "2026-12-03",
-  "source": "Official Moonton MLBB GMS Rank Telemetry (Mythical Glory+, Mythic, Legend) — Live Hero WR/Pick/Ban + Empirical Pairwise Counter/Synergy Deltas + 0-20m Win-Rate Curves",
+  "source": "Multi-API Live Sync (2026-12-03): Moonton Official GMS (1d + 7d Glory/Mythic/Legend) + Rone Arena Live MPL PH S18 (172g) / MPL KH (142g) / MPL ID Role Pools + Patch 2.2.23 Notes",
   "heroes": [
     {
       "id": "aamon",
@@ -19,21 +19,21 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.97,
-          "pickRate": 0.76,
-          "banRate": 1.23,
+          "winRate": 48.98,
+          "pickRate": 7.57,
+          "banRate": 1.28,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.02,
-          "pickRate": 1.15,
-          "banRate": 5.08,
-          "tier": "B"
+          "winRate": 48.99,
+          "pickRate": 11.4,
+          "banRate": 4.96,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.97,
-          "pickRate": 0.85,
-          "banRate": 1.33,
+          "winRate": 47.58,
+          "pickRate": 1.36,
+          "banRate": 0.28,
           "tier": "B"
         }
       },
@@ -119,10 +119,10 @@
         "tigreal": 0.99
       },
       "timeCurve": {
-        "m6": 54.8,
-        "m10": 48.7,
-        "m14": 45.6,
-        "m18": 46.8
+        "m6": 56.8,
+        "m10": 55.1,
+        "m14": 49.4,
+        "m18": 49.5
       }
     },
     {
@@ -141,21 +141,21 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.47,
-          "pickRate": 0.33,
+          "winRate": 49.61,
+          "pickRate": 3.32,
           "banRate": 0.72,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 51.15,
-          "pickRate": 0.36,
-          "banRate": 1.58,
+          "winRate": 51.13,
+          "pickRate": 3.68,
+          "banRate": 1.57,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.47,
-          "pickRate": 0.37,
-          "banRate": 0.78,
+          "winRate": 48.21,
+          "pickRate": 0.6,
+          "banRate": 0.16,
           "tier": "B"
         }
       },
@@ -244,11 +244,12 @@
         "miya": 1.09
       },
       "timeCurve": {
-        "m6": 45,
-        "m10": 47.3,
-        "m14": 52,
-        "m18": 53.6
-      }
+        "m6": 50.1,
+        "m10": 51,
+        "m14": 53.6,
+        "m18": 53
+      },
+      "trend1dDelta": 0.41
     },
     {
       "id": "aldous",
@@ -266,21 +267,21 @@
       "accentColor": "#D97706",
       "stats": {
         "mythical_glory": {
-          "winRate": 53.14,
-          "pickRate": 0.44,
-          "banRate": 0.37,
+          "winRate": 53.2,
+          "pickRate": 4.45,
+          "banRate": 0.38,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 53.86,
-          "pickRate": 0.74,
-          "banRate": 1.13,
+          "winRate": 53.82,
+          "pickRate": 7.31,
+          "banRate": 1.11,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 53.14,
-          "pickRate": 0.49,
-          "banRate": 0.4,
+          "winRate": 51.8,
+          "pickRate": 0.8,
+          "banRate": 0.08,
           "tier": "A"
         }
       },
@@ -377,11 +378,14 @@
         "lancelot": 0.83
       },
       "timeCurve": {
-        "m6": 48.8,
-        "m10": 47.5,
-        "m14": 54.7,
-        "m18": 61.5
-      }
+        "m6": 59,
+        "m10": 50,
+        "m14": 58.4,
+        "m18": 63.9
+      },
+      "trend1dDelta": 0.17,
+      "patchStatus": "buffed",
+      "patchNote": "Patch 2.2.23 Buff: Upgraded scaling & mid-game impact."
     },
     {
       "id": "alice",
@@ -401,22 +405,22 @@
       "accentColor": "#BE123C",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.24,
-          "pickRate": 0.88,
-          "banRate": 8.03,
+          "winRate": 50.23,
+          "pickRate": 8.68,
+          "banRate": 8,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 49.76,
-          "pickRate": 0.7,
-          "banRate": 20.8,
-          "tier": "B"
+          "pickRate": 7.06,
+          "banRate": 20.54,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.24,
-          "pickRate": 0.99,
-          "banRate": 8.67,
-          "tier": "B"
+          "winRate": 38.57,
+          "pickRate": 19.3,
+          "banRate": 16.17,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -524,10 +528,26 @@
         "paquito": 1.47
       },
       "timeCurve": {
-        "m6": 50.4,
-        "m10": 50.1,
-        "m14": 50.5,
-        "m18": 49.9
+        "m6": 55.8,
+        "m10": 58.1,
+        "m14": 55.5,
+        "m18": 53.1
+      },
+      "proTournament": {
+        "picks": 70,
+        "bans": 58,
+        "winRate": 38.6,
+        "contestRate": 40.8,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 25,
+            "winRate": 48
+          },
+          "EXP": {
+            "picks": 69,
+            "winRate": 60.9
+          }
+        }
       }
     },
     {
@@ -546,22 +566,22 @@
       "accentColor": "#3B82F6",
       "stats": {
         "mythical_glory": {
-          "winRate": 47.94,
-          "pickRate": 0.77,
+          "winRate": 48.01,
+          "pickRate": 7.63,
           "banRate": 0.2,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.88,
-          "pickRate": 1.48,
-          "banRate": 0.8,
-          "tier": "B"
+          "winRate": 48.89,
+          "pickRate": 14.62,
+          "banRate": 0.79,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 47.94,
-          "pickRate": 0.86,
-          "banRate": 0.22,
-          "tier": "B"
+          "winRate": 44.58,
+          "pickRate": 1.93,
+          "banRate": 0.79,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -649,10 +669,27 @@
         "uranus": 1.46
       },
       "timeCurve": {
-        "m6": 36.7,
-        "m10": 48.2,
-        "m14": 52.9,
-        "m18": 53.9
+        "m6": 49.8,
+        "m10": 55.8,
+        "m14": 53.1,
+        "m18": 51.7
+      },
+      "trend1dDelta": 0.19,
+      "proTournament": {
+        "picks": 1,
+        "bans": 3,
+        "winRate": 0,
+        "contestRate": 1.3,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 14,
+            "winRate": 71.4
+          },
+          "EXP": {
+            "picks": 3,
+            "winRate": 33
+          }
+        }
       }
     },
     {
@@ -673,20 +710,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 49.47,
-          "pickRate": 0.36,
+          "pickRate": 3.53,
           "banRate": 0.12,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.3,
-          "pickRate": 0.53,
-          "banRate": 0.35,
+          "winRate": 49.28,
+          "pickRate": 5.21,
+          "banRate": 0.34,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.47,
-          "pickRate": 0.4,
-          "banRate": 0.13,
+          "winRate": 48.07,
+          "pickRate": 0.64,
+          "banRate": 0.03,
           "tier": "B"
         }
       },
@@ -772,10 +809,10 @@
         "barats": 1.26
       },
       "timeCurve": {
-        "m6": 46.2,
-        "m10": 48.1,
-        "m14": 51.3,
-        "m18": 52.2
+        "m6": 42.3,
+        "m10": 53.2,
+        "m14": 52.9,
+        "m18": 49.5
       }
     },
     {
@@ -793,22 +830,22 @@
       "accentColor": "#F472B6",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.42,
-          "pickRate": 1.91,
-          "banRate": 11.32,
-          "tier": "B"
+          "winRate": 49.4,
+          "pickRate": 19.03,
+          "banRate": 11.34,
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50,
-          "pickRate": 1.66,
-          "banRate": 17,
+          "winRate": 49.98,
+          "pickRate": 16.71,
+          "banRate": 16.84,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.42,
-          "pickRate": 2.14,
-          "banRate": 12.23,
-          "tier": "B"
+          "winRate": 52.38,
+          "pickRate": 9.4,
+          "banRate": 6.47,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -911,10 +948,26 @@
         "irithel": 1.02
       },
       "timeCurve": {
-        "m6": 48.6,
-        "m10": 43.9,
-        "m14": 53.5,
-        "m18": 51.7
+        "m6": 45.7,
+        "m10": 51.4,
+        "m14": 57.1,
+        "m18": 54.2
+      },
+      "proTournament": {
+        "picks": 21,
+        "bans": 16,
+        "winRate": 52.4,
+        "contestRate": 11.8,
+        "mplLanes": {
+          "Mid": {
+            "picks": 11,
+            "winRate": 63.6
+          },
+          "Roam": {
+            "picks": 3,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -932,22 +985,22 @@
       "accentColor": "#22C55E",
       "stats": {
         "mythical_glory": {
-          "winRate": 57.42,
-          "pickRate": 0.58,
-          "banRate": 0.74,
-          "tier": "SS"
+          "winRate": 57.41,
+          "pickRate": 5.75,
+          "banRate": 0.76,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 57.69,
-          "pickRate": 0.56,
-          "banRate": 1.19,
-          "tier": "SS"
+          "winRate": 57.67,
+          "pickRate": 5.6,
+          "banRate": 1.17,
+          "tier": "S"
         },
         "pro_meta": {
-          "winRate": 57.42,
-          "pickRate": 0.65,
-          "banRate": 0.8,
-          "tier": "S"
+          "winRate": 53.31,
+          "pickRate": 1.51,
+          "banRate": 0.17,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -1028,10 +1081,22 @@
         "paquito": 0.95
       },
       "timeCurve": {
-        "m6": 52.3,
-        "m10": 53.1,
-        "m14": 59.2,
-        "m18": 65.1
+        "m6": 52.4,
+        "m10": 56.6,
+        "m14": 60.1,
+        "m18": 63.2
+      },
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 0,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "Gold": {
+            "picks": 3,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -1051,22 +1116,22 @@
       "accentColor": "#E11D48",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.02,
-          "pickRate": 0.65,
-          "banRate": 1.01,
+          "winRate": 48.06,
+          "pickRate": 6.53,
+          "banRate": 1.03,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 46.73,
-          "pickRate": 0.47,
+          "winRate": 46.77,
+          "pickRate": 4.74,
           "banRate": 0.96,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.02,
-          "pickRate": 0.73,
-          "banRate": 1.09,
-          "tier": "B"
+          "winRate": 42.03,
+          "pickRate": 3.42,
+          "banRate": 1.97,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -1153,10 +1218,22 @@
         "lukas": 1.47
       },
       "timeCurve": {
-        "m6": 49.4,
-        "m10": 49.2,
-        "m14": 47.7,
-        "m18": 45.7
+        "m6": 53.5,
+        "m10": 50.3,
+        "m14": 50.9,
+        "m18": 48.3
+      },
+      "proTournament": {
+        "picks": 8,
+        "bans": 7,
+        "winRate": 37.5,
+        "contestRate": 4.8,
+        "mplLanes": {
+          "EXP": {
+            "picks": 14,
+            "winRate": 53.6
+          }
+        }
       }
     },
     {
@@ -1175,21 +1252,21 @@
       "stats": {
         "mythical_glory": {
           "winRate": 49.07,
-          "pickRate": 0.96,
-          "banRate": 7.42,
-          "tier": "B"
+          "pickRate": 9.54,
+          "banRate": 7.29,
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 52.03,
-          "pickRate": 0.76,
-          "banRate": 8.43,
+          "winRate": 51.98,
+          "pickRate": 7.62,
+          "banRate": 8.49,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.07,
-          "pickRate": 1.08,
-          "banRate": 8.01,
-          "tier": "B"
+          "winRate": 57.89,
+          "pickRate": 16.26,
+          "banRate": 61.22,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -1274,11 +1351,29 @@
         "karrie": 1.13
       },
       "timeCurve": {
-        "m6": 52.5,
-        "m10": 49.1,
-        "m14": 47.9,
-        "m18": 46.8
-      }
+        "m6": 60.6,
+        "m10": 51.4,
+        "m14": 51.7,
+        "m18": 50.2
+      },
+      "proTournament": {
+        "picks": 57,
+        "bans": 240,
+        "winRate": 57.9,
+        "contestRate": 94.6,
+        "mplLanes": {
+          "Roam": {
+            "picks": 66,
+            "winRate": 48.3
+          },
+          "EXP": {
+            "picks": 22,
+            "winRate": 72.7
+          }
+        }
+      },
+      "patchStatus": "nerfed",
+      "patchNote": "Patch 2.2.23 Nerf: Adjusted after heavy MPL ban priority."
     },
     {
       "id": "aulus",
@@ -1296,22 +1391,22 @@
       "accentColor": "#EA580C",
       "stats": {
         "mythical_glory": {
-          "winRate": 53.29,
-          "pickRate": 0.64,
-          "banRate": 12.69,
+          "winRate": 53.36,
+          "pickRate": 6.19,
+          "banRate": 11.9,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 52.64,
-          "pickRate": 0.36,
-          "banRate": 6.7,
+          "winRate": 52.68,
+          "pickRate": 3.66,
+          "banRate": 6.87,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 53.29,
-          "pickRate": 0.72,
-          "banRate": 13.71,
-          "tier": "A"
+          "winRate": 55.34,
+          "pickRate": 26.95,
+          "banRate": 19.51,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -1391,11 +1486,34 @@
         "benedetta": 1.15
       },
       "timeCurve": {
-        "m6": 55.4,
-        "m10": 52.4,
-        "m14": 53.4,
-        "m18": 51.9
-      }
+        "m6": 52.9,
+        "m10": 58.5,
+        "m14": 56.8,
+        "m18": 53.1
+      },
+      "trend1dDelta": 0.2,
+      "proTournament": {
+        "picks": 103,
+        "bans": 68,
+        "winRate": 55.3,
+        "contestRate": 54.5,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 101,
+            "winRate": 55.4
+          },
+          "Gold": {
+            "picks": 8,
+            "winRate": 68.8
+          },
+          "EXP": {
+            "picks": 15,
+            "winRate": 73.4
+          }
+        }
+      },
+      "patchStatus": "nerfed",
+      "patchNote": "Patch 2.2.16a Nerf: Lowered late passive ASPD & heal scaling; remains MPL pick."
     },
     {
       "id": "aurora",
@@ -1412,22 +1530,22 @@
       "accentColor": "#67E8F9",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.39,
-          "pickRate": 0.48,
+          "winRate": 48.34,
+          "pickRate": 5,
           "banRate": 0.12,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.68,
-          "pickRate": 0.64,
-          "banRate": 0.46,
+          "winRate": 48.66,
+          "pickRate": 6.4,
+          "banRate": 0.44,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.39,
-          "pickRate": 0.54,
-          "banRate": 0.13,
-          "tier": "B"
+          "winRate": 52.27,
+          "pickRate": 1.85,
+          "banRate": 0.77,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -1507,10 +1625,16 @@
         "harley": 1.6
       },
       "timeCurve": {
-        "m6": 44.6,
-        "m10": 50,
-        "m14": 49.6,
-        "m18": 49.3
+        "m6": 52.1,
+        "m10": 51.3,
+        "m14": 48.4,
+        "m18": 46.8
+      },
+      "proTournament": {
+        "picks": 3,
+        "bans": 3,
+        "winRate": 66.7,
+        "contestRate": 1.9
       }
     },
     {
@@ -1529,22 +1653,22 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.93,
-          "pickRate": 1.5,
-          "banRate": 5.54,
-          "tier": "B"
+          "winRate": 49.94,
+          "pickRate": 15.04,
+          "banRate": 5.63,
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.47,
-          "pickRate": 1.28,
-          "banRate": 3.31,
+          "winRate": 50.48,
+          "pickRate": 12.79,
+          "banRate": 3.37,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.93,
-          "pickRate": 1.68,
-          "banRate": 5.98,
-          "tier": "B"
+          "winRate": 35.71,
+          "pickRate": 6.29,
+          "banRate": 4.47,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -1623,10 +1747,26 @@
         "argus": 1.55
       },
       "timeCurve": {
-        "m6": 53.9,
-        "m10": 50.9,
-        "m14": 48.5,
-        "m18": 46.5
+        "m6": 58.5,
+        "m10": 59.2,
+        "m14": 54.7,
+        "m18": 50.5
+      },
+      "proTournament": {
+        "picks": 12,
+        "bans": 13,
+        "winRate": 33.3,
+        "contestRate": 8,
+        "mplLanes": {
+          "EXP": {
+            "picks": 3,
+            "winRate": 66.7
+          },
+          "Roam": {
+            "picks": 18,
+            "winRate": 63.9
+          }
+        }
       }
     },
     {
@@ -1646,20 +1786,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 45.08,
-          "pickRate": 0.34,
+          "pickRate": 3.37,
           "banRate": 0.16,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 46.8,
-          "pickRate": 0.73,
-          "banRate": 0.41,
+          "winRate": 46.74,
+          "pickRate": 7.23,
+          "banRate": 0.4,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 45.08,
-          "pickRate": 0.38,
-          "banRate": 0.17,
+          "winRate": 45.5,
+          "pickRate": 0.61,
+          "banRate": 0.04,
           "tier": "Trap"
         }
       },
@@ -1737,10 +1877,10 @@
         "angela": 2.19
       },
       "timeCurve": {
-        "m6": 38.5,
-        "m10": 44.6,
-        "m14": 47.6,
-        "m18": 49.7
+        "m6": 39.6,
+        "m10": 48.4,
+        "m14": 49.3,
+        "m18": 49.8
       }
     },
     {
@@ -1761,22 +1901,22 @@
       "accentColor": "#0EA5E9",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.42,
-          "pickRate": 0.5,
+          "winRate": 51.43,
+          "pickRate": 5.01,
           "banRate": 0.15,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 51.47,
-          "pickRate": 0.48,
+          "pickRate": 4.84,
           "banRate": 0.29,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.42,
-          "pickRate": 0.56,
-          "banRate": 0.16,
-          "tier": "A"
+          "winRate": 50.03,
+          "pickRate": 0.9,
+          "banRate": 0.03,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -1861,10 +2001,10 @@
         "lesley": 1.27
       },
       "timeCurve": {
-        "m6": 50.5,
-        "m10": 56.9,
-        "m14": 49.8,
-        "m18": 48.5
+        "m6": 54,
+        "m10": 63,
+        "m14": 52.6,
+        "m18": 52.3
       }
     },
     {
@@ -1884,22 +2024,22 @@
       "accentColor": "#EA580C",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.83,
-          "pickRate": 0.65,
-          "banRate": 2.67,
+          "winRate": 51.81,
+          "pickRate": 6.4,
+          "banRate": 2.57,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 51.95,
-          "pickRate": 0.45,
-          "banRate": 2.31,
+          "winRate": 51.94,
+          "pickRate": 4.55,
+          "banRate": 2.35,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.83,
-          "pickRate": 0.73,
-          "banRate": 2.88,
-          "tier": "A"
+          "winRate": 59.3,
+          "pickRate": 22.77,
+          "banRate": 26.4,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -1986,10 +2126,22 @@
         "suyou": 0.83
       },
       "timeCurve": {
-        "m6": 55.6,
-        "m10": 57.5,
-        "m14": 49.3,
-        "m18": 44.9
+        "m6": 68.9,
+        "m10": 64,
+        "m14": 52.1,
+        "m18": 47.5
+      },
+      "proTournament": {
+        "picks": 86,
+        "bans": 104,
+        "winRate": 59.3,
+        "contestRate": 60.5,
+        "mplLanes": {
+          "EXP": {
+            "picks": 74,
+            "winRate": 61.5
+          }
+        }
       }
     },
     {
@@ -2008,22 +2160,22 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.05,
-          "pickRate": 0.05,
+          "winRate": 45.98,
+          "pickRate": 0.46,
           "banRate": 0.08,
-          "tier": "B"
+          "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 45.69,
-          "pickRate": 0.04,
-          "banRate": 0.11,
+          "winRate": 45.65,
+          "pickRate": 0.44,
+          "banRate": 0.1,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 46.05,
-          "pickRate": 0.1,
-          "banRate": 0.09,
-          "tier": "B"
+          "winRate": 36.13,
+          "pickRate": 0.85,
+          "banRate": 0.27,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -2140,10 +2292,23 @@
         "valir": 1.49
       },
       "timeCurve": {
-        "m6": 43.9,
-        "m10": 46.8,
-        "m14": 45.9,
-        "m18": 47.5
+        "m6": 50.9,
+        "m10": 47.9,
+        "m14": 48,
+        "m18": 48.7
+      },
+      "trend1dDelta": -0.19,
+      "proTournament": {
+        "picks": 3,
+        "bans": 1,
+        "winRate": 0,
+        "contestRate": 1.3,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 2,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -2161,22 +2326,22 @@
       "accentColor": "#FB7185",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.39,
-          "pickRate": 0.85,
+          "winRate": 50.37,
+          "pickRate": 8.43,
           "banRate": 0.44,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.4,
-          "pickRate": 0.53,
+          "winRate": 49.44,
+          "pickRate": 5.36,
           "banRate": 0.42,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 50.39,
-          "pickRate": 0.95,
-          "banRate": 0.48,
-          "tier": "B"
+          "winRate": 57.41,
+          "pickRate": 2.85,
+          "banRate": 0.84,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -2263,10 +2428,16 @@
         "aamon": 1.02
       },
       "timeCurve": {
-        "m6": 56.8,
-        "m10": 51.3,
-        "m14": 46.2,
-        "m18": 47.2
+        "m6": 59.9,
+        "m10": 52.3,
+        "m14": 51.1,
+        "m18": 53
+      },
+      "proTournament": {
+        "picks": 4,
+        "bans": 3,
+        "winRate": 75,
+        "contestRate": 2.2
       }
     },
     {
@@ -2285,22 +2456,22 @@
       "accentColor": "#22C55E",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.53,
-          "pickRate": 1.68,
-          "banRate": 57.18,
-          "tier": "A"
-        },
-        "legend_mythic": {
-          "winRate": 53.3,
-          "pickRate": 1.43,
-          "banRate": 62.37,
+          "winRate": 50.56,
+          "pickRate": 16.85,
+          "banRate": 57.14,
           "tier": "S"
         },
+        "legend_mythic": {
+          "winRate": 53.22,
+          "pickRate": 14.33,
+          "banRate": 62.42,
+          "tier": "SS"
+        },
         "pro_meta": {
-          "winRate": 50.98,
-          "pickRate": 1.88,
-          "banRate": 61.75,
-          "tier": "A"
+          "winRate": 48.7,
+          "pickRate": 32.27,
+          "banRate": 24,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -2384,10 +2555,34 @@
         "akai": -2.15
       },
       "timeCurve": {
-        "m6": 51.5,
-        "m10": 52.9,
-        "m14": 50.3,
-        "m18": 47.4
+        "m6": 53,
+        "m10": 56.9,
+        "m14": 54.2,
+        "m18": 52.9
+      },
+      "proTournament": {
+        "picks": 115,
+        "bans": 46,
+        "winRate": 48.7,
+        "contestRate": 51.3,
+        "mplLanes": {
+          "Roam": {
+            "picks": 89,
+            "winRate": 54.4
+          },
+          "EXP": {
+            "picks": 30,
+            "winRate": 70
+          },
+          "Mid": {
+            "picks": 2,
+            "winRate": 50
+          },
+          "Gold": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -2407,21 +2602,21 @@
       "accentColor": "#94A3B8",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.65,
-          "pickRate": 0.5,
+          "winRate": 51.58,
+          "pickRate": 5.03,
           "banRate": 0.31,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 52.53,
-          "pickRate": 0.39,
+          "winRate": 52.54,
+          "pickRate": 3.91,
           "banRate": 0.61,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.65,
-          "pickRate": 0.56,
-          "banRate": 0.33,
+          "winRate": 55.04,
+          "pickRate": 1.36,
+          "banRate": 0.07,
           "tier": "A"
         }
       },
@@ -2510,10 +2705,23 @@
         "aulus": 1.15
       },
       "timeCurve": {
-        "m6": 60.2,
-        "m10": 55,
-        "m14": 46.5,
-        "m18": 44.9
+        "m6": 67,
+        "m10": 60.8,
+        "m14": 54,
+        "m18": 53.3
+      },
+      "trend1dDelta": -0.2,
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 100,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "EXP": {
+            "picks": 2,
+            "winRate": 75
+          }
+        }
       }
     },
     {
@@ -2532,21 +2740,21 @@
       "stats": {
         "mythical_glory": {
           "winRate": 49.96,
-          "pickRate": 1,
+          "pickRate": 10,
           "banRate": 0.97,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.77,
-          "pickRate": 0.68,
-          "banRate": 1.79,
+          "winRate": 49.79,
+          "pickRate": 6.8,
+          "banRate": 1.78,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.96,
-          "pickRate": 1.12,
-          "banRate": 1.05,
-          "tier": "B"
+          "winRate": 31.11,
+          "pickRate": 13.38,
+          "banRate": 8.41,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -2622,10 +2830,22 @@
         "popol_and_kupa": 1.59
       },
       "timeCurve": {
-        "m6": 55.2,
-        "m10": 57.4,
-        "m14": 47.3,
-        "m18": 40
+        "m6": 66,
+        "m10": 65.9,
+        "m14": 51.6,
+        "m18": 42.8
+      },
+      "proTournament": {
+        "picks": 45,
+        "bans": 33,
+        "winRate": 31.1,
+        "contestRate": 24.8,
+        "mplLanes": {
+          "Gold": {
+            "picks": 47,
+            "winRate": 48.9
+          }
+        }
       }
     },
     {
@@ -2643,21 +2863,21 @@
       "accentColor": "#3B82F6",
       "stats": {
         "mythical_glory": {
-          "winRate": 54.82,
-          "pickRate": 1.03,
-          "banRate": 0.63,
+          "winRate": 54.89,
+          "pickRate": 10.43,
+          "banRate": 0.67,
           "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 52.83,
-          "pickRate": 0.43,
+          "winRate": 52.87,
+          "pickRate": 4.35,
           "banRate": 0.27,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 54.82,
-          "pickRate": 1.15,
-          "banRate": 0.68,
+          "winRate": 50.91,
+          "pickRate": 15.96,
+          "banRate": 5.86,
           "tier": "A"
         }
       },
@@ -2740,11 +2960,26 @@
         "cyclops": -1.88
       },
       "timeCurve": {
-        "m6": 59.3,
-        "m10": 57.7,
-        "m14": 52.6,
-        "m18": 49.6
-      }
+        "m6": 63.7,
+        "m10": 62.1,
+        "m14": 57.2,
+        "m18": 53.3
+      },
+      "trend1dDelta": 0.2,
+      "proTournament": {
+        "picks": 55,
+        "bans": 23,
+        "winRate": 50.9,
+        "contestRate": 24.8,
+        "mplLanes": {
+          "Gold": {
+            "picks": 52,
+            "winRate": 63.5
+          }
+        }
+      },
+      "patchStatus": "revamped",
+      "patchNote": "Season 42 (2.2.16) Retune: Comprehensive striker kit refresh."
     },
     {
       "id": "carmilla",
@@ -2762,22 +2997,22 @@
       "accentColor": "#BE123C",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.26,
-          "pickRate": 1.6,
-          "banRate": 36.9,
+          "winRate": 52.27,
+          "pickRate": 16,
+          "banRate": 36.84,
           "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 53.84,
-          "pickRate": 1.06,
-          "banRate": 13.31,
+          "winRate": 53.82,
+          "pickRate": 10.76,
+          "banRate": 13.7,
           "tier": "S"
         },
         "pro_meta": {
-          "winRate": 52.71,
-          "pickRate": 1.79,
-          "banRate": 39.85,
-          "tier": "A"
+          "winRate": 48.72,
+          "pickRate": 22.9,
+          "banRate": 40.4,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -2859,10 +3094,26 @@
         "akai": -1.72
       },
       "timeCurve": {
-        "m6": 56,
-        "m10": 52.9,
-        "m14": 51.4,
-        "m18": 48.7
+        "m6": 64,
+        "m10": 56.5,
+        "m14": 54.4,
+        "m18": 51.3
+      },
+      "proTournament": {
+        "picks": 78,
+        "bans": 130,
+        "winRate": 48.7,
+        "contestRate": 66.2,
+        "mplLanes": {
+          "Roam": {
+            "picks": 61,
+            "winRate": 67.2
+          },
+          "EXP": {
+            "picks": 16,
+            "winRate": 56.3
+          }
+        }
       }
     },
     {
@@ -2880,22 +3131,22 @@
       "accentColor": "#818CF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.59,
-          "pickRate": 0.71,
+          "winRate": 50.58,
+          "pickRate": 7,
           "banRate": 0.11,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.43,
-          "pickRate": 0.63,
-          "banRate": 0.23,
+          "winRate": 50.52,
+          "pickRate": 6.31,
+          "banRate": 0.22,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.59,
-          "pickRate": 0.8,
-          "banRate": 0.12,
-          "tier": "B"
+          "winRate": 59.09,
+          "pickRate": 7,
+          "banRate": 2.01,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -2974,10 +3225,22 @@
         "lolita": 1.16
       },
       "timeCurve": {
-        "m6": 48.5,
-        "m10": 53.2,
-        "m14": 50,
-        "m18": 50.6
+        "m6": 62.7,
+        "m10": 57.8,
+        "m14": 52.7,
+        "m18": 54.6
+      },
+      "proTournament": {
+        "picks": 22,
+        "bans": 8,
+        "winRate": 59.1,
+        "contestRate": 9.6,
+        "mplLanes": {
+          "Mid": {
+            "picks": 14,
+            "winRate": 89.3
+          }
+        }
       }
     },
     {
@@ -2996,22 +3259,22 @@
       "accentColor": "#FDE047",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.25,
-          "pickRate": 0.4,
+          "winRate": 46.19,
+          "pickRate": 4.05,
           "banRate": 0.09,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.85,
-          "pickRate": 0.73,
-          "banRate": 0.39,
+          "winRate": 48.8,
+          "pickRate": 7.23,
+          "banRate": 0.37,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 46.25,
-          "pickRate": 0.45,
-          "banRate": 0.1,
-          "tier": "B"
+          "winRate": 45.5,
+          "pickRate": 0.73,
+          "banRate": 0.02,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -3092,11 +3355,12 @@
         "gusion": 1.32
       },
       "timeCurve": {
-        "m6": 42.7,
-        "m10": 43.9,
-        "m14": 46.7,
-        "m18": 51.7
-      }
+        "m6": 41,
+        "m10": 46.3,
+        "m14": 47.6,
+        "m18": 52.1
+      },
+      "trend1dDelta": -0.17
     },
     {
       "id": "chip",
@@ -3114,21 +3378,21 @@
       "accentColor": "#06B6D4",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.17,
-          "pickRate": 0.05,
+          "winRate": 48.34,
+          "pickRate": 0.55,
           "banRate": 0.21,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 47.11,
-          "pickRate": 0.04,
-          "banRate": 0.22,
+          "pickRate": 0.34,
+          "banRate": 0.21,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.17,
+          "winRate": 46.94,
           "pickRate": 0.1,
-          "banRate": 0.23,
+          "banRate": 0.05,
           "tier": "B"
         }
       },
@@ -3233,11 +3497,12 @@
         "aulus": 1.59
       },
       "timeCurve": {
-        "m6": 56,
-        "m10": 45.3,
-        "m14": 44.9,
-        "m18": 46.5
-      }
+        "m6": 67.1,
+        "m10": 51.1,
+        "m14": 51,
+        "m18": 50.1
+      },
+      "trend1dDelta": 0.48
     },
     {
       "id": "chou",
@@ -3255,21 +3520,21 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 44.59,
-          "pickRate": 1.02,
-          "banRate": 1.95,
+          "winRate": 44.62,
+          "pickRate": 10.22,
+          "banRate": 1.97,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 44.87,
-          "pickRate": 1.15,
-          "banRate": 4.25,
+          "winRate": 44.88,
+          "pickRate": 11.42,
+          "banRate": 4.2,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 44.59,
-          "pickRate": 1.14,
-          "banRate": 2.11,
+          "winRate": 35,
+          "pickRate": 7.22,
+          "banRate": 4.66,
           "tier": "Trap"
         }
       },
@@ -3350,10 +3615,26 @@
         "hanabi": 1.33
       },
       "timeCurve": {
-        "m6": 46.8,
-        "m10": 43.4,
-        "m14": 42.8,
-        "m18": 45.4
+        "m6": 49.7,
+        "m10": 48.7,
+        "m14": 47.5,
+        "m18": 47.9
+      },
+      "proTournament": {
+        "picks": 20,
+        "bans": 17,
+        "winRate": 35,
+        "contestRate": 11.8,
+        "mplLanes": {
+          "Gold": {
+            "picks": 17,
+            "winRate": 52.8
+          },
+          "Roam": {
+            "picks": 10,
+            "winRate": 54.9
+          }
+        }
       }
     },
     {
@@ -3371,22 +3652,22 @@
       "accentColor": "#F472B6",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.24,
-          "pickRate": 0.66,
+          "winRate": 48.22,
+          "pickRate": 6.54,
           "banRate": 0.67,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.34,
-          "pickRate": 0.57,
-          "banRate": 1.85,
+          "winRate": 49.31,
+          "pickRate": 5.78,
+          "banRate": 1.82,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.24,
-          "pickRate": 0.74,
-          "banRate": 0.72,
-          "tier": "B"
+          "winRate": 42.19,
+          "pickRate": 17.34,
+          "banRate": 7.35,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -3467,10 +3748,26 @@
         "bane": 1.71
       },
       "timeCurve": {
-        "m6": 50.8,
-        "m10": 46.7,
-        "m14": 47.6,
-        "m18": 47.9
+        "m6": 64.4,
+        "m10": 57.2,
+        "m14": 53,
+        "m18": 52.2
+      },
+      "proTournament": {
+        "picks": 64,
+        "bans": 29,
+        "winRate": 42.2,
+        "contestRate": 29.6,
+        "mplLanes": {
+          "Gold": {
+            "picks": 60,
+            "winRate": 60.2
+          },
+          "EXP": {
+            "picks": 29,
+            "winRate": 56.8
+          }
+        }
       }
     },
     {
@@ -3488,22 +3785,22 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.22,
-          "pickRate": 0.94,
+          "winRate": 48.16,
+          "pickRate": 9.39,
           "banRate": 0.14,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.03,
-          "pickRate": 0.64,
+          "winRate": 49.05,
+          "pickRate": 6.49,
           "banRate": 0.29,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.22,
-          "pickRate": 1.05,
-          "banRate": 0.15,
-          "tier": "B"
+          "winRate": 60.98,
+          "pickRate": 22.44,
+          "banRate": 3.26,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -3587,10 +3884,23 @@
         "karina": 1.22
       },
       "timeCurve": {
-        "m6": 46.5,
-        "m10": 43.6,
-        "m14": 51.6,
-        "m18": 51.1
+        "m6": 45.9,
+        "m10": 46.9,
+        "m14": 54.4,
+        "m18": 52.9
+      },
+      "trend1dDelta": -0.18,
+      "proTournament": {
+        "picks": 82,
+        "bans": 13,
+        "winRate": 61,
+        "contestRate": 30.3,
+        "mplLanes": {
+          "Gold": {
+            "picks": 104,
+            "winRate": 56.3
+          }
+        }
       }
     },
     {
@@ -3608,22 +3918,22 @@
       "accentColor": "#D97706",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.08,
-          "pickRate": 0.9,
+          "winRate": 50.07,
+          "pickRate": 8.93,
           "banRate": 0.41,
-          "tier": "A"
+          "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.52,
-          "pickRate": 0.64,
+          "winRate": 49.57,
+          "pickRate": 6.46,
           "banRate": 0.86,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 50.08,
-          "pickRate": 1.01,
-          "banRate": 0.44,
-          "tier": "B"
+          "winRate": 66,
+          "pickRate": 14.38,
+          "banRate": 4.06,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -3701,10 +4011,22 @@
         "cyclops": 1.16
       },
       "timeCurve": {
-        "m6": 54,
-        "m10": 56.9,
-        "m14": 46.9,
-        "m18": 42.6
+        "m6": 56.3,
+        "m10": 61,
+        "m14": 48.3,
+        "m18": 45.1
+      },
+      "proTournament": {
+        "picks": 50,
+        "bans": 16,
+        "winRate": 66,
+        "contestRate": 21,
+        "mplLanes": {
+          "Gold": {
+            "picks": 29,
+            "winRate": 62.1
+          }
+        }
       }
     },
     {
@@ -3723,22 +4045,22 @@
       "accentColor": "#818CF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.04,
-          "pickRate": 0.81,
-          "banRate": 0.61,
+          "winRate": 51.03,
+          "pickRate": 7.99,
+          "banRate": 0.59,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 52.45,
-          "pickRate": 0.95,
-          "banRate": 1.25,
+          "winRate": 52.44,
+          "pickRate": 9.47,
+          "banRate": 1.24,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.04,
-          "pickRate": 0.91,
-          "banRate": 0.66,
-          "tier": "A"
+          "winRate": 49.63,
+          "pickRate": 1.44,
+          "banRate": 0.13,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -3835,10 +4157,10 @@
         "clint": 1.16
       },
       "timeCurve": {
-        "m6": 43.9,
-        "m10": 48.3,
-        "m14": 54.7,
-        "m18": 57.3
+        "m6": 42.7,
+        "m10": 55.1,
+        "m14": 55.7,
+        "m18": 55.7
       }
     },
     {
@@ -3856,22 +4178,22 @@
       "accentColor": "#FACC15",
       "stats": {
         "mythical_glory": {
-          "winRate": 55.99,
-          "pickRate": 0.28,
-          "banRate": 5.79,
+          "winRate": 55.97,
+          "pickRate": 2.75,
+          "banRate": 5.81,
           "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 53.02,
-          "pickRate": 0.16,
-          "banRate": 3.33,
+          "winRate": 53.07,
+          "pickRate": 1.64,
+          "banRate": 3.38,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 55.99,
-          "pickRate": 0.31,
-          "banRate": 6.25,
-          "tier": "S"
+          "winRate": 54.57,
+          "pickRate": 0.49,
+          "banRate": 1.28,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -3982,10 +4304,10 @@
         "esmeralda": 1.61
       },
       "timeCurve": {
-        "m6": 63.2,
-        "m10": 64,
-        "m14": 50.7,
-        "m18": 46
+        "m6": 73.3,
+        "m10": 64.8,
+        "m14": 54.9,
+        "m18": 51.5
       }
     },
     {
@@ -4004,21 +4326,21 @@
       "accentColor": "#E11D48",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.28,
-          "pickRate": 1.13,
-          "banRate": 1.02,
+          "winRate": 51.33,
+          "pickRate": 11.28,
+          "banRate": 1.03,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.27,
-          "pickRate": 1.67,
-          "banRate": 2.04,
-          "tier": "B"
+          "winRate": 49.4,
+          "pickRate": 16.62,
+          "banRate": 2.03,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.28,
-          "pickRate": 1.27,
-          "banRate": 1.1,
+          "winRate": 50.57,
+          "pickRate": 4.47,
+          "banRate": 2.96,
           "tier": "A"
         }
       },
@@ -4101,10 +4423,22 @@
         "lancelot": 0.85
       },
       "timeCurve": {
-        "m6": 41.9,
-        "m10": 58.6,
-        "m14": 54.4,
-        "m18": 50.3
+        "m6": 55.6,
+        "m10": 63.4,
+        "m14": 53.2,
+        "m18": 48.3
+      },
+      "proTournament": {
+        "picks": 8,
+        "bans": 11,
+        "winRate": 50,
+        "contestRate": 6.1,
+        "mplLanes": {
+          "EXP": {
+            "picks": 12,
+            "winRate": 58.3
+          }
+        }
       }
     },
     {
@@ -4124,21 +4458,21 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.25,
-          "pickRate": 0.25,
+          "winRate": 52.21,
+          "pickRate": 2.52,
           "banRate": 0.08,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 53.61,
-          "pickRate": 0.28,
+          "winRate": 53.56,
+          "pickRate": 2.75,
           "banRate": 0.15,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 52.25,
-          "pickRate": 0.28,
-          "banRate": 0.09,
+          "winRate": 55.62,
+          "pickRate": 0.8,
+          "banRate": 0.02,
           "tier": "A"
         }
       },
@@ -4226,10 +4560,22 @@
         "hayabusa": 1.4
       },
       "timeCurve": {
-        "m6": 46.1,
-        "m10": 55.9,
-        "m14": 55.1,
-        "m18": 51.9
+        "m6": 49.4,
+        "m10": 61,
+        "m14": 57.1,
+        "m18": 54.2
+      },
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 100,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "EXP": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -4249,22 +4595,22 @@
       "accentColor": "#C084FC",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.8,
-          "pickRate": 0.9,
+          "winRate": 46.83,
+          "pickRate": 8.97,
           "banRate": 1.4,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.05,
-          "pickRate": 0.82,
-          "banRate": 3.23,
+          "winRate": 48.02,
+          "pickRate": 8.3,
+          "banRate": 3.2,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 46.8,
-          "pickRate": 1.01,
-          "banRate": 1.51,
-          "tier": "B"
+          "winRate": 44.93,
+          "pickRate": 19.11,
+          "banRate": 26.39,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -4371,10 +4717,30 @@
         "suyou": 1
       },
       "timeCurve": {
-        "m6": 46.4,
-        "m10": 48,
-        "m14": 46.7,
-        "m18": 46.1
+        "m6": 60.9,
+        "m10": 57.1,
+        "m14": 50.2,
+        "m18": 47.8
+      },
+      "proTournament": {
+        "picks": 69,
+        "bans": 105,
+        "winRate": 44.9,
+        "contestRate": 55.4,
+        "mplLanes": {
+          "Gold": {
+            "picks": 11,
+            "winRate": 59.1
+          },
+          "EXP": {
+            "picks": 64,
+            "winRate": 57.8
+          },
+          "Mid": {
+            "picks": 3,
+            "winRate": 100
+          }
+        }
       }
     },
     {
@@ -4392,22 +4758,22 @@
       "accentColor": "#34D399",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.63,
-          "pickRate": 0.62,
-          "banRate": 33.89,
+          "winRate": 52.6,
+          "pickRate": 6.13,
+          "banRate": 34.03,
           "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 52.95,
-          "pickRate": 0.56,
-          "banRate": 64.41,
-          "tier": "S"
+          "winRate": 52.92,
+          "pickRate": 5.68,
+          "banRate": 63.91,
+          "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 52.63,
-          "pickRate": 0.69,
-          "banRate": 36.6,
-          "tier": "A"
+          "winRate": 59,
+          "pickRate": 2.34,
+          "banRate": 8.73,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -4514,10 +4880,26 @@
         "selena": 1.53
       },
       "timeCurve": {
-        "m6": 63,
-        "m10": 55.9,
-        "m14": 47.8,
-        "m18": 43.8
+        "m6": 70.4,
+        "m10": 63.3,
+        "m14": 51.9,
+        "m18": 47.1
+      },
+      "proTournament": {
+        "picks": 4,
+        "bans": 5,
+        "winRate": 75,
+        "contestRate": 2.9,
+        "mplLanes": {
+          "Roam": {
+            "picks": 3,
+            "winRate": 66.7
+          },
+          "Mid": {
+            "picks": 2,
+            "winRate": 100
+          }
+        }
       }
     },
     {
@@ -4535,22 +4917,22 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.24,
-          "pickRate": 1.63,
-          "banRate": 32.35,
-          "tier": "A"
+          "winRate": 50.33,
+          "pickRate": 16.33,
+          "banRate": 32.16,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 50.29,
-          "pickRate": 1.71,
-          "banRate": 51.1,
-          "tier": "A"
+          "winRate": 50.27,
+          "pickRate": 17.07,
+          "banRate": 51.01,
+          "tier": "S"
         },
         "pro_meta": {
-          "winRate": 50.24,
-          "pickRate": 1.83,
-          "banRate": 34.94,
-          "tier": "B"
+          "winRate": 51.38,
+          "pickRate": 30.67,
+          "banRate": 18.01,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -4628,11 +5010,30 @@
         "rafaela": 1.56
       },
       "timeCurve": {
-        "m6": 49.9,
-        "m10": 51.2,
-        "m14": 50.9,
+        "m6": 62.2,
+        "m10": 59,
+        "m14": 53.5,
         "m18": 49
-      }
+      },
+      "trend1dDelta": 0.26,
+      "proTournament": {
+        "picks": 109,
+        "bans": 44,
+        "winRate": 51.4,
+        "contestRate": 48.7,
+        "mplLanes": {
+          "Mid": {
+            "picks": 95,
+            "winRate": 59.5
+          },
+          "Roam": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
+      },
+      "patchStatus": "nerfed",
+      "patchNote": "Patch 2.2.16a Nerf: Reduced early Ult base burst & magic scaling."
     },
     {
       "id": "fanny",
@@ -4650,21 +5051,21 @@
       "stats": {
         "mythical_glory": {
           "winRate": 43.01,
-          "pickRate": 0.77,
-          "banRate": 1.68,
+          "pickRate": 7.62,
+          "banRate": 1.69,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 42.28,
-          "pickRate": 0.61,
-          "banRate": 2.08,
+          "winRate": 42.3,
+          "pickRate": 6.16,
+          "banRate": 2.06,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 43.01,
-          "pickRate": 0.86,
-          "banRate": 1.81,
-          "tier": "Trap"
+          "winRate": 42.11,
+          "pickRate": 6.4,
+          "banRate": 42.1,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -4755,10 +5156,22 @@
         "melissa": 1.57
       },
       "timeCurve": {
-        "m6": 43.2,
-        "m10": 37.4,
-        "m14": 43.4,
-        "m18": 48.1
+        "m6": 44.9,
+        "m10": 38,
+        "m14": 49,
+        "m18": 51.7
+      },
+      "proTournament": {
+        "picks": 19,
+        "bans": 168,
+        "winRate": 42.1,
+        "contestRate": 59.6,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 27,
+            "winRate": 61.1
+          }
+        }
       }
     },
     {
@@ -4778,21 +5191,21 @@
       "accentColor": "#14B8A6",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.7,
-          "pickRate": 0.13,
-          "banRate": 0.37,
+          "winRate": 50.77,
+          "pickRate": 1.24,
+          "banRate": 0.36,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.52,
-          "pickRate": 0.06,
+          "winRate": 49.57,
+          "pickRate": 0.64,
           "banRate": 0.37,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 50.7,
-          "pickRate": 0.15,
-          "banRate": 0.4,
+          "winRate": 49.37,
+          "pickRate": 0.22,
+          "banRate": 0.08,
           "tier": "B"
         }
       },
@@ -4883,11 +5296,12 @@
         "layla": 1.35
       },
       "timeCurve": {
-        "m6": 52.5,
-        "m10": 52.3,
-        "m14": 48.7,
-        "m18": 49.4
-      }
+        "m6": 62.6,
+        "m10": 62,
+        "m14": 53.2,
+        "m18": 52
+      },
+      "trend1dDelta": 0.2
     },
     {
       "id": "floryn",
@@ -4905,20 +5319,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 53.96,
-          "pickRate": 1.26,
-          "banRate": 15.01,
+          "pickRate": 12.48,
+          "banRate": 15.04,
           "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 53.87,
-          "pickRate": 0.75,
-          "banRate": 17.76,
+          "winRate": 53.88,
+          "pickRate": 7.49,
+          "banRate": 17.7,
           "tier": "S"
         },
         "pro_meta": {
-          "winRate": 53.96,
-          "pickRate": 1.41,
-          "banRate": 16.21,
+          "winRate": 52.56,
+          "pickRate": 2.25,
+          "banRate": 3.31,
           "tier": "A"
         }
       },
@@ -5024,10 +5438,10 @@
         "hirara": 1.02
       },
       "timeCurve": {
-        "m6": 63.7,
-        "m10": 57.5,
-        "m14": 50.1,
-        "m18": 44.6
+        "m6": 65.5,
+        "m10": 61.1,
+        "m14": 55,
+        "m18": 50.2
       }
     },
     {
@@ -5045,21 +5459,21 @@
       "accentColor": "#64748B",
       "stats": {
         "mythical_glory": {
-          "winRate": 40.56,
-          "pickRate": 0.68,
-          "banRate": 1.77,
+          "winRate": 40.68,
+          "pickRate": 6.86,
+          "banRate": 1.78,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 41.74,
-          "pickRate": 1.1,
-          "banRate": 3.65,
+          "winRate": 41.73,
+          "pickRate": 10.94,
+          "banRate": 3.62,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 40.56,
-          "pickRate": 0.76,
-          "banRate": 1.91,
+          "winRate": 45.5,
+          "pickRate": 1.23,
+          "banRate": 0.39,
           "tier": "Trap"
         }
       },
@@ -5143,11 +5557,12 @@
         "layla": 1.23
       },
       "timeCurve": {
-        "m6": 35.6,
-        "m10": 38.1,
-        "m14": 42.2,
-        "m18": 46.4
-      }
+        "m6": 37.4,
+        "m10": 40.7,
+        "m14": 43,
+        "m18": 45.6
+      },
+      "trend1dDelta": 0.34
     },
     {
       "id": "fredrinn",
@@ -5166,22 +5581,22 @@
       "accentColor": "#94A3B8",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.47,
-          "pickRate": 0.57,
-          "banRate": 1.25,
+          "winRate": 52.44,
+          "pickRate": 5.67,
+          "banRate": 1.27,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.39,
-          "pickRate": 0.34,
-          "banRate": 2.08,
+          "winRate": 50.43,
+          "pickRate": 3.44,
+          "banRate": 2.05,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 52.47,
-          "pickRate": 0.64,
-          "banRate": 1.35,
-          "tier": "A"
+          "winRate": 48.35,
+          "pickRate": 1.99,
+          "banRate": 0.53,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -5280,10 +5695,22 @@
         "gord": 1.73
       },
       "timeCurve": {
-        "m6": 48.4,
-        "m10": 47.6,
-        "m14": 57.3,
-        "m18": 56.6
+        "m6": 48.8,
+        "m10": 55,
+        "m14": 58.2,
+        "m18": 54.7
+      },
+      "proTournament": {
+        "picks": 3,
+        "bans": 1,
+        "winRate": 33.3,
+        "contestRate": 1.3,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 5,
+            "winRate": 60
+          }
+        }
       }
     },
     {
@@ -5303,22 +5730,22 @@
       "accentColor": "#60A5FA",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.22,
-          "pickRate": 1.32,
-          "banRate": 12.74,
-          "tier": "A"
+          "winRate": 52.29,
+          "pickRate": 12.97,
+          "banRate": 12.94,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 49.24,
-          "pickRate": 0.96,
-          "banRate": 9.11,
-          "tier": "B"
+          "winRate": 49.27,
+          "pickRate": 9.6,
+          "banRate": 9.06,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 52.22,
-          "pickRate": 1.48,
-          "banRate": 13.76,
-          "tier": "A"
+          "winRate": 55.41,
+          "pickRate": 21.24,
+          "banRate": 57.5,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -5400,11 +5827,30 @@
         "bane": 1.92
       },
       "timeCurve": {
-        "m6": 65.6,
-        "m10": 56.8,
-        "m14": 44.3,
-        "m18": 42.2
-      }
+        "m6": 67.9,
+        "m10": 58.2,
+        "m14": 49.1,
+        "m18": 46.3
+      },
+      "trend1dDelta": 0.2,
+      "proTournament": {
+        "picks": 74,
+        "bans": 220,
+        "winRate": 55.4,
+        "contestRate": 93.6,
+        "mplLanes": {
+          "Gold": {
+            "picks": 55,
+            "winRate": 63.7
+          },
+          "EXP": {
+            "picks": 57,
+            "winRate": 51
+          }
+        }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "Patch 2.2.23 Buff: Improved lane trading & skirmish reliability."
     },
     {
       "id": "gatotkaca",
@@ -5423,21 +5869,21 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 44.24,
-          "pickRate": 0.32,
+          "winRate": 44.16,
+          "pickRate": 3.18,
           "banRate": 0.11,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 44.94,
-          "pickRate": 0.65,
-          "banRate": 0.37,
+          "winRate": 44.89,
+          "pickRate": 6.39,
+          "banRate": 0.36,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 44.24,
-          "pickRate": 0.36,
-          "banRate": 0.12,
+          "winRate": 40.23,
+          "pickRate": 22.31,
+          "banRate": 5.74,
           "tier": "Trap"
         }
       },
@@ -5520,10 +5966,27 @@
         "ling": 1.06
       },
       "timeCurve": {
-        "m6": 46,
-        "m10": 41.5,
-        "m14": 43.7,
-        "m18": 45.7
+        "m6": 48.1,
+        "m10": 44,
+        "m14": 47.7,
+        "m18": 48.5
+      },
+      "trend1dDelta": -0.24,
+      "proTournament": {
+        "picks": 87,
+        "bans": 23,
+        "winRate": 40.2,
+        "contestRate": 35,
+        "mplLanes": {
+          "Roam": {
+            "picks": 63,
+            "winRate": 54
+          },
+          "EXP": {
+            "picks": 3,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -5542,22 +6005,22 @@
       "accentColor": "#9333EA",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.25,
-          "pickRate": 0.76,
-          "banRate": 33.93,
-          "tier": "A"
+          "winRate": 50.3,
+          "pickRate": 7.55,
+          "banRate": 33.75,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 53.67,
-          "pickRate": 0.59,
-          "banRate": 47,
+          "winRate": 53.62,
+          "pickRate": 5.92,
+          "banRate": 47.04,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 50.25,
-          "pickRate": 0.85,
-          "banRate": 36.64,
-          "tier": "B"
+          "winRate": 46.51,
+          "pickRate": 12.34,
+          "banRate": 25.06,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -5653,11 +6116,29 @@
         "aamon": 1.08
       },
       "timeCurve": {
-        "m6": 47.5,
-        "m10": 51.5,
-        "m14": 51.1,
-        "m18": 50.9
-      }
+        "m6": 66.4,
+        "m10": 60.6,
+        "m14": 56,
+        "m18": 53.6
+      },
+      "proTournament": {
+        "picks": 43,
+        "bans": 71,
+        "winRate": 46.5,
+        "contestRate": 36.3,
+        "mplLanes": {
+          "Roam": {
+            "picks": 69,
+            "winRate": 64.5
+          },
+          "EXP": {
+            "picks": 2,
+            "winRate": 100
+          }
+        }
+      },
+      "patchStatus": "nerfed",
+      "patchNote": "Patch 2.2.23 Nerf: Tuned down high-rank EXP/Roam dominance."
     },
     {
       "id": "gord",
@@ -5674,21 +6155,21 @@
       "accentColor": "#22D3EE",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.84,
-          "pickRate": 0.45,
+          "winRate": 51.85,
+          "pickRate": 4.53,
           "banRate": 0.15,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 52.43,
-          "pickRate": 0.67,
-          "banRate": 0.7,
+          "winRate": 52.42,
+          "pickRate": 6.61,
+          "banRate": 0.68,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.84,
-          "pickRate": 0.5,
-          "banRate": 0.16,
+          "winRate": 55.29,
+          "pickRate": 1.25,
+          "banRate": 0.03,
           "tier": "A"
         }
       },
@@ -5776,10 +6257,22 @@
         "karrie": 1.34
       },
       "timeCurve": {
-        "m6": 49.9,
-        "m10": 56.1,
-        "m14": 51.7,
-        "m18": 49.6
+        "m6": 59.7,
+        "m10": 57.2,
+        "m14": 52.3,
+        "m18": 53.5
+      },
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 100,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "Mid": {
+            "picks": 1,
+            "winRate": 100
+          }
+        }
       }
     },
     {
@@ -5798,21 +6291,21 @@
       "accentColor": "#E11D48",
       "stats": {
         "mythical_glory": {
-          "winRate": 44.02,
-          "pickRate": 1.41,
+          "winRate": 43.98,
+          "pickRate": 14.07,
           "banRate": 1.09,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 41.19,
-          "pickRate": 1.29,
-          "banRate": 2.15,
+          "winRate": 41.22,
+          "pickRate": 12.95,
+          "banRate": 2.09,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 44.02,
-          "pickRate": 1.58,
-          "banRate": 1.18,
+          "winRate": 40.84,
+          "pickRate": 3.34,
+          "banRate": 0.24,
           "tier": "Trap"
         }
       },
@@ -5904,10 +6397,22 @@
         "yi_sun_shin": 0.94
       },
       "timeCurve": {
-        "m6": 57.2,
-        "m10": 48.7,
-        "m14": 35.9,
-        "m18": 34.3
+        "m6": 65.1,
+        "m10": 51.7,
+        "m14": 43.4,
+        "m18": 42.8
+      },
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 0,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "Gold": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -5927,21 +6432,21 @@
       "accentColor": "#64748B",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.06,
-          "pickRate": 0.31,
+          "winRate": 46.08,
+          "pickRate": 3.12,
           "banRate": 0.51,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 47.3,
-          "pickRate": 0.4,
+          "winRate": 47.27,
+          "pickRate": 4,
           "banRate": 1.14,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 46.06,
-          "pickRate": 0.35,
-          "banRate": 0.55,
+          "winRate": 50.49,
+          "pickRate": 1.43,
+          "banRate": 0.11,
           "tier": "B"
         }
       },
@@ -6025,10 +6530,22 @@
         "chou": 1.58
       },
       "timeCurve": {
-        "m6": 40.9,
-        "m10": 46.2,
-        "m14": 47.4,
-        "m18": 49.7
+        "m6": 48.1,
+        "m10": 51.1,
+        "m14": 47.5,
+        "m18": 48.2
+      },
+      "proTournament": {
+        "picks": 3,
+        "bans": 0,
+        "winRate": 66.7,
+        "contestRate": 1,
+        "mplLanes": {
+          "Roam": {
+            "picks": 3,
+            "winRate": 67
+          }
+        }
       }
     },
     {
@@ -6048,22 +6565,22 @@
       "accentColor": "#A855F7",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.23,
-          "pickRate": 1.11,
-          "banRate": 1.36,
+          "winRate": 51.21,
+          "pickRate": 11.16,
+          "banRate": 1.37,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.56,
-          "pickRate": 0.74,
-          "banRate": 2.2,
+          "winRate": 50.6,
+          "pickRate": 7.42,
+          "banRate": 2.18,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.23,
-          "pickRate": 1.24,
-          "banRate": 1.47,
-          "tier": "A"
+          "winRate": 32.92,
+          "pickRate": 3.7,
+          "banRate": 3.03,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -6145,10 +6662,26 @@
         "esmeralda": -1.29
       },
       "timeCurve": {
-        "m6": 60.1,
-        "m10": 51.4,
-        "m14": 47.5,
-        "m18": 45.9
+        "m6": 59.6,
+        "m10": 56.8,
+        "m14": 52.5,
+        "m18": 50.9
+      },
+      "proTournament": {
+        "picks": 5,
+        "bans": 11,
+        "winRate": 0,
+        "contestRate": 5.1,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 6,
+            "winRate": 58.3
+          },
+          "EXP": {
+            "picks": 1,
+            "winRate": 100
+          }
+        }
       }
     },
     {
@@ -6167,21 +6700,21 @@
       "accentColor": "#6366F1",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.94,
-          "pickRate": 1.18,
-          "banRate": 1.91,
+          "winRate": 48.97,
+          "pickRate": 11.81,
+          "banRate": 1.92,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.51,
-          "pickRate": 1.48,
-          "banRate": 4.48,
-          "tier": "B"
+          "winRate": 48.53,
+          "pickRate": 14.72,
+          "banRate": 4.46,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.94,
-          "pickRate": 1.32,
-          "banRate": 2.06,
+          "winRate": 47.57,
+          "pickRate": 2.13,
+          "banRate": 0.42,
           "tier": "B"
         }
       },
@@ -6257,10 +6790,10 @@
         "lylia": 1.23
       },
       "timeCurve": {
-        "m6": 53.7,
-        "m10": 45.4,
-        "m14": 47.6,
-        "m18": 49
+        "m6": 51.8,
+        "m10": 49.1,
+        "m14": 50.4,
+        "m18": 50.9
       }
     },
     {
@@ -6278,21 +6811,21 @@
       "accentColor": "#EC4899",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.56,
-          "pickRate": 1.67,
-          "banRate": 1.69,
+          "winRate": 51.53,
+          "pickRate": 16.84,
+          "banRate": 1.71,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 53.49,
-          "pickRate": 3.04,
-          "banRate": 5.99,
-          "tier": "A"
+          "winRate": 53.43,
+          "pickRate": 30.15,
+          "banRate": 5.86,
+          "tier": "S"
         },
         "pro_meta": {
-          "winRate": 51.56,
-          "pickRate": 1.87,
-          "banRate": 1.83,
+          "winRate": 54.55,
+          "pickRate": 4.95,
+          "banRate": 2.61,
           "tier": "A"
         }
       },
@@ -6384,10 +6917,22 @@
         "chou": 1.33
       },
       "timeCurve": {
-        "m6": 41.8,
-        "m10": 56.5,
-        "m14": 55.8,
+        "m6": 41,
+        "m10": 56.7,
+        "m14": 55.5,
         "m18": 52.2
+      },
+      "proTournament": {
+        "picks": 5,
+        "bans": 9,
+        "winRate": 60,
+        "contestRate": 4.5,
+        "mplLanes": {
+          "Gold": {
+            "picks": 5,
+            "winRate": 60
+          }
+        }
       }
     },
     {
@@ -6405,22 +6950,22 @@
       "accentColor": "#EF4444",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.29,
-          "pickRate": 0.36,
-          "banRate": 3.11,
+          "winRate": 49.34,
+          "pickRate": 3.66,
+          "banRate": 3.1,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 50.37,
-          "pickRate": 0.37,
-          "banRate": 6.53,
+          "winRate": 50.38,
+          "pickRate": 3.71,
+          "banRate": 6.5,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.29,
-          "pickRate": 0.4,
-          "banRate": 3.36,
-          "tier": "B"
+          "winRate": 42.29,
+          "pickRate": 1.3,
+          "banRate": 0.93,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -6518,10 +7063,22 @@
         "karrie": 1.25
       },
       "timeCurve": {
-        "m6": 46.5,
-        "m10": 48.7,
-        "m14": 52.1,
-        "m18": 49.8
+        "m6": 51.7,
+        "m10": 50.3,
+        "m14": 55.5,
+        "m18": 54.1
+      },
+      "proTournament": {
+        "picks": 2,
+        "bans": 1,
+        "winRate": 0,
+        "contestRate": 1,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 5,
+            "winRate": 70
+          }
+        }
       }
     },
     {
@@ -6540,22 +7097,22 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.69,
-          "pickRate": 0.2,
+          "winRate": 48.77,
+          "pickRate": 2.07,
           "banRate": 0.05,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 45.55,
-          "pickRate": 0.1,
-          "banRate": 0.07,
+          "winRate": 45.61,
+          "pickRate": 1.07,
+          "banRate": 0.06,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 48.69,
-          "pickRate": 0.22,
-          "banRate": 0.05,
-          "tier": "B"
+          "winRate": 52.94,
+          "pickRate": 4.68,
+          "banRate": 2.25,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -6654,10 +7211,23 @@
         "suyou": 0.81
       },
       "timeCurve": {
-        "m6": 57.7,
-        "m10": 49.2,
-        "m14": 44.2,
-        "m18": 43.7
+        "m6": 66.4,
+        "m10": 53.4,
+        "m14": 49,
+        "m18": 48.1
+      },
+      "trend1dDelta": 0.23,
+      "proTournament": {
+        "picks": 17,
+        "bans": 9,
+        "winRate": 52.9,
+        "contestRate": 8.3,
+        "mplLanes": {
+          "Gold": {
+            "picks": 15,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -6677,22 +7247,22 @@
       "accentColor": "#F43F5E",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.69,
-          "pickRate": 0.66,
+          "winRate": 48.67,
+          "pickRate": 6.52,
           "banRate": 0.86,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 48.18,
-          "pickRate": 1.01,
-          "banRate": 4.01,
+          "pickRate": 9.95,
+          "banRate": 3.91,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.69,
-          "pickRate": 0.74,
-          "banRate": 0.93,
-          "tier": "B"
+          "winRate": 29.41,
+          "pickRate": 5.66,
+          "banRate": 5.65,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -6790,10 +7360,26 @@
         "paquito": -1.21
       },
       "timeCurve": {
-        "m6": 44.2,
-        "m10": 49.3,
-        "m14": 50.8,
-        "m18": 50.4
+        "m6": 52.2,
+        "m10": 50.3,
+        "m14": 50.9,
+        "m18": 50.6
+      },
+      "proTournament": {
+        "picks": 17,
+        "bans": 22,
+        "winRate": 29.4,
+        "contestRate": 12.4,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 23,
+            "winRate": 58.7
+          },
+          "EXP": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -6811,22 +7397,22 @@
       "accentColor": "#F43F5E",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.32,
-          "pickRate": 0.75,
-          "banRate": 0.59,
+          "winRate": 48.25,
+          "pickRate": 7.55,
+          "banRate": 0.6,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.2,
-          "pickRate": 0.76,
-          "banRate": 1.86,
+          "winRate": 48.22,
+          "pickRate": 7.56,
+          "banRate": 1.83,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.32,
-          "pickRate": 0.84,
-          "banRate": 0.64,
-          "tier": "B"
+          "winRate": 41.86,
+          "pickRate": 3.15,
+          "banRate": 0.63,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -6913,10 +7499,23 @@
         "khufra": 1.34
       },
       "timeCurve": {
-        "m6": 44.6,
-        "m10": 49.1,
-        "m14": 49.3,
-        "m18": 50.4
+        "m6": 43.1,
+        "m10": 50.7,
+        "m14": 52.8,
+        "m18": 53.1
+      },
+      "trend1dDelta": -0.19,
+      "proTournament": {
+        "picks": 6,
+        "bans": 2,
+        "winRate": 33.3,
+        "contestRate": 2.5,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 8,
+            "winRate": 56.3
+          }
+        }
       }
     },
     {
@@ -6935,22 +7534,22 @@
       "accentColor": "#6366F1",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.8,
-          "pickRate": 0.45,
-          "banRate": 2.46,
+          "winRate": 46.79,
+          "pickRate": 4.54,
+          "banRate": 2.48,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.53,
-          "pickRate": 0.8,
-          "banRate": 7.59,
-          "tier": "B"
+          "winRate": 48.5,
+          "pickRate": 7.94,
+          "banRate": 7.47,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 46.8,
-          "pickRate": 0.5,
-          "banRate": 2.66,
-          "tier": "B"
+          "winRate": 45.5,
+          "pickRate": 0.82,
+          "banRate": 0.55,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -7045,10 +7644,10 @@
         "grock": 1.69
       },
       "timeCurve": {
-        "m6": 48.2,
-        "m10": 44.5,
-        "m14": 44.7,
-        "m18": 49.7
+        "m6": 51.5,
+        "m10": 43.4,
+        "m14": 47.4,
+        "m18": 51.7
       }
     },
     {
@@ -7068,22 +7667,22 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.65,
-          "pickRate": 0.44,
-          "banRate": 4.71,
+          "winRate": 48.73,
+          "pickRate": 4.41,
+          "banRate": 4.82,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 52.25,
-          "pickRate": 0.76,
-          "banRate": 26.33,
+          "winRate": 52.14,
+          "pickRate": 7.57,
+          "banRate": 25.57,
           "tier": "S"
         },
         "pro_meta": {
-          "winRate": 48.65,
-          "pickRate": 0.49,
-          "banRate": 5.09,
-          "tier": "B"
+          "winRate": 56.24,
+          "pickRate": 1.96,
+          "banRate": 2.3,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -7166,10 +7765,27 @@
         "moskov": 1.17
       },
       "timeCurve": {
-        "m6": 40.7,
-        "m10": 45.3,
-        "m14": 53.5,
+        "m6": 42.4,
+        "m10": 50.7,
+        "m14": 55.2,
         "m18": 55.1
+      },
+      "trend1dDelta": 0.22,
+      "proTournament": {
+        "picks": 4,
+        "bans": 5,
+        "winRate": 75,
+        "contestRate": 2.9,
+        "mplLanes": {
+          "EXP": {
+            "picks": 3,
+            "winRate": 100
+          },
+          "Roam": {
+            "picks": 2,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -7187,22 +7803,22 @@
       "accentColor": "#FF2A5F",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.57,
-          "pickRate": 0.76,
-          "banRate": 84.16,
-          "tier": "A"
+          "winRate": 49.63,
+          "pickRate": 7.53,
+          "banRate": 84.13,
+          "tier": "SS"
         },
         "legend_mythic": {
-          "winRate": 50.47,
-          "pickRate": 0.52,
-          "banRate": 61.44,
-          "tier": "A"
+          "winRate": 50.53,
+          "pickRate": 5.2,
+          "banRate": 62.28,
+          "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 50.02,
-          "pickRate": 0.85,
-          "banRate": 90.89,
-          "tier": "A"
+          "winRate": 46.84,
+          "pickRate": 48.85,
+          "banRate": 42.6,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -7287,11 +7903,26 @@
         "floryn": 1.02
       },
       "timeCurve": {
-        "m6": 63.4,
-        "m10": 49.5,
-        "m14": 43.9,
-        "m18": 41.5
-      }
+        "m6": 75.1,
+        "m10": 59.6,
+        "m14": 51.7,
+        "m18": 49.2
+      },
+      "trend1dDelta": 0.16,
+      "proTournament": {
+        "picks": 190,
+        "bans": 97,
+        "winRate": 46.8,
+        "contestRate": 91.4,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 166,
+            "winRate": 54.3
+          }
+        }
+      },
+      "patchStatus": "nerfed",
+      "patchNote": "Patch 2.2.16a Adjust: Higher early invincibility CDs; still #1 ban (84%+) in S42."
     },
     {
       "id": "hylos",
@@ -7309,21 +7940,21 @@
       "accentColor": "#06B6D4",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.96,
-          "pickRate": 0.25,
+          "winRate": 47.08,
+          "pickRate": 2.47,
           "banRate": 0.11,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.7,
-          "pickRate": 0.32,
-          "banRate": 0.32,
+          "winRate": 49.64,
+          "pickRate": 3.2,
+          "banRate": 0.31,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 46.96,
-          "pickRate": 0.28,
-          "banRate": 0.12,
+          "winRate": 50,
+          "pickRate": 9.49,
+          "banRate": 1.76,
           "tier": "B"
         }
       },
@@ -7404,10 +8035,27 @@
         "phoveus": -2.06
       },
       "timeCurve": {
-        "m6": 40.8,
-        "m10": 44.1,
-        "m14": 50,
-        "m18": 53
+        "m6": 42.2,
+        "m10": 48.2,
+        "m14": 51.9,
+        "m18": 52.5
+      },
+      "trend1dDelta": 0.33,
+      "proTournament": {
+        "picks": 36,
+        "bans": 7,
+        "winRate": 50,
+        "contestRate": 13.7,
+        "mplLanes": {
+          "Roam": {
+            "picks": 20,
+            "winRate": 60
+          },
+          "EXP": {
+            "picks": 6,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -7425,21 +8073,21 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 53.3,
-          "pickRate": 0.52,
+          "winRate": 53.29,
+          "pickRate": 5.2,
           "banRate": 0.12,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 53.58,
-          "pickRate": 0.43,
-          "banRate": 0.39,
+          "winRate": 53.61,
+          "pickRate": 4.37,
+          "banRate": 0.38,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 53.3,
-          "pickRate": 0.58,
-          "banRate": 0.13,
+          "winRate": 51.89,
+          "pickRate": 0.94,
+          "banRate": 0.03,
           "tier": "A"
         }
       },
@@ -7526,10 +8174,10 @@
         "angela": 1.02
       },
       "timeCurve": {
-        "m6": 45.4,
-        "m10": 54.8,
-        "m14": 57.8,
-        "m18": 55.2
+        "m6": 51.6,
+        "m10": 61.5,
+        "m14": 58.5,
+        "m18": 54.5
       }
     },
     {
@@ -7547,21 +8195,21 @@
       "accentColor": "#22D3EE",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.54,
-          "pickRate": 0.77,
+          "winRate": 50.5,
+          "pickRate": 7.69,
           "banRate": 0.52,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.01,
-          "pickRate": 0.92,
-          "banRate": 1.4,
-          "tier": "A"
+          "winRate": 50,
+          "pickRate": 9.19,
+          "banRate": 1.38,
+          "tier": "B"
         },
         "pro_meta": {
-          "winRate": 50.54,
-          "pickRate": 0.86,
-          "banRate": 0.56,
+          "winRate": 50.43,
+          "pickRate": 2.19,
+          "banRate": 0.36,
           "tier": "B"
         }
       },
@@ -7656,10 +8304,22 @@
         "karrie": 1.38
       },
       "timeCurve": {
-        "m6": 58.7,
-        "m10": 56.5,
-        "m14": 45.1,
-        "m18": 41.8
+        "m6": 64.2,
+        "m10": 58.4,
+        "m14": 50.7,
+        "m18": 48.3
+      },
+      "proTournament": {
+        "picks": 2,
+        "bans": 1,
+        "winRate": 50,
+        "contestRate": 1,
+        "mplLanes": {
+          "Gold": {
+            "picks": 3,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -7679,21 +8339,21 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 47.65,
-          "pickRate": 0.26,
+          "winRate": 47.57,
+          "pickRate": 2.66,
           "banRate": 0.15,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.5,
-          "pickRate": 0.47,
-          "banRate": 0.57,
+          "winRate": 48.48,
+          "pickRate": 4.65,
+          "banRate": 0.56,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 47.65,
-          "pickRate": 0.29,
-          "banRate": 0.16,
+          "winRate": 46.17,
+          "pickRate": 0.48,
+          "banRate": 0.03,
           "tier": "B"
         }
       },
@@ -7778,11 +8438,12 @@
         "miya": 1.26
       },
       "timeCurve": {
-        "m6": 52,
-        "m10": 45.7,
-        "m14": 47.1,
-        "m18": 45.7
-      }
+        "m6": 55.9,
+        "m10": 55.6,
+        "m14": 52.2,
+        "m18": 49.1
+      },
+      "trend1dDelta": -0.24
     },
     {
       "id": "johnson",
@@ -7800,21 +8461,21 @@
       "accentColor": "#3B82F6",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.21,
-          "pickRate": 0.52,
-          "banRate": 0.75,
+          "winRate": 48.27,
+          "pickRate": 5.3,
+          "banRate": 0.77,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 50.58,
-          "pickRate": 0.97,
-          "banRate": 2.81,
+          "winRate": 50.49,
+          "pickRate": 9.64,
+          "banRate": 2.78,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.21,
-          "pickRate": 0.58,
-          "banRate": 0.81,
+          "winRate": 46.87,
+          "pickRate": 0.95,
+          "banRate": 0.17,
           "tier": "B"
         }
       },
@@ -7908,11 +8569,12 @@
         "ling": 1.31
       },
       "timeCurve": {
-        "m6": 43.4,
-        "m10": 44.9,
-        "m14": 51.4,
-        "m18": 53.2
-      }
+        "m6": 47.7,
+        "m10": 54.6,
+        "m14": 55.7,
+        "m18": 55.4
+      },
+      "trend1dDelta": 0.16
     },
     {
       "id": "joy",
@@ -7930,21 +8592,21 @@
       "accentColor": "#FACC15",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.55,
-          "pickRate": 0.19,
+          "winRate": 49.54,
+          "pickRate": 1.93,
           "banRate": 0.16,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 46.95,
-          "pickRate": 0.1,
+          "winRate": 47.04,
+          "pickRate": 0.97,
           "banRate": 0.21,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.55,
-          "pickRate": 0.21,
-          "banRate": 0.17,
+          "winRate": 48.14,
+          "pickRate": 0.35,
+          "banRate": 0.04,
           "tier": "B"
         }
       },
@@ -8039,10 +8701,10 @@
         "yi_sun_shin": 2.29
       },
       "timeCurve": {
-        "m6": 51.9,
-        "m10": 50.3,
-        "m14": 47.4,
-        "m18": 48.6
+        "m6": 57.3,
+        "m10": 54.5,
+        "m14": 52.6,
+        "m18": 52
       }
     },
     {
@@ -8063,21 +8725,21 @@
       "accentColor": "#EF4444",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.28,
-          "pickRate": 0.58,
+          "winRate": 49.27,
+          "pickRate": 5.81,
           "banRate": 0.3,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.98,
-          "pickRate": 0.79,
-          "banRate": 1.13,
+          "winRate": 49.97,
+          "pickRate": 7.85,
+          "banRate": 1.11,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.28,
-          "pickRate": 0.65,
-          "banRate": 0.32,
+          "winRate": 47.87,
+          "pickRate": 1.05,
+          "banRate": 0.07,
           "tier": "B"
         }
       },
@@ -8158,10 +8820,10 @@
         "yin": 1.51
       },
       "timeCurve": {
-        "m6": 50.8,
-        "m10": 51.3,
-        "m14": 47.1,
-        "m18": 47.9
+        "m6": 53.1,
+        "m10": 55.4,
+        "m14": 50,
+        "m18": 51.3
       }
     },
     {
@@ -8181,22 +8843,22 @@
       "accentColor": "#0EA5E9",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.22,
-          "pickRate": 0.88,
+          "winRate": 51.21,
+          "pickRate": 8.73,
           "banRate": 1.9,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.33,
-          "pickRate": 0.7,
-          "banRate": 3.77,
+          "winRate": 50.36,
+          "pickRate": 6.99,
+          "banRate": 3.75,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.22,
-          "pickRate": 0.99,
-          "banRate": 2.05,
-          "tier": "A"
+          "winRate": 47.55,
+          "pickRate": 2.17,
+          "banRate": 0.42,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -8276,10 +8938,22 @@
         "rafaela": 1.29
       },
       "timeCurve": {
-        "m6": 55.6,
-        "m10": 52.3,
-        "m14": 48.7,
-        "m18": 48.2
+        "m6": 66.7,
+        "m10": 56.8,
+        "m14": 52.8,
+        "m18": 51
+      },
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 0,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "Mid": {
+            "picks": 3,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -8297,22 +8971,22 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.58,
-          "pickRate": 1.06,
+          "winRate": 50.55,
+          "pickRate": 10.31,
           "banRate": 1.52,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 51.29,
-          "pickRate": 0.6,
-          "banRate": 1.69,
+          "winRate": 51.3,
+          "pickRate": 6.1,
+          "banRate": 1.72,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.58,
-          "pickRate": 1.19,
-          "banRate": 1.64,
-          "tier": "B"
+          "winRate": 43.25,
+          "pickRate": 3.26,
+          "banRate": 0.33,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -8390,11 +9064,25 @@
         "valentina": 1.56
       },
       "timeCurve": {
-        "m6": 62.1,
-        "m10": 52.1,
-        "m14": 44.3,
-        "m18": 43.8
-      }
+        "m6": 71.3,
+        "m10": 57.3,
+        "m14": 50.1,
+        "m18": 49.8
+      },
+      "proTournament": {
+        "picks": 4,
+        "bans": 0,
+        "winRate": 25,
+        "contestRate": 1.3,
+        "mplLanes": {
+          "Mid": {
+            "picks": 5,
+            "winRate": 70
+          }
+        }
+      },
+      "patchStatus": "adjusted",
+      "patchNote": "Patch 2.2.23 QoL Adjust: Smoother umbrella combo responsiveness."
     },
     {
       "id": "kaja",
@@ -8413,22 +9101,22 @@
       "accentColor": "#FBBF24",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.61,
-          "pickRate": 0.85,
-          "banRate": 29,
-          "tier": "B"
+          "winRate": 49.56,
+          "pickRate": 8.45,
+          "banRate": 28.67,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 49.53,
-          "pickRate": 0.44,
-          "banRate": 11.3,
-          "tier": "B"
+          "winRate": 49.57,
+          "pickRate": 4.47,
+          "banRate": 11.62,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.61,
-          "pickRate": 0.95,
-          "banRate": 31.32,
-          "tier": "B"
+          "winRate": 56.89,
+          "pickRate": 3.35,
+          "banRate": 9.54,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -8509,11 +9197,25 @@
         "alucard": 1.55
       },
       "timeCurve": {
-        "m6": 55.9,
-        "m10": 49.6,
-        "m14": 47,
-        "m18": 45.9
-      }
+        "m6": 62.3,
+        "m10": 57.2,
+        "m14": 51.5,
+        "m18": 49.9
+      },
+      "proTournament": {
+        "picks": 6,
+        "bans": 13,
+        "winRate": 66.7,
+        "contestRate": 6.1,
+        "mplLanes": {
+          "Roam": {
+            "picks": 3,
+            "winRate": 50
+          }
+        }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "Patch 2.2.23 Buff: Stronger pick-off utility & Suppress playmaking."
     },
     {
       "id": "kalea",
@@ -8532,22 +9234,22 @@
       "accentColor": "#00E5FF",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.04,
-          "pickRate": 0.87,
-          "banRate": 14.58,
-          "tier": "A"
+          "winRate": 52.1,
+          "pickRate": 8.62,
+          "banRate": 14.61,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 49.66,
-          "pickRate": 0.47,
-          "banRate": 2.72,
+          "winRate": 49.67,
+          "pickRate": 4.76,
+          "banRate": 2.79,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 52.04,
-          "pickRate": 0.97,
-          "banRate": 15.75,
-          "tier": "A"
+          "winRate": 50.68,
+          "pickRate": 20.03,
+          "banRate": 23.34,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -8634,11 +9336,34 @@
         "esmeralda": -2.03
       },
       "timeCurve": {
-        "m6": 66.1,
-        "m10": 56.1,
-        "m14": 44.7,
-        "m18": 41.3
-      }
+        "m6": 71,
+        "m10": 66,
+        "m14": 56.3,
+        "m18": 53.5
+      },
+      "trend1dDelta": 0.18,
+      "proTournament": {
+        "picks": 73,
+        "bans": 81,
+        "winRate": 50.7,
+        "contestRate": 49,
+        "mplLanes": {
+          "Roam": {
+            "picks": 56,
+            "winRate": 66.9
+          },
+          "EXP": {
+            "picks": 8,
+            "winRate": 62.4
+          },
+          "Gold": {
+            "picks": 2,
+            "winRate": 50
+          }
+        }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "Patch 2.2.16a Buff: Stronger solo-kill & EXP/Roam flex impact."
     },
     {
       "id": "karina",
@@ -8655,21 +9380,21 @@
       "accentColor": "#7C3AED",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.78,
-          "pickRate": 0.91,
-          "banRate": 6.27,
-          "tier": "B"
+          "winRate": 48.94,
+          "pickRate": 9.01,
+          "banRate": 6.41,
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.38,
-          "pickRate": 1.19,
-          "banRate": 10.08,
-          "tier": "B"
+          "winRate": 49.34,
+          "pickRate": 11.92,
+          "banRate": 10.06,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.78,
-          "pickRate": 1.02,
-          "banRate": 6.77,
+          "winRate": 47.54,
+          "pickRate": 1.62,
+          "banRate": 1.41,
           "tier": "B"
         }
       },
@@ -8768,11 +9493,12 @@
         "claude": 1.22
       },
       "timeCurve": {
-        "m6": 38.4,
-        "m10": 41.8,
-        "m14": 55.4,
-        "m18": 59.6
-      }
+        "m6": 47.6,
+        "m10": 50.5,
+        "m14": 56.7,
+        "m18": 57.2
+      },
+      "trend1dDelta": 0.46
     },
     {
       "id": "karrie",
@@ -8789,21 +9515,21 @@
       "accentColor": "#22D3EE",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.71,
-          "pickRate": 0.63,
+          "winRate": 49.73,
+          "pickRate": 6.34,
           "banRate": 0.65,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.59,
-          "pickRate": 0.57,
-          "banRate": 1.02,
+          "winRate": 49.63,
+          "pickRate": 5.77,
+          "banRate": 1.01,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.71,
-          "pickRate": 0.71,
-          "banRate": 0.7,
+          "winRate": 46.29,
+          "pickRate": 3.13,
+          "banRate": 0.64,
           "tier": "B"
         }
       },
@@ -8887,11 +9613,25 @@
         "atlas": 1.13
       },
       "timeCurve": {
-        "m6": 50.9,
-        "m10": 44.9,
-        "m14": 50.5,
-        "m18": 52.6
-      }
+        "m6": 54.4,
+        "m10": 50.8,
+        "m14": 55.9,
+        "m18": 57
+      },
+      "proTournament": {
+        "picks": 7,
+        "bans": 2,
+        "winRate": 42.9,
+        "contestRate": 2.9,
+        "mplLanes": {
+          "Gold": {
+            "picks": 3,
+            "winRate": 50
+          }
+        }
+      },
+      "patchStatus": "adjusted",
+      "patchNote": "Patch 2.2.23 Adjust: Heavier S1 slow & Ult combat tuning."
     },
     {
       "id": "khaleed",
@@ -8909,22 +9649,22 @@
       "accentColor": "#EAB308",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.29,
-          "pickRate": 0.15,
+          "winRate": 49.3,
+          "pickRate": 1.46,
           "banRate": 0.06,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 52.48,
-          "pickRate": 0.11,
+          "winRate": 52.43,
+          "pickRate": 1.12,
           "banRate": 0.11,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.29,
-          "pickRate": 0.17,
-          "banRate": 0.06,
-          "tier": "B"
+          "winRate": 45.88,
+          "pickRate": 1.07,
+          "banRate": 0.26,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -9003,10 +9743,22 @@
         "moskov": 1.16
       },
       "timeCurve": {
-        "m6": 48.2,
-        "m10": 52.6,
-        "m14": 49.5,
-        "m18": 46.8
+        "m6": 54,
+        "m10": 56.6,
+        "m14": 53.6,
+        "m18": 49.7
+      },
+      "proTournament": {
+        "picks": 3,
+        "bans": 1,
+        "winRate": 33.3,
+        "contestRate": 1.3,
+        "mplLanes": {
+          "Roam": {
+            "picks": 5,
+            "winRate": 49.8
+          }
+        }
       }
     },
     {
@@ -9024,22 +9776,22 @@
       "accentColor": "#D97706",
       "stats": {
         "mythical_glory": {
-          "winRate": 55.11,
-          "pickRate": 0.61,
-          "banRate": 4.49,
+          "winRate": 55.14,
+          "pickRate": 6.08,
+          "banRate": 4.56,
           "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 55.03,
-          "pickRate": 0.22,
-          "banRate": 1.37,
-          "tier": "S"
+          "winRate": 55.08,
+          "pickRate": 2.27,
+          "banRate": 1.44,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 55.11,
-          "pickRate": 0.68,
-          "banRate": 4.85,
-          "tier": "A"
+          "winRate": 60.81,
+          "pickRate": 2.33,
+          "banRate": 1.25,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -9140,10 +9892,22 @@
         "clint": 1.33
       },
       "timeCurve": {
-        "m6": 56.1,
-        "m10": 53.5,
-        "m14": 55.1,
-        "m18": 55.7
+        "m6": 68.6,
+        "m10": 61.2,
+        "m14": 58.5,
+        "m18": 56.9
+      },
+      "proTournament": {
+        "picks": 4,
+        "bans": 1,
+        "winRate": 75,
+        "contestRate": 1.6,
+        "mplLanes": {
+          "Roam": {
+            "picks": 2,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -9164,22 +9928,22 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.05,
-          "pickRate": 0.82,
-          "banRate": 0.49,
+          "winRate": 47.96,
+          "pickRate": 8.16,
+          "banRate": 0.48,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 47.58,
-          "pickRate": 0.71,
-          "banRate": 0.78,
+          "winRate": 47.61,
+          "pickRate": 7.19,
+          "banRate": 0.77,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.05,
-          "pickRate": 0.92,
-          "banRate": 0.53,
-          "tier": "B"
+          "winRate": 44.29,
+          "pickRate": 19.18,
+          "banRate": 12.03,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -9257,10 +10021,27 @@
         "zhuxin": 1.43
       },
       "timeCurve": {
-        "m6": 64.8,
-        "m10": 52.2,
-        "m14": 39,
-        "m18": 36.2
+        "m6": 66.2,
+        "m10": 58.6,
+        "m14": 48.7,
+        "m18": 46.6
+      },
+      "trend1dDelta": -0.25,
+      "proTournament": {
+        "picks": 70,
+        "bans": 48,
+        "winRate": 44.3,
+        "contestRate": 37.6,
+        "mplLanes": {
+          "Mid": {
+            "picks": 84,
+            "winRate": 53.5
+          },
+          "Gold": {
+            "picks": 12,
+            "winRate": 62.4
+          }
+        }
       }
     },
     {
@@ -9278,21 +10059,21 @@
       "accentColor": "#F5B700",
       "stats": {
         "mythical_glory": {
-          "winRate": 42.19,
-          "pickRate": 0.5,
+          "winRate": 42.13,
+          "pickRate": 4.94,
           "banRate": 0.17,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 42.95,
-          "pickRate": 0.49,
-          "banRate": 0.54,
+          "winRate": 42.97,
+          "pickRate": 4.94,
+          "banRate": 0.53,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 42.19,
-          "pickRate": 0.56,
-          "banRate": 0.18,
+          "winRate": 45.5,
+          "pickRate": 0.89,
+          "banRate": 0.04,
           "tier": "Trap"
         }
       },
@@ -9376,11 +10157,12 @@
         "leomord": 0.78
       },
       "timeCurve": {
-        "m6": 40.8,
-        "m10": 37.6,
-        "m14": 41.7,
-        "m18": 48.7
-      }
+        "m6": 45,
+        "m10": 39.5,
+        "m14": 44.5,
+        "m18": 49.2
+      },
+      "trend1dDelta": -0.16
     },
     {
       "id": "lapu_lapu",
@@ -9398,20 +10180,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 47.06,
-          "pickRate": 0.41,
+          "pickRate": 4.08,
           "banRate": 0.1,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.45,
-          "pickRate": 0.32,
-          "banRate": 0.4,
+          "winRate": 48.43,
+          "pickRate": 3.24,
+          "banRate": 0.39,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 47.06,
-          "pickRate": 0.46,
-          "banRate": 0.11,
+          "winRate": 47.9,
+          "pickRate": 1.89,
+          "banRate": 0.02,
           "tier": "B"
         }
       },
@@ -9494,10 +10276,22 @@
         "bane": 1.64
       },
       "timeCurve": {
-        "m6": 50.7,
-        "m10": 50.4,
-        "m14": 44.9,
-        "m18": 42.2
+        "m6": 63.8,
+        "m10": 53.5,
+        "m14": 46.1,
+        "m18": 43.4
+      },
+      "proTournament": {
+        "picks": 4,
+        "bans": 0,
+        "winRate": 50,
+        "contestRate": 1.3,
+        "mplLanes": {
+          "EXP": {
+            "picks": 2,
+            "winRate": 75
+          }
+        }
       }
     },
     {
@@ -9516,20 +10310,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 48.36,
-          "pickRate": 0.93,
+          "pickRate": 9.34,
           "banRate": 0.58,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.61,
-          "pickRate": 2.03,
-          "banRate": 2.17,
-          "tier": "B"
+          "winRate": 49.55,
+          "pickRate": 20.01,
+          "banRate": 2.11,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.36,
-          "pickRate": 1.04,
-          "banRate": 0.63,
+          "winRate": 46.96,
+          "pickRate": 1.68,
+          "banRate": 0.13,
           "tier": "B"
         }
       },
@@ -9618,10 +10412,10 @@
         "franco": 1.23
       },
       "timeCurve": {
-        "m6": 39.9,
-        "m10": 43.2,
-        "m14": 54.3,
-        "m18": 56
+        "m6": 40.4,
+        "m10": 41.9,
+        "m14": 49.8,
+        "m18": 51.1
       }
     },
     {
@@ -9640,22 +10434,22 @@
       "accentColor": "#60A5FA",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.03,
-          "pickRate": 0.3,
+          "winRate": 50.05,
+          "pickRate": 2.88,
           "banRate": 0.19,
-          "tier": "A"
+          "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.8,
-          "pickRate": 0.22,
-          "banRate": 0.88,
+          "winRate": 49.82,
+          "pickRate": 2.22,
+          "banRate": 0.85,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 50.03,
-          "pickRate": 0.34,
-          "banRate": 0.21,
-          "tier": "B"
+          "winRate": 53.61,
+          "pickRate": 1.38,
+          "banRate": 0.79,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -9735,10 +10529,22 @@
         "lancelot": 0.78
       },
       "timeCurve": {
-        "m6": 51.8,
-        "m10": 50,
-        "m14": 49.9,
-        "m18": 48.4
+        "m6": 52.5,
+        "m10": 53.2,
+        "m14": 52.9,
+        "m18": 50.5
+      },
+      "proTournament": {
+        "picks": 3,
+        "bans": 3,
+        "winRate": 66.7,
+        "contestRate": 1.9,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 6,
+            "winRate": 75
+          }
+        }
       }
     },
     {
@@ -9758,21 +10564,21 @@
       "stats": {
         "mythical_glory": {
           "winRate": 48.67,
-          "pickRate": 2.1,
-          "banRate": 6.15,
-          "tier": "B"
+          "pickRate": 21.06,
+          "banRate": 6.23,
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 48.13,
-          "pickRate": 2.25,
-          "banRate": 15.18,
-          "tier": "B"
+          "winRate": 48.14,
+          "pickRate": 22.46,
+          "banRate": 14.98,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.67,
-          "pickRate": 2.35,
-          "banRate": 6.64,
-          "tier": "B"
+          "winRate": 45.19,
+          "pickRate": 4.88,
+          "banRate": 1.37,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -9851,10 +10657,22 @@
         "wanwan": 1.27
       },
       "timeCurve": {
-        "m6": 42.5,
-        "m10": 43.3,
-        "m14": 51.7,
-        "m18": 57.2
+        "m6": 52.6,
+        "m10": 47.7,
+        "m14": 51.4,
+        "m18": 55.1
+      },
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 0,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "Gold": {
+            "picks": 4,
+            "winRate": 62.5
+          }
+        }
       }
     },
     {
@@ -9872,22 +10690,22 @@
       "accentColor": "#22D3EE",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.75,
-          "pickRate": 0.96,
-          "banRate": 0.73,
+          "winRate": 51.81,
+          "pickRate": 9.47,
+          "banRate": 0.74,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 53.08,
-          "pickRate": 0.54,
+          "pickRate": 5.54,
           "banRate": 0.66,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.75,
-          "pickRate": 1.08,
-          "banRate": 0.79,
-          "tier": "A"
+          "winRate": 48.11,
+          "pickRate": 2.33,
+          "banRate": 0.16,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -9978,10 +10796,23 @@
         "vale": 0.96
       },
       "timeCurve": {
-        "m6": 54.5,
-        "m10": 44.4,
-        "m14": 52,
-        "m18": 56.1
+        "m6": 52.7,
+        "m10": 49.5,
+        "m14": 56,
+        "m18": 58.5
+      },
+      "trend1dDelta": 0.16,
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 0,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -10000,22 +10831,22 @@
       "accentColor": "#F97316",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.8,
-          "pickRate": 0.09,
+          "winRate": 52.69,
+          "pickRate": 0.88,
           "banRate": 0.16,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 55.3,
-          "pickRate": 0.08,
+          "winRate": 55.27,
+          "pickRate": 0.78,
           "banRate": 0.22,
-          "tier": "S"
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 52.8,
-          "pickRate": 0.1,
-          "banRate": 0.17,
-          "tier": "A"
+          "winRate": 48.93,
+          "pickRate": 0.44,
+          "banRate": 0.04,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -10142,10 +10973,17 @@
         "melissa": 1.01
       },
       "timeCurve": {
-        "m6": 46.7,
-        "m10": 52.3,
-        "m14": 55.2,
-        "m18": 57
+        "m6": 53.6,
+        "m10": 59.7,
+        "m14": 57.6,
+        "m18": 55.9
+      },
+      "trend1dDelta": -0.31,
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 0,
+        "contestRate": 0.3
       }
     },
     {
@@ -10164,22 +11002,22 @@
       "accentColor": "#F5B700",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.86,
-          "pickRate": 0.83,
-          "banRate": 23.61,
+          "winRate": 50.87,
+          "pickRate": 8.13,
+          "banRate": 22.64,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.39,
-          "pickRate": 0.51,
-          "banRate": 14.41,
+          "winRate": 50.41,
+          "pickRate": 5.17,
+          "banRate": 14.69,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.86,
-          "pickRate": 0.93,
-          "banRate": 25.5,
-          "tier": "B"
+          "winRate": 47.83,
+          "pickRate": 7.5,
+          "banRate": 9.95,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -10260,11 +11098,33 @@
         "arlott": 1.47
       },
       "timeCurve": {
-        "m6": 45.7,
-        "m10": 49.2,
-        "m14": 55,
-        "m18": 53.5
-      }
+        "m6": 43.5,
+        "m10": 52.6,
+        "m14": 54.5,
+        "m18": 50.4
+      },
+      "proTournament": {
+        "picks": 23,
+        "bans": 20,
+        "winRate": 47.8,
+        "contestRate": 13.7,
+        "mplLanes": {
+          "EXP": {
+            "picks": 25,
+            "winRate": 58
+          },
+          "Gold": {
+            "picks": 2,
+            "winRate": 50
+          },
+          "Jungle": {
+            "picks": 4,
+            "winRate": 87.5
+          }
+        }
+      },
+      "patchStatus": "adjusted",
+      "patchNote": "Patch 2.2.23 Adjust: Rebalanced bruiser skirmish power."
     },
     {
       "id": "lunox",
@@ -10283,22 +11143,22 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.92,
-          "pickRate": 0.93,
-          "banRate": 2.01,
+          "winRate": 51.94,
+          "pickRate": 9.14,
+          "banRate": 1.99,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 52.08,
-          "pickRate": 0.4,
+          "winRate": 52.12,
+          "pickRate": 4.08,
           "banRate": 1.67,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.92,
-          "pickRate": 1.04,
-          "banRate": 2.17,
-          "tier": "A"
+          "winRate": 58.53,
+          "pickRate": 3,
+          "banRate": 0.93,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -10379,11 +11239,25 @@
         "aamon": -1.5
       },
       "timeCurve": {
-        "m6": 56.3,
-        "m10": 51.2,
-        "m14": 50.2,
-        "m18": 50
-      }
+        "m6": 65.1,
+        "m10": 59.9,
+        "m14": 56.4,
+        "m18": 54.1
+      },
+      "proTournament": {
+        "picks": 4,
+        "bans": 2,
+        "winRate": 75,
+        "contestRate": 1.9,
+        "mplLanes": {
+          "Mid": {
+            "picks": 8,
+            "winRate": 43.8
+          }
+        }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "Patch 2.2.23 Buff: Strengthened anti-tank Gold/Mid scaling."
     },
     {
       "id": "luo_yi",
@@ -10400,22 +11274,22 @@
       "accentColor": "#818CF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.36,
-          "pickRate": 0.14,
+          "winRate": 46.32,
+          "pickRate": 1.41,
           "banRate": 0.04,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 47.11,
-          "pickRate": 0.16,
-          "banRate": 0.1,
+          "winRate": 47.1,
+          "pickRate": 1.59,
+          "banRate": 0.09,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 46.36,
-          "pickRate": 0.16,
-          "banRate": 0.04,
-          "tier": "B"
+          "winRate": 43.54,
+          "pickRate": 1.06,
+          "banRate": 0.01,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -10502,10 +11376,22 @@
         "ruby": 1.17
       },
       "timeCurve": {
-        "m6": 46.9,
-        "m10": 45,
-        "m14": 46.6,
-        "m18": 46.9
+        "m6": 56.6,
+        "m10": 51.6,
+        "m14": 51.9,
+        "m18": 51.5
+      },
+      "proTournament": {
+        "picks": 3,
+        "bans": 0,
+        "winRate": 33.3,
+        "contestRate": 1,
+        "mplLanes": {
+          "Mid": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -10523,22 +11409,22 @@
       "accentColor": "#A855F7",
       "stats": {
         "mythical_glory": {
-          "winRate": 47.72,
-          "pickRate": 0.49,
-          "banRate": 0.17,
+          "winRate": 47.73,
+          "pickRate": 5.27,
+          "banRate": 0.18,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.61,
-          "pickRate": 0.42,
-          "banRate": 0.54,
+          "winRate": 49.6,
+          "pickRate": 4.26,
+          "banRate": 0.53,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 47.72,
-          "pickRate": 0.55,
-          "banRate": 0.18,
-          "tier": "B"
+          "winRate": 48.48,
+          "pickRate": 9.36,
+          "banRate": 13.7,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -10621,10 +11507,26 @@
         "gusion": 1.23
       },
       "timeCurve": {
-        "m6": 53.4,
-        "m10": 50.4,
-        "m14": 43.4,
-        "m18": 43.7
+        "m6": 54.8,
+        "m10": 54.7,
+        "m14": 48,
+        "m18": 50.5
+      },
+      "proTournament": {
+        "picks": 33,
+        "bans": 55,
+        "winRate": 48.5,
+        "contestRate": 28,
+        "mplLanes": {
+          "Mid": {
+            "picks": 50,
+            "winRate": 57.8
+          },
+          "Roam": {
+            "picks": 2,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -10643,21 +11545,21 @@
       "accentColor": "#22D3EE",
       "stats": {
         "mythical_glory": {
-          "winRate": 56.79,
-          "pickRate": 0.35,
-          "banRate": 69.35,
+          "winRate": 56.74,
+          "pickRate": 3.48,
+          "banRate": 69.34,
           "tier": "SS"
         },
         "legend_mythic": {
-          "winRate": 57.45,
-          "pickRate": 0.2,
-          "banRate": 23.2,
+          "winRate": 57.47,
+          "pickRate": 2.04,
+          "banRate": 24.04,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 57.24,
-          "pickRate": 0.39,
-          "banRate": 74.9,
+          "winRate": 50.56,
+          "pickRate": 22.87,
+          "banRate": 46.55,
           "tier": "SS"
         }
       },
@@ -10755,11 +11657,26 @@
         "aamon": 1.04
       },
       "timeCurve": {
-        "m6": 62.6,
-        "m10": 60.1,
-        "m14": 54.5,
-        "m18": 50
-      }
+        "m6": 74.1,
+        "m10": 68.3,
+        "m14": 60.8,
+        "m18": 56
+      },
+      "trend1dDelta": -0.15,
+      "proTournament": {
+        "picks": 89,
+        "bans": 126,
+        "winRate": 50.6,
+        "contestRate": 68.5,
+        "mplLanes": {
+          "Roam": {
+            "picks": 77,
+            "winRate": 63.1
+          }
+        }
+      },
+      "patchStatus": "new",
+      "patchNote": "Season 41/42 Top Contested Control Roam (69%+ MG Ban Rate)."
     },
     {
       "id": "martis",
@@ -10777,22 +11694,22 @@
       "accentColor": "#9333EA",
       "stats": {
         "mythical_glory": {
-          "winRate": 47.38,
-          "pickRate": 0.46,
+          "winRate": 47.32,
+          "pickRate": 4.53,
           "banRate": 0.21,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 47.3,
-          "pickRate": 0.61,
+          "winRate": 47.31,
+          "pickRate": 6.1,
           "banRate": 0.56,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 47.38,
-          "pickRate": 0.52,
-          "banRate": 0.23,
-          "tier": "B"
+          "winRate": 45.92,
+          "pickRate": 0.82,
+          "banRate": 0.05,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -10872,11 +11789,12 @@
         "hayabusa": 1.44
       },
       "timeCurve": {
-        "m6": 45.6,
-        "m10": 47.1,
-        "m14": 48,
-        "m18": 48.8
-      }
+        "m6": 56.1,
+        "m10": 50.7,
+        "m14": 50.5,
+        "m18": 49.2
+      },
+      "trend1dDelta": -0.17
     },
     {
       "id": "masha",
@@ -10896,21 +11814,21 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 58.92,
-          "pickRate": 0.63,
-          "banRate": 64.71,
+          "winRate": 58.9,
+          "pickRate": 6.31,
+          "banRate": 64.39,
           "tier": "SS"
         },
         "legend_mythic": {
-          "winRate": 58,
-          "pickRate": 0.29,
-          "banRate": 17.03,
+          "winRate": 58.08,
+          "pickRate": 3.01,
+          "banRate": 17.73,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 59.37,
-          "pickRate": 0.71,
-          "banRate": 69.89,
+          "winRate": 73.33,
+          "pickRate": 8.84,
+          "banRate": 58.13,
           "tier": "SS"
         }
       },
@@ -10998,11 +11916,33 @@
         "dyrroth": 1.44
       },
       "timeCurve": {
-        "m6": 64.3,
-        "m10": 58.3,
-        "m14": 56.7,
-        "m18": 56.3
-      }
+        "m6": 70.8,
+        "m10": 67.4,
+        "m14": 62.6,
+        "m18": 60.9
+      },
+      "proTournament": {
+        "picks": 30,
+        "bans": 177,
+        "winRate": 73.3,
+        "contestRate": 65.9,
+        "mplLanes": {
+          "Roam": {
+            "picks": 32,
+            "winRate": 70.3
+          },
+          "Gold": {
+            "picks": 4,
+            "winRate": 25
+          },
+          "EXP": {
+            "picks": 8,
+            "winRate": 81.4
+          }
+        }
+      },
+      "patchStatus": "nerfed",
+      "patchNote": "Patch 2.2.23 Nerf (S42 Revamped): S2 reset & Ult stun tuned down after 58%+ WR spike."
     },
     {
       "id": "mathilda",
@@ -11020,21 +11960,21 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 44.04,
-          "pickRate": 0.18,
+          "winRate": 44.1,
+          "pickRate": 1.73,
           "banRate": 0.2,
           "tier": "Trap"
         },
         "legend_mythic": {
           "winRate": 45.03,
-          "pickRate": 0.1,
+          "pickRate": 1.01,
           "banRate": 0.19,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 44.04,
-          "pickRate": 0.2,
-          "banRate": 0.22,
+          "winRate": 44.83,
+          "pickRate": 7.58,
+          "banRate": 10.97,
           "tier": "Trap"
         }
       },
@@ -11123,10 +12063,27 @@
         "kadita": 1.69
       },
       "timeCurve": {
-        "m6": 42.4,
-        "m10": 38.8,
-        "m14": 45.2,
-        "m18": 49.8
+        "m6": 42.1,
+        "m10": 42.2,
+        "m14": 48.5,
+        "m18": 49
+      },
+      "trend1dDelta": 0.16,
+      "proTournament": {
+        "picks": 29,
+        "bans": 44,
+        "winRate": 44.8,
+        "contestRate": 23.2,
+        "mplLanes": {
+          "Roam": {
+            "picks": 23,
+            "winRate": 56.6
+          },
+          "Mid": {
+            "picks": 3,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -11144,22 +12101,22 @@
       "accentColor": "#EC4899",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.29,
-          "pickRate": 0.41,
+          "winRate": 52.23,
+          "pickRate": 4.05,
           "banRate": 0.54,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.46,
-          "pickRate": 0.45,
-          "banRate": 1.36,
+          "winRate": 50.6,
+          "pickRate": 4.55,
+          "banRate": 1.35,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 52.29,
-          "pickRate": 0.46,
-          "banRate": 0.58,
-          "tier": "A"
+          "winRate": 42.31,
+          "pickRate": 7.35,
+          "banRate": 13.04,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -11251,11 +12208,26 @@
         "lolita": 1.01
       },
       "timeCurve": {
-        "m6": 52.6,
-        "m10": 49.1,
-        "m14": 53.3,
-        "m18": 54.1
-      }
+        "m6": 45.3,
+        "m10": 54.9,
+        "m14": 56.1,
+        "m18": 54.6
+      },
+      "trend1dDelta": -0.17,
+      "proTournament": {
+        "picks": 26,
+        "bans": 52,
+        "winRate": 42.3,
+        "contestRate": 24.8,
+        "mplLanes": {
+          "Gold": {
+            "picks": 37,
+            "winRate": 58.2
+          }
+        }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "Patch 2.2.23 Buff: Sharper Gold Lane pressure & anti-dive protection."
     },
     {
       "id": "minotaur",
@@ -11273,22 +12245,22 @@
       "accentColor": "#EF4444",
       "stats": {
         "mythical_glory": {
-          "winRate": 53.7,
-          "pickRate": 1.31,
-          "banRate": 10.61,
-          "tier": "A"
+          "winRate": 53.75,
+          "pickRate": 13.04,
+          "banRate": 10.67,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 55.06,
-          "pickRate": 0.76,
-          "banRate": 9.53,
+          "winRate": 55.05,
+          "pickRate": 7.66,
+          "banRate": 9.49,
           "tier": "S"
         },
         "pro_meta": {
-          "winRate": 53.7,
-          "pickRate": 1.47,
-          "banRate": 11.46,
-          "tier": "A"
+          "winRate": 47.96,
+          "pickRate": 27.21,
+          "banRate": 16.01,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -11370,10 +12342,30 @@
         "chou": 1.97
       },
       "timeCurve": {
-        "m6": 52.5,
-        "m10": 55.2,
-        "m14": 54.4,
-        "m18": 52.7
+        "m6": 60.8,
+        "m10": 58.5,
+        "m14": 54,
+        "m18": 50.7
+      },
+      "proTournament": {
+        "picks": 98,
+        "bans": 55,
+        "winRate": 48,
+        "contestRate": 48.7,
+        "mplLanes": {
+          "Roam": {
+            "picks": 69,
+            "winRate": 53.7
+          },
+          "EXP": {
+            "picks": 16,
+            "winRate": 71.7
+          },
+          "Gold": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -11393,21 +12385,21 @@
       "accentColor": "#EAB308",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.06,
-          "pickRate": 0.61,
-          "banRate": 2.78,
+          "winRate": 52.11,
+          "pickRate": 6.09,
+          "banRate": 2.79,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 52.98,
-          "pickRate": 0.63,
+          "winRate": 52.97,
+          "pickRate": 6.3,
           "banRate": 4.2,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 52.06,
-          "pickRate": 0.68,
-          "banRate": 3,
+          "winRate": 50.71,
+          "pickRate": 1.1,
+          "banRate": 0.61,
           "tier": "A"
         }
       },
@@ -11503,10 +12495,10 @@
         "karina": 1.38
       },
       "timeCurve": {
-        "m6": 48.7,
-        "m10": 55.6,
-        "m14": 53,
-        "m18": 50.9
+        "m6": 51.1,
+        "m10": 59.1,
+        "m14": 56.8,
+        "m18": 55.5
       }
     },
     {
@@ -11524,22 +12516,22 @@
       "accentColor": "#60A5FA",
       "stats": {
         "mythical_glory": {
-          "winRate": 50,
-          "pickRate": 1.37,
-          "banRate": 1.7,
+          "winRate": 50.12,
+          "pickRate": 13.78,
+          "banRate": 1.69,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.8,
-          "pickRate": 2.44,
-          "banRate": 4.99,
-          "tier": "B"
+          "winRate": 49.79,
+          "pickRate": 24.1,
+          "banRate": 4.9,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50,
-          "pickRate": 1.53,
-          "banRate": 1.84,
-          "tier": "B"
+          "winRate": 46.67,
+          "pickRate": 10.48,
+          "banRate": 4.35,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -11623,10 +12615,23 @@
         "akai": 1.09
       },
       "timeCurve": {
-        "m6": 43.4,
-        "m10": 47.1,
-        "m14": 53,
-        "m18": 56.5
+        "m6": 35,
+        "m10": 45,
+        "m14": 52.4,
+        "m18": 55.2
+      },
+      "trend1dDelta": 0.34,
+      "proTournament": {
+        "picks": 30,
+        "bans": 16,
+        "winRate": 46.7,
+        "contestRate": 14.6,
+        "mplLanes": {
+          "Gold": {
+            "picks": 35,
+            "winRate": 74.2
+          }
+        }
       }
     },
     {
@@ -11644,22 +12649,22 @@
       "accentColor": "#8B5CF6",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.22,
-          "pickRate": 1.09,
+          "winRate": 51.19,
+          "pickRate": 10.96,
           "banRate": 0.16,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.52,
-          "pickRate": 0.77,
+          "winRate": 49.59,
+          "pickRate": 7.69,
           "banRate": 0.29,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 51.22,
-          "pickRate": 1.22,
-          "banRate": 0.17,
-          "tier": "A"
+          "winRate": 34.62,
+          "pickRate": 8.87,
+          "banRate": 4.26,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -11740,10 +12745,22 @@
         "gatotkaca": 1.15
       },
       "timeCurve": {
-        "m6": 52.8,
-        "m10": 49.3,
-        "m14": 51.9,
-        "m18": 50.9
+        "m6": 51,
+        "m10": 57.5,
+        "m14": 57.2,
+        "m18": 54.6
+      },
+      "proTournament": {
+        "picks": 26,
+        "bans": 17,
+        "winRate": 34.6,
+        "contestRate": 13.7,
+        "mplLanes": {
+          "Gold": {
+            "picks": 41,
+            "winRate": 53.6
+          }
+        }
       }
     },
     {
@@ -11761,21 +12778,21 @@
       "accentColor": "#F472B6",
       "stats": {
         "mythical_glory": {
-          "winRate": 45.36,
-          "pickRate": 0.91,
-          "banRate": 0.96,
+          "winRate": 45.4,
+          "pickRate": 9.15,
+          "banRate": 0.97,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 47.12,
-          "pickRate": 1.93,
-          "banRate": 4.25,
-          "tier": "B"
+          "winRate": 47.06,
+          "pickRate": 19.07,
+          "banRate": 4.13,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 45.36,
-          "pickRate": 1.02,
-          "banRate": 1.04,
+          "winRate": 45.5,
+          "pickRate": 1.65,
+          "banRate": 0.21,
           "tier": "Trap"
         }
       },
@@ -11858,10 +12875,10 @@
         "harley": 1.26
       },
       "timeCurve": {
-        "m6": 44.8,
-        "m10": 44.2,
-        "m14": 45.9,
-        "m18": 46.5
+        "m6": 42.8,
+        "m10": 48,
+        "m14": 47.5,
+        "m18": 47.8
       }
     },
     {
@@ -11880,21 +12897,21 @@
       "accentColor": "#94A3B8",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.32,
-          "pickRate": 0.25,
-          "banRate": 1.23,
-          "tier": "A"
+          "winRate": 50.35,
+          "pickRate": 2.45,
+          "banRate": 1.24,
+          "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 51.89,
-          "pickRate": 0.42,
-          "banRate": 3.99,
+          "winRate": 51.85,
+          "pickRate": 4.12,
+          "banRate": 3.93,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.32,
-          "pickRate": 0.28,
-          "banRate": 1.33,
+          "winRate": 48.95,
+          "pickRate": 0.44,
+          "banRate": 0.27,
           "tier": "B"
         }
       },
@@ -12018,9 +13035,9 @@
         "vexana": 1.08
       },
       "timeCurve": {
-        "m6": 50.2,
-        "m10": 43.3,
-        "m14": 50.5,
+        "m6": 52.5,
+        "m10": 44.2,
+        "m14": 53.6,
         "m18": 57.3
       }
     },
@@ -12040,22 +13057,22 @@
       "accentColor": "#FACC15",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.24,
-          "pickRate": 0.4,
+          "winRate": 51.12,
+          "pickRate": 3.93,
           "banRate": 0.09,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 51.34,
-          "pickRate": 0.26,
-          "banRate": 0.15,
+          "winRate": 51.37,
+          "pickRate": 2.57,
+          "banRate": 0.14,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.24,
-          "pickRate": 0.45,
-          "banRate": 0.1,
-          "tier": "A"
+          "winRate": 49.72,
+          "pickRate": 0.71,
+          "banRate": 0.02,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -12139,11 +13156,12 @@
         "paquito": 0.89
       },
       "timeCurve": {
-        "m6": 62.7,
-        "m10": 56.1,
-        "m14": 44.7,
-        "m18": 41.4
-      }
+        "m6": 70.8,
+        "m10": 65.1,
+        "m14": 52.2,
+        "m18": 47.6
+      },
+      "trend1dDelta": -0.34
     },
     {
       "id": "nolan",
@@ -12160,22 +13178,22 @@
       "accentColor": "#818CF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.66,
-          "pickRate": 2.21,
-          "banRate": 44.61,
-          "tier": "A"
+          "winRate": 50.7,
+          "pickRate": 21.52,
+          "banRate": 45.12,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 49.45,
-          "pickRate": 1.64,
-          "banRate": 31.34,
-          "tier": "B"
+          "winRate": 49.5,
+          "pickRate": 16.47,
+          "banRate": 31.6,
+          "tier": "S"
         },
         "pro_meta": {
-          "winRate": 51.11,
-          "pickRate": 2.48,
-          "banRate": 48.18,
-          "tier": "A"
+          "winRate": 55.05,
+          "pickRate": 31.81,
+          "banRate": 30.05,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -12259,10 +13277,22 @@
         "valentina": 1.16
       },
       "timeCurve": {
-        "m6": 62.5,
-        "m10": 51.2,
-        "m14": 45.5,
-        "m18": 43.4
+        "m6": 66.5,
+        "m10": 56.5,
+        "m14": 51.5,
+        "m18": 49.7
+      },
+      "proTournament": {
+        "picks": 109,
+        "bans": 81,
+        "winRate": 55,
+        "contestRate": 60.5,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 120,
+            "winRate": 57.6
+          }
+        }
       }
     },
     {
@@ -12280,21 +13310,21 @@
       "accentColor": "#60A5FA",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.38,
-          "pickRate": 1.18,
-          "banRate": 2.06,
+          "winRate": 48.37,
+          "pickRate": 11.79,
+          "banRate": 2.09,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 49.23,
-          "pickRate": 1.4,
-          "banRate": 6.76,
-          "tier": "B"
+          "pickRate": 13.98,
+          "banRate": 6.64,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.38,
-          "pickRate": 1.32,
-          "banRate": 2.22,
+          "winRate": 50,
+          "pickRate": 8.06,
+          "banRate": 3.44,
           "tier": "B"
         }
       },
@@ -12375,10 +13405,22 @@
         "harley": 1.24
       },
       "timeCurve": {
-        "m6": 41.2,
-        "m10": 52,
-        "m14": 49.7,
-        "m18": 50.6
+        "m6": 49.4,
+        "m10": 45.8,
+        "m14": 48.6,
+        "m18": 52
+      },
+      "proTournament": {
+        "picks": 22,
+        "bans": 12,
+        "winRate": 50,
+        "contestRate": 10.8,
+        "mplLanes": {
+          "Mid": {
+            "picks": 24,
+            "winRate": 62.6
+          }
+        }
       }
     },
     {
@@ -12396,21 +13438,21 @@
       "accentColor": "#A855F7",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.37,
-          "pickRate": 2.27,
-          "banRate": 66.46,
-          "tier": "S"
+          "winRate": 52.38,
+          "pickRate": 22.63,
+          "banRate": 66.56,
+          "tier": "SS"
         },
         "legend_mythic": {
-          "winRate": 53.55,
-          "pickRate": 1.78,
-          "banRate": 53.8,
+          "winRate": 53.58,
+          "pickRate": 17.95,
+          "banRate": 54.22,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 52.82,
-          "pickRate": 2.54,
-          "banRate": 71.78,
+          "winRate": 48.28,
+          "pickRate": 26.59,
+          "banRate": 28.06,
           "tier": "S"
         }
       },
@@ -12491,11 +13533,25 @@
         "vale": 0.98
       },
       "timeCurve": {
-        "m6": 52.7,
-        "m10": 50,
-        "m14": 54.8,
-        "m18": 52
-      }
+        "m6": 58.6,
+        "m10": 60.1,
+        "m14": 56.1,
+        "m18": 49.3
+      },
+      "proTournament": {
+        "picks": 87,
+        "bans": 54,
+        "winRate": 48.3,
+        "contestRate": 44.9,
+        "mplLanes": {
+          "Gold": {
+            "picks": 101,
+            "winRate": 58.1
+          }
+        }
+      },
+      "patchStatus": "new",
+      "patchNote": "Season 41/42 S-Tier Gold Carry (66%+ Ban Rate, 22%+ Pick Rate)."
     },
     {
       "id": "odette",
@@ -12512,22 +13568,22 @@
       "accentColor": "#A855F7",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.13,
-          "pickRate": 0.42,
+          "winRate": 51.14,
+          "pickRate": 4.21,
           "banRate": 0.09,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.63,
-          "pickRate": 0.57,
+          "winRate": 49.61,
+          "pickRate": 5.73,
           "banRate": 0.28,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 51.13,
-          "pickRate": 0.47,
-          "banRate": 0.1,
-          "tier": "A"
+          "winRate": 49.74,
+          "pickRate": 0.76,
+          "banRate": 0.02,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -12616,10 +13672,10 @@
         "suyou": 0.86
       },
       "timeCurve": {
-        "m6": 51.7,
-        "m10": 50.8,
-        "m14": 52.3,
-        "m18": 49.8
+        "m6": 49.4,
+        "m10": 56,
+        "m14": 54.1,
+        "m18": 51.3
       }
     },
     {
@@ -12639,22 +13695,22 @@
       "accentColor": "#EF4444",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.13,
-          "pickRate": 1.34,
-          "banRate": 9.59,
+          "winRate": 50.12,
+          "pickRate": 13.26,
+          "banRate": 9.44,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.59,
-          "pickRate": 0.98,
-          "banRate": 12.74,
-          "tier": "B"
+          "winRate": 49.63,
+          "pickRate": 9.89,
+          "banRate": 12.78,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.13,
-          "pickRate": 1.5,
-          "banRate": 10.36,
-          "tier": "B"
+          "winRate": 55.22,
+          "pickRate": 36.2,
+          "banRate": 34.37,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -12732,10 +13788,30 @@
         "natan": 0.89
       },
       "timeCurve": {
-        "m6": 55.1,
-        "m10": 53.5,
-        "m14": 47.1,
-        "m18": 44.8
+        "m6": 63.1,
+        "m10": 60.1,
+        "m14": 53.3,
+        "m18": 48.8
+      },
+      "proTournament": {
+        "picks": 134,
+        "bans": 130,
+        "winRate": 55.2,
+        "contestRate": 84.1,
+        "mplLanes": {
+          "Gold": {
+            "picks": 56,
+            "winRate": 49.1
+          },
+          "Jungle": {
+            "picks": 103,
+            "winRate": 58.8
+          },
+          "EXP": {
+            "picks": 6,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -12753,22 +13829,22 @@
       "accentColor": "#A855F7",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.79,
-          "pickRate": 0.23,
+          "winRate": 46.81,
+          "pickRate": 2.32,
           "banRate": 0.05,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 46.9,
-          "pickRate": 0.32,
+          "winRate": 46.88,
+          "pickRate": 3.21,
           "banRate": 0.18,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 46.79,
-          "pickRate": 0.26,
-          "banRate": 0.05,
-          "tier": "B"
+          "winRate": 74.77,
+          "pickRate": 3.74,
+          "banRate": 0.51,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -12852,10 +13928,22 @@
         "claude": 1.39
       },
       "timeCurve": {
-        "m6": 48.6,
-        "m10": 45.2,
-        "m14": 46.1,
-        "m18": 47.2
+        "m6": 49.3,
+        "m10": 43.8,
+        "m14": 46,
+        "m18": 45.9
+      },
+      "proTournament": {
+        "picks": 13,
+        "bans": 2,
+        "winRate": 76.9,
+        "contestRate": 4.8,
+        "mplLanes": {
+          "Mid": {
+            "picks": 9,
+            "winRate": 61.1
+          }
+        }
       }
     },
     {
@@ -12873,21 +13961,21 @@
       "accentColor": "#A855F7",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.53,
-          "pickRate": 0.31,
+          "winRate": 48.62,
+          "pickRate": 3.1,
           "banRate": 0.49,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 47.99,
-          "pickRate": 0.26,
-          "banRate": 1.67,
+          "winRate": 48,
+          "pickRate": 2.61,
+          "banRate": 1.63,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.53,
-          "pickRate": 0.35,
-          "banRate": 0.53,
+          "winRate": 50,
+          "pickRate": 7.14,
+          "banRate": 4.58,
           "tier": "B"
         }
       },
@@ -12997,10 +14085,23 @@
         "sun": 1.47
       },
       "timeCurve": {
-        "m6": 41,
-        "m10": 45.8,
-        "m14": 54.2,
-        "m18": 53.2
+        "m6": 40.3,
+        "m10": 53.5,
+        "m14": 58,
+        "m18": 54.9
+      },
+      "trend1dDelta": 0.27,
+      "proTournament": {
+        "picks": 26,
+        "bans": 18,
+        "winRate": 50,
+        "contestRate": 14,
+        "mplLanes": {
+          "EXP": {
+            "picks": 38,
+            "winRate": 63.1
+          }
+        }
       }
     },
     {
@@ -13019,21 +14120,21 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.5,
-          "pickRate": 0.25,
-          "banRate": 0.4,
+          "winRate": 49.65,
+          "pickRate": 2.42,
+          "banRate": 0.36,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 51.06,
-          "pickRate": 0.33,
+          "winRate": 51.04,
+          "pickRate": 3.29,
           "banRate": 0.67,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.5,
-          "pickRate": 0.28,
-          "banRate": 0.43,
+          "winRate": 48.25,
+          "pickRate": 0.44,
+          "banRate": 0.08,
           "tier": "B"
         }
       },
@@ -13121,11 +14222,14 @@
         "irithel": 1.35
       },
       "timeCurve": {
-        "m6": 45.6,
-        "m10": 51.6,
-        "m14": 48.5,
-        "m18": 52.2
-      }
+        "m6": 50.8,
+        "m10": 59.6,
+        "m14": 52.1,
+        "m18": 52.7
+      },
+      "trend1dDelta": 0.44,
+      "patchStatus": "revamped",
+      "patchNote": "Patch 2.2.23 Revamp: Reworked Kupa cooperation, smoother trap & marksman kit."
     },
     {
       "id": "rafaela",
@@ -13142,22 +14246,22 @@
       "accentColor": "#FDE047",
       "stats": {
         "mythical_glory": {
-          "winRate": 53.54,
-          "pickRate": 0.78,
-          "banRate": 8.27,
+          "winRate": 53.5,
+          "pickRate": 7.67,
+          "banRate": 8.12,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 54.83,
-          "pickRate": 0.69,
-          "banRate": 11.68,
+          "pickRate": 6.87,
+          "banRate": 11.67,
           "tier": "S"
         },
         "pro_meta": {
-          "winRate": 53.54,
-          "pickRate": 0.87,
-          "banRate": 8.93,
-          "tier": "A"
+          "winRate": 61.22,
+          "pickRate": 13.86,
+          "banRate": 16.69,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -13245,11 +14349,29 @@
         "kadita": 1.29
       },
       "timeCurve": {
-        "m6": 51.8,
-        "m10": 56.2,
-        "m14": 54.1,
-        "m18": 52.1
-      }
+        "m6": 52.1,
+        "m10": 59.8,
+        "m14": 55.9,
+        "m18": 52.4
+      },
+      "proTournament": {
+        "picks": 49,
+        "bans": 60,
+        "winRate": 61.2,
+        "contestRate": 34.7,
+        "mplLanes": {
+          "Mid": {
+            "picks": 34,
+            "winRate": 69.2
+          },
+          "Roam": {
+            "picks": 25,
+            "winRate": 56.1
+          }
+        }
+      },
+      "patchStatus": "nerfed",
+      "patchNote": "Patch 2.2.16a Nerf: Longer late-game S1/S2 utility cooldowns."
     },
     {
       "id": "roger",
@@ -13268,22 +14390,22 @@
       "accentColor": "#D97706",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.54,
-          "pickRate": 0.24,
+          "winRate": 46.53,
+          "pickRate": 2.34,
           "banRate": 0.05,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.48,
-          "pickRate": 0.29,
-          "banRate": 0.12,
+          "winRate": 49.44,
+          "pickRate": 2.93,
+          "banRate": 0.11,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 46.54,
-          "pickRate": 0.27,
-          "banRate": 0.05,
-          "tier": "B"
+          "winRate": 45.5,
+          "pickRate": 0.42,
+          "banRate": 0.01,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -13371,10 +14493,10 @@
         "irithel": 1.19
       },
       "timeCurve": {
-        "m6": 39.6,
-        "m10": 44.1,
-        "m14": 50.5,
-        "m18": 52
+        "m6": 41.5,
+        "m10": 48.4,
+        "m14": 50.2,
+        "m18": 49.9
       }
     },
     {
@@ -13395,22 +14517,22 @@
       "accentColor": "#F43F5E",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.99,
-          "pickRate": 0.37,
+          "winRate": 49,
+          "pickRate": 3.69,
           "banRate": 0.15,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.48,
-          "pickRate": 0.28,
-          "banRate": 0.55,
+          "winRate": 49.49,
+          "pickRate": 2.83,
+          "banRate": 0.54,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.99,
-          "pickRate": 0.41,
-          "banRate": 0.16,
-          "tier": "B"
+          "winRate": 53.33,
+          "pickRate": 4.54,
+          "banRate": 3.26,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -13492,10 +14614,30 @@
         "luo_yi": 1.17
       },
       "timeCurve": {
-        "m6": 50.4,
-        "m10": 52.6,
-        "m14": 47.8,
-        "m18": 45.2
+        "m6": 53.4,
+        "m10": 56.7,
+        "m14": 48.9,
+        "m18": 43.9
+      },
+      "proTournament": {
+        "picks": 15,
+        "bans": 13,
+        "winRate": 53.3,
+        "contestRate": 8.9,
+        "mplLanes": {
+          "Gold": {
+            "picks": 2,
+            "winRate": 75
+          },
+          "EXP": {
+            "picks": 11,
+            "winRate": 68.2
+          },
+          "Roam": {
+            "picks": 4,
+            "winRate": 49.8
+          }
+        }
       }
     },
     {
@@ -13514,22 +14656,22 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 53.57,
-          "pickRate": 0.9,
-          "banRate": 15.36,
-          "tier": "A"
+          "winRate": 53.54,
+          "pickRate": 8.97,
+          "banRate": 15.66,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 50.91,
-          "pickRate": 1.18,
-          "banRate": 41.05,
-          "tier": "A"
+          "winRate": 50.9,
+          "pickRate": 11.66,
+          "banRate": 40.49,
+          "tier": "S"
         },
         "pro_meta": {
-          "winRate": 53.57,
-          "pickRate": 1.01,
-          "banRate": 16.59,
-          "tier": "A"
+          "winRate": 49.21,
+          "pickRate": 2.72,
+          "banRate": 4.19,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -13637,10 +14779,22 @@
         "paquito": -1.49
       },
       "timeCurve": {
-        "m6": 51.5,
-        "m10": 62,
-        "m14": 52.2,
-        "m18": 48.5
+        "m6": 60.9,
+        "m10": 64.5,
+        "m14": 54.9,
+        "m18": 50.4
+      },
+      "proTournament": {
+        "picks": 3,
+        "bans": 3,
+        "winRate": 33.3,
+        "contestRate": 1.9,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 7,
+            "winRate": 71.4
+          }
+        }
       }
     },
     {
@@ -13660,22 +14814,22 @@
       "accentColor": "#7C3AED",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.37,
-          "pickRate": 1.36,
-          "banRate": 3.13,
-          "tier": "B"
+          "winRate": 48.42,
+          "pickRate": 13.46,
+          "banRate": 3.08,
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 48.92,
-          "pickRate": 1.17,
-          "banRate": 5.02,
-          "tier": "B"
+          "winRate": 48.94,
+          "pickRate": 11.69,
+          "banRate": 5,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.37,
-          "pickRate": 1.52,
-          "banRate": 3.38,
-          "tier": "B"
+          "winRate": 44.26,
+          "pickRate": 18.11,
+          "banRate": 22.54,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -13753,10 +14907,22 @@
         "estes": 1.53
       },
       "timeCurve": {
-        "m6": 58.8,
-        "m10": 43.7,
-        "m14": 45.8,
-        "m18": 45.2
+        "m6": 48.2,
+        "m10": 46.9,
+        "m14": 51.6,
+        "m18": 49.9
+      },
+      "proTournament": {
+        "picks": 61,
+        "bans": 88,
+        "winRate": 44.3,
+        "contestRate": 47.5,
+        "mplLanes": {
+          "Mid": {
+            "picks": 77,
+            "winRate": 46.6
+          }
+        }
       }
     },
     {
@@ -13776,21 +14942,21 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.46,
-          "pickRate": 0.66,
-          "banRate": 0.78,
+          "winRate": 50.53,
+          "pickRate": 6.63,
+          "banRate": 0.79,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 52.16,
-          "pickRate": 1.4,
-          "banRate": 3.89,
+          "winRate": 52.09,
+          "pickRate": 13.79,
+          "banRate": 3.78,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.46,
-          "pickRate": 0.74,
-          "banRate": 0.84,
+          "winRate": 49.13,
+          "pickRate": 1.19,
+          "banRate": 0.17,
           "tier": "B"
         }
       },
@@ -13881,11 +15047,12 @@
         "khaleed": 1.49
       },
       "timeCurve": {
-        "m6": 42.8,
-        "m10": 51,
-        "m14": 54.6,
-        "m18": 53.5
-      }
+        "m6": 44.6,
+        "m10": 55.3,
+        "m14": 52.9,
+        "m18": 50
+      },
+      "trend1dDelta": 0.19
     },
     {
       "id": "sora",
@@ -13904,22 +15071,22 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.47,
-          "pickRate": 0.86,
-          "banRate": 3.23,
+          "winRate": 49.48,
+          "pickRate": 8.57,
+          "banRate": 3.27,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.06,
-          "pickRate": 0.54,
-          "banRate": 7.33,
+          "winRate": 49.09,
+          "pickRate": 5.54,
+          "banRate": 7.27,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.47,
-          "pickRate": 0.96,
-          "banRate": 3.49,
-          "tier": "B"
+          "winRate": 50,
+          "pickRate": 10.33,
+          "banRate": 4.45,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -14008,11 +15175,29 @@
         "suyou": 0.86
       },
       "timeCurve": {
-        "m6": 57,
-        "m10": 52.9,
-        "m14": 46.3,
-        "m18": 41.7
-      }
+        "m6": 62.2,
+        "m10": 56.9,
+        "m14": 50.9,
+        "m18": 46.1
+      },
+      "proTournament": {
+        "picks": 34,
+        "bans": 15,
+        "winRate": 50,
+        "contestRate": 15.6,
+        "mplLanes": {
+          "Gold": {
+            "picks": 1,
+            "winRate": 50
+          },
+          "EXP": {
+            "picks": 51,
+            "winRate": 57.9
+          }
+        }
+      },
+      "patchStatus": "new",
+      "patchNote": "Season 41/42 Stance-Shifting EXP/Jungle Flex."
     },
     {
       "id": "sun",
@@ -14030,22 +15215,22 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.94,
-          "pickRate": 1.47,
-          "banRate": 61.19,
-          "tier": "S"
+          "winRate": 52.92,
+          "pickRate": 14.7,
+          "banRate": 61.49,
+          "tier": "SS"
         },
         "legend_mythic": {
-          "winRate": 54.78,
-          "pickRate": 1.91,
-          "banRate": 48.61,
+          "winRate": 54.72,
+          "pickRate": 18.97,
+          "banRate": 48.78,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 53.39,
-          "pickRate": 1.65,
-          "banRate": 66.09,
-          "tier": "S"
+          "winRate": 51.52,
+          "pickRate": 2.65,
+          "banRate": 13.53,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -14153,10 +15338,10 @@
         "paquito": 1.3
       },
       "timeCurve": {
-        "m6": 49.4,
-        "m10": 49.1,
-        "m14": 54.2,
-        "m18": 59.1
+        "m6": 54.7,
+        "m10": 57.4,
+        "m14": 55.7,
+        "m18": 58.1
       }
     },
     {
@@ -14176,22 +15361,22 @@
       "accentColor": "#F97316",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.2,
-          "pickRate": 1.85,
-          "banRate": 2.39,
-          "tier": "B"
+          "winRate": 49.07,
+          "pickRate": 21.3,
+          "banRate": 2.69,
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.65,
-          "pickRate": 1.12,
-          "banRate": 2.5,
+          "winRate": 49.66,
+          "pickRate": 11.32,
+          "banRate": 2.51,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.2,
-          "pickRate": 2.07,
-          "banRate": 2.58,
-          "tier": "B"
+          "winRate": 57.14,
+          "pickRate": 22.07,
+          "banRate": 3.32,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -14270,10 +15455,23 @@
         "harith": 0.81
       },
       "timeCurve": {
-        "m6": 57.2,
-        "m10": 49.4,
-        "m14": 45.5,
-        "m18": 44.7
+        "m6": 55.3,
+        "m10": 52.4,
+        "m14": 48,
+        "m18": 45.7
+      },
+      "trend1dDelta": -0.38,
+      "proTournament": {
+        "picks": 70,
+        "bans": 11,
+        "winRate": 57.1,
+        "contestRate": 25.8,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 65,
+            "winRate": 56.2
+          }
+        }
       }
     },
     {
@@ -14292,21 +15490,21 @@
       "accentColor": "#7C3AED",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.97,
-          "pickRate": 0.32,
+          "winRate": 50,
+          "pickRate": 3.23,
           "banRate": 0.08,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 51.39,
-          "pickRate": 0.36,
+          "winRate": 51.37,
+          "pickRate": 3.57,
           "banRate": 0.25,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.97,
-          "pickRate": 0.36,
-          "banRate": 0.09,
+          "winRate": 46.43,
+          "pickRate": 0.96,
+          "banRate": 0.27,
           "tier": "B"
         }
       },
@@ -14387,10 +15585,22 @@
         "aamon": 1.38
       },
       "timeCurve": {
-        "m6": 55,
-        "m10": 52.6,
-        "m14": 48.5,
-        "m18": 43.8
+        "m6": 58.8,
+        "m10": 59.1,
+        "m14": 52.1,
+        "m18": 46.6
+      },
+      "proTournament": {
+        "picks": 1,
+        "bans": 1,
+        "winRate": 0,
+        "contestRate": 0.6,
+        "mplLanes": {
+          "EXP": {
+            "picks": 7,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -14409,22 +15619,22 @@
       "accentColor": "#EF4444",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.46,
-          "pickRate": 0.56,
+          "winRate": 48.36,
+          "pickRate": 5.47,
           "banRate": 0.46,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.39,
-          "pickRate": 0.97,
-          "banRate": 2.1,
+          "winRate": 49.37,
+          "pickRate": 9.56,
+          "banRate": 2.04,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.46,
-          "pickRate": 0.63,
-          "banRate": 0.5,
-          "tier": "B"
+          "winRate": 44.91,
+          "pickRate": 1.45,
+          "banRate": 0.1,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -14509,10 +15719,17 @@
         "ruby": 1.96
       },
       "timeCurve": {
-        "m6": 39.6,
-        "m10": 50.8,
-        "m14": 51.3,
-        "m18": 52.1
+        "m6": 47.8,
+        "m10": 51.6,
+        "m14": 50.4,
+        "m18": 51.5
+      },
+      "trend1dDelta": -0.28,
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 0,
+        "contestRate": 0.3
       }
     },
     {
@@ -14530,21 +15747,21 @@
       "accentColor": "#3B82F6",
       "stats": {
         "mythical_glory": {
-          "winRate": 45.14,
-          "pickRate": 1.7,
-          "banRate": 5.36,
+          "winRate": 45.12,
+          "pickRate": 17.09,
+          "banRate": 5.43,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 45.45,
-          "pickRate": 2.49,
-          "banRate": 12.84,
+          "winRate": 45.47,
+          "pickRate": 24.89,
+          "banRate": 12.8,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 45.14,
-          "pickRate": 1.9,
-          "banRate": 5.79,
+          "winRate": 45.5,
+          "pickRate": 3.08,
+          "banRate": 1.19,
           "tier": "Trap"
         }
       },
@@ -14637,10 +15854,10 @@
         "aamon": 0.99
       },
       "timeCurve": {
-        "m6": 43.7,
-        "m10": 43.9,
-        "m14": 45.5,
-        "m18": 47.5
+        "m6": 47.7,
+        "m10": 50.6,
+        "m14": 50.8,
+        "m18": 49.8
       }
     },
     {
@@ -14658,22 +15875,22 @@
       "accentColor": "#FACC15",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.8,
-          "pickRate": 0.28,
+          "winRate": 48.83,
+          "pickRate": 2.81,
           "banRate": 0.13,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.89,
-          "pickRate": 0.29,
-          "banRate": 0.41,
+          "winRate": 49.84,
+          "pickRate": 2.86,
+          "banRate": 0.4,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.8,
-          "pickRate": 0.31,
-          "banRate": 0.14,
-          "tier": "B"
+          "winRate": 54.67,
+          "pickRate": 19.25,
+          "banRate": 28.6,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -14758,11 +15975,25 @@
         "alpha": 1.46
       },
       "timeCurve": {
-        "m6": 49.5,
-        "m10": 52.4,
-        "m14": 48.4,
-        "m18": 44.9
-      }
+        "m6": 56,
+        "m10": 58.8,
+        "m14": 51.4,
+        "m18": 47.3
+      },
+      "proTournament": {
+        "picks": 75,
+        "bans": 115,
+        "winRate": 54.7,
+        "contestRate": 60.5,
+        "mplLanes": {
+          "EXP": {
+            "picks": 89,
+            "winRate": 57.9
+          }
+        }
+      },
+      "patchStatus": "adjusted",
+      "patchNote": "Patch 2.2.23 QoL Adjust: Refined regen & lane sustain feel."
     },
     {
       "id": "vale",
@@ -14779,21 +16010,21 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.11,
-          "pickRate": 0.31,
+          "winRate": 49.16,
+          "pickRate": 3.11,
           "banRate": 0.06,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 50.59,
-          "pickRate": 0.63,
+          "winRate": 50.54,
+          "pickRate": 6.22,
           "banRate": 0.24,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.11,
-          "pickRate": 0.35,
-          "banRate": 0.06,
+          "winRate": 47.76,
+          "pickRate": 0.56,
+          "banRate": 0.01,
           "tier": "B"
         }
       },
@@ -14881,11 +16112,12 @@
         "ling": 0.96
       },
       "timeCurve": {
-        "m6": 41.9,
-        "m10": 46.6,
-        "m14": 53.1,
-        "m18": 54.9
-      }
+        "m6": 38.5,
+        "m10": 45.5,
+        "m14": 52,
+        "m18": 53.7
+      },
+      "trend1dDelta": 0.15
     },
     {
       "id": "valentina",
@@ -14902,22 +16134,22 @@
       "accentColor": "#C084FC",
       "stats": {
         "mythical_glory": {
-          "winRate": 44.46,
-          "pickRate": 0.18,
+          "winRate": 44.45,
+          "pickRate": 1.76,
           "banRate": 0.11,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 42.64,
-          "pickRate": 0.07,
+          "winRate": 42.7,
+          "pickRate": 0.72,
           "banRate": 0.09,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 44.46,
-          "pickRate": 0.2,
-          "banRate": 0.12,
-          "tier": "Trap"
+          "winRate": 48.57,
+          "pickRate": 17.78,
+          "banRate": 11.7,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -15015,10 +16247,30 @@
         "nolan": 1.16
       },
       "timeCurve": {
-        "m6": 62.3,
-        "m10": 42.2,
-        "m14": 36.6,
-        "m18": 36.7
+        "m6": 69,
+        "m10": 49.3,
+        "m14": 45.6,
+        "m18": 46.5
+      },
+      "proTournament": {
+        "picks": 70,
+        "bans": 47,
+        "winRate": 48.6,
+        "contestRate": 37.3,
+        "mplLanes": {
+          "Mid": {
+            "picks": 62,
+            "winRate": 51.5
+          },
+          "EXP": {
+            "picks": 4,
+            "winRate": 75
+          },
+          "Roam": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -15038,21 +16290,21 @@
       "stats": {
         "mythical_glory": {
           "winRate": 53.41,
-          "pickRate": 1.38,
-          "banRate": 4.82,
-          "tier": "A"
+          "pickRate": 13.87,
+          "banRate": 4.99,
+          "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 54.09,
-          "pickRate": 1.34,
-          "banRate": 7.03,
-          "tier": "A"
+          "winRate": 54.08,
+          "pickRate": 13.45,
+          "banRate": 6.98,
+          "tier": "S"
         },
         "pro_meta": {
-          "winRate": 53.41,
-          "pickRate": 1.55,
-          "banRate": 5.21,
-          "tier": "A"
+          "winRate": 62.42,
+          "pickRate": 4.79,
+          "banRate": 3.09,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -15136,10 +16388,22 @@
         "harley": 1.33
       },
       "timeCurve": {
-        "m6": 54.9,
-        "m10": 57,
-        "m14": 52,
-        "m18": 49.7
+        "m6": 63.9,
+        "m10": 65.6,
+        "m14": 55.7,
+        "m18": 53.9
+      },
+      "proTournament": {
+        "picks": 7,
+        "bans": 8,
+        "winRate": 71.4,
+        "contestRate": 4.8,
+        "mplLanes": {
+          "Mid": {
+            "picks": 20,
+            "winRate": 57.6
+          }
+        }
       }
     },
     {
@@ -15157,22 +16421,22 @@
       "accentColor": "#2DD4BF",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.53,
-          "pickRate": 1.03,
+          "winRate": 48.54,
+          "pickRate": 10.27,
           "banRate": 0.4,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.5,
-          "pickRate": 1.65,
-          "banRate": 1.47,
-          "tier": "B"
+          "winRate": 49.47,
+          "pickRate": 16.37,
+          "banRate": 1.44,
+          "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.53,
-          "pickRate": 1.15,
-          "banRate": 0.43,
-          "tier": "B"
+          "winRate": 53.47,
+          "pickRate": 5.49,
+          "banRate": 1.08,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -15261,10 +16525,22 @@
         "obsidia": 0.99
       },
       "timeCurve": {
-        "m6": 43.9,
-        "m10": 52.5,
+        "m6": 52.4,
+        "m10": 56.6,
         "m14": 49.7,
-        "m18": 48
+        "m18": 47.4
+      },
+      "proTournament": {
+        "picks": 13,
+        "bans": 4,
+        "winRate": 53.8,
+        "contestRate": 5.4,
+        "mplLanes": {
+          "Mid": {
+            "picks": 3,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -15282,22 +16558,22 @@
       "accentColor": "#34D399",
       "stats": {
         "mythical_glory": {
-          "winRate": 47.04,
-          "pickRate": 0.16,
+          "winRate": 47.09,
+          "pickRate": 1.61,
           "banRate": 0.08,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 47.73,
-          "pickRate": 0.14,
+          "winRate": 47.76,
+          "pickRate": 1.33,
           "banRate": 0.19,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 47.04,
-          "pickRate": 0.18,
-          "banRate": 0.09,
-          "tier": "B"
+          "winRate": 50.87,
+          "pickRate": 0.6,
+          "banRate": 0.02,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -15385,10 +16661,22 @@
         "lesley": 1.27
       },
       "timeCurve": {
-        "m6": 48.9,
-        "m10": 39.5,
-        "m14": 47.5,
-        "m18": 52.2
+        "m6": 47.9,
+        "m10": 44.5,
+        "m14": 52.3,
+        "m18": 54.7
+      },
+      "proTournament": {
+        "picks": 1,
+        "bans": 0,
+        "winRate": 100,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "Gold": {
+            "picks": 3,
+            "winRate": 66.7
+          }
+        }
       }
     },
     {
@@ -15407,21 +16695,21 @@
       "accentColor": "#F97316",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.83,
-          "pickRate": 0.54,
+          "winRate": 48.82,
+          "pickRate": 5.35,
           "banRate": 0.99,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 50.57,
-          "pickRate": 0.61,
-          "banRate": 3.29,
+          "winRate": 50.54,
+          "pickRate": 6.16,
+          "banRate": 3.26,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 48.83,
-          "pickRate": 0.6,
-          "banRate": 1.07,
+          "winRate": 48.82,
+          "pickRate": 1.18,
+          "banRate": 0.47,
           "tier": "B"
         }
       },
@@ -15536,10 +16824,22 @@
         "terizla": 1.75
       },
       "timeCurve": {
-        "m6": 46.7,
-        "m10": 49.9,
-        "m14": 49.8,
-        "m18": 48.9
+        "m6": 51.6,
+        "m10": 58.5,
+        "m14": 54.6,
+        "m18": 53.8
+      },
+      "proTournament": {
+        "picks": 0,
+        "bans": 1,
+        "winRate": 48.8,
+        "contestRate": 0.3,
+        "mplLanes": {
+          "Gold": {
+            "picks": 1,
+            "winRate": 50
+          }
+        }
       }
     },
     {
@@ -15557,22 +16857,22 @@
       "accentColor": "#60A5FA",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.9,
-          "pickRate": 1.97,
-          "banRate": 1.75,
+          "winRate": 52.87,
+          "pickRate": 19.95,
+          "banRate": 1.81,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 51.14,
-          "pickRate": 1.06,
-          "banRate": 1.01,
+          "winRate": 51.22,
+          "pickRate": 10.77,
+          "banRate": 1.02,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 52.9,
-          "pickRate": 2.21,
-          "banRate": 1.89,
-          "tier": "A"
+          "winRate": 37.76,
+          "pickRate": 5.38,
+          "banRate": 0.4,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -15658,11 +16958,25 @@
         "masha": 1.51
       },
       "timeCurve": {
-        "m6": 60.2,
-        "m10": 58.1,
-        "m14": 48,
-        "m18": 45.3
-      }
+        "m6": 66,
+        "m10": 59.8,
+        "m14": 53.8,
+        "m18": 54.9
+      },
+      "proTournament": {
+        "picks": 4,
+        "bans": 0,
+        "winRate": 0,
+        "contestRate": 1.3,
+        "mplLanes": {
+          "Mid": {
+            "picks": 3,
+            "winRate": 50
+          }
+        }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "Patch 2.2.23 Buff: S2 Mystic Field damage shifted to cast for faster AoE combo burst."
     },
     {
       "id": "yi_sun_shin",
@@ -15680,22 +16994,22 @@
       "accentColor": "#0EA5E9",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.51,
-          "pickRate": 1.12,
-          "banRate": 1.43,
+          "winRate": 48.57,
+          "pickRate": 11.17,
+          "banRate": 1.42,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.47,
-          "pickRate": 0.76,
-          "banRate": 2.25,
+          "winRate": 48.49,
+          "pickRate": 7.7,
+          "banRate": 2.23,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.51,
-          "pickRate": 1.25,
-          "banRate": 1.54,
-          "tier": "B"
+          "winRate": 42.86,
+          "pickRate": 5.94,
+          "banRate": 2.05,
+          "tier": "Trap"
         }
       },
       "attributes": {
@@ -15780,10 +17094,23 @@
         "granger": 0.94
       },
       "timeCurve": {
-        "m6": 58.6,
-        "m10": 53.1,
-        "m14": 42.1,
-        "m18": 40.3
+        "m6": 68.4,
+        "m10": 56,
+        "m14": 47.7,
+        "m18": 46.5
+      },
+      "trend1dDelta": 0.16,
+      "proTournament": {
+        "picks": 14,
+        "bans": 7,
+        "winRate": 42.9,
+        "contestRate": 6.7,
+        "mplLanes": {
+          "Jungle": {
+            "picks": 20,
+            "winRate": 57.5
+          }
+        }
       }
     },
     {
@@ -15803,21 +17130,21 @@
       "accentColor": "#DC2626",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.95,
-          "pickRate": 0.34,
-          "banRate": 0.52,
+          "winRate": 49.93,
+          "pickRate": 3.4,
+          "banRate": 0.53,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.73,
-          "pickRate": 0.67,
-          "banRate": 2.12,
+          "winRate": 49.68,
+          "pickRate": 6.58,
+          "banRate": 2.07,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.95,
-          "pickRate": 0.38,
-          "banRate": 0.56,
+          "winRate": 48.53,
+          "pickRate": 0.61,
+          "banRate": 0.12,
           "tier": "B"
         }
       },
@@ -15898,10 +17225,10 @@
         "melissa": 1.18
       },
       "timeCurve": {
-        "m6": 44.3,
-        "m10": 51.3,
-        "m14": 51,
-        "m18": 53.3
+        "m6": 47.7,
+        "m10": 51.7,
+        "m14": 49.9,
+        "m18": 52
       }
     },
     {
@@ -15919,22 +17246,22 @@
       "accentColor": "#8B5CF6",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.83,
-          "pickRate": 0.8,
+          "winRate": 48.78,
+          "pickRate": 7.96,
           "banRate": 0.33,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.73,
-          "pickRate": 0.59,
-          "banRate": 1.03,
+          "winRate": 48.76,
+          "pickRate": 5.93,
+          "banRate": 1.01,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 48.83,
-          "pickRate": 0.9,
-          "banRate": 0.36,
-          "tier": "B"
+          "winRate": 55.56,
+          "pickRate": 6.22,
+          "banRate": 2.56,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -16014,10 +17341,23 @@
         "aulus": 1.2
       },
       "timeCurve": {
-        "m6": 50,
-        "m10": 47.9,
-        "m14": 49.4,
-        "m18": 48
+        "m6": 55.4,
+        "m10": 50.3,
+        "m14": 51.8,
+        "m18": 49.1
+      },
+      "trend1dDelta": -0.15,
+      "proTournament": {
+        "picks": 18,
+        "bans": 10,
+        "winRate": 55.6,
+        "contestRate": 8.9,
+        "mplLanes": {
+          "EXP": {
+            "picks": 26,
+            "winRate": 69.4
+          }
+        }
       }
     },
     {
@@ -16035,22 +17375,22 @@
       "accentColor": "#A855F7",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.17,
-          "pickRate": 0.08,
+          "winRate": 51.23,
+          "pickRate": 0.78,
           "banRate": 0.03,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.56,
-          "pickRate": 0.04,
+          "winRate": 50.58,
+          "pickRate": 0.32,
           "banRate": 0.04,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.17,
-          "pickRate": 0.1,
-          "banRate": 0.03,
-          "tier": "A"
+          "winRate": 64.29,
+          "pickRate": 3.65,
+          "banRate": 1.5,
+          "tier": "SS"
         }
       },
       "attributes": {
@@ -16152,10 +17492,23 @@
         "paquito": 0.94
       },
       "timeCurve": {
-        "m6": 51.9,
-        "m10": 57,
-        "m14": 49.8,
-        "m18": 46.1
+        "m6": 71.6,
+        "m10": 62.5,
+        "m14": 53.5,
+        "m18": 51.1
+      },
+      "trend1dDelta": 0.16,
+      "proTournament": {
+        "picks": 14,
+        "bans": 6,
+        "winRate": 64.3,
+        "contestRate": 6.4,
+        "mplLanes": {
+          "Mid": {
+            "picks": 17,
+            "winRate": 85.4
+          }
+        }
       }
     },
     {
@@ -16174,21 +17527,21 @@
       "stats": {
         "mythical_glory": {
           "winRate": 50.1,
-          "pickRate": 1.83,
-          "banRate": 3.33,
+          "pickRate": 18.27,
+          "banRate": 3.36,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 51.84,
-          "pickRate": 1.46,
-          "banRate": 7.1,
+          "winRate": 51.82,
+          "pickRate": 14.75,
+          "banRate": 7.04,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.1,
-          "pickRate": 2.05,
-          "banRate": 3.6,
-          "tier": "B"
+          "winRate": 50,
+          "pickRate": 10.97,
+          "banRate": 5.96,
+          "tier": "A"
         }
       },
       "attributes": {
@@ -16268,11 +17621,25 @@
         "valentina": 1.44
       },
       "timeCurve": {
-        "m6": 48.1,
-        "m10": 50.9,
-        "m14": 51.9,
-        "m18": 49.4
-      }
+        "m6": 51.4,
+        "m10": 59.4,
+        "m14": 55.8,
+        "m18": 51.6
+      },
+      "proTournament": {
+        "picks": 28,
+        "bans": 21,
+        "winRate": 50,
+        "contestRate": 15.6,
+        "mplLanes": {
+          "Mid": {
+            "picks": 39,
+            "winRate": 70.6
+          }
+        }
+      },
+      "patchStatus": "new",
+      "patchNote": "Season 41/42 Global Phoenix Artillery Mid."
     },
     {
       "id": "zhask",
@@ -16290,22 +17657,22 @@
       "accentColor": "#8B5CF6",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.69,
-          "pickRate": 0.27,
+          "winRate": 51.74,
+          "pickRate": 2.7,
           "banRate": 0.13,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 53.33,
-          "pickRate": 0.41,
-          "banRate": 0.57,
+          "winRate": 53.29,
+          "pickRate": 4.01,
+          "banRate": 0.56,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 51.69,
-          "pickRate": 0.3,
-          "banRate": 0.14,
-          "tier": "A"
+          "winRate": 50.34,
+          "pickRate": 0.49,
+          "banRate": 0.03,
+          "tier": "B"
         }
       },
       "attributes": {
@@ -16388,10 +17755,10 @@
         "kagura": 1.71
       },
       "timeCurve": {
-        "m6": 43.6,
-        "m10": 53.6,
-        "m14": 54.6,
-        "m18": 54.9
+        "m6": 44.4,
+        "m10": 58.2,
+        "m14": 56,
+        "m18": 55.4
       }
     },
     {
@@ -16409,22 +17776,22 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.69,
-          "pickRate": 0.29,
-          "banRate": 0.46,
+          "winRate": 49.74,
+          "pickRate": 2.8,
+          "banRate": 0.45,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.06,
-          "pickRate": 0.09,
+          "winRate": 48.12,
+          "pickRate": 0.91,
           "banRate": 0.3,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.69,
-          "pickRate": 0.32,
-          "banRate": 0.5,
-          "tier": "B"
+          "winRate": 45.26,
+          "pickRate": 24.21,
+          "banRate": 19.23,
+          "tier": "S"
         }
       },
       "attributes": {
@@ -16527,10 +17894,23 @@
         "yi_sun_shin": 1.01
       },
       "timeCurve": {
-        "m6": 56.7,
-        "m10": 50,
-        "m14": 46.5,
-        "m18": 45.5
+        "m6": 65.3,
+        "m10": 53.5,
+        "m14": 51,
+        "m18": 48.3
+      },
+      "trend1dDelta": 0.15,
+      "proTournament": {
+        "picks": 95,
+        "bans": 77,
+        "winRate": 45.3,
+        "contestRate": 54.8,
+        "mplLanes": {
+          "Mid": {
+            "picks": 120,
+            "winRate": 45.9
+          }
+        }
       }
     },
     {
@@ -16549,21 +17929,21 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 44.88,
-          "pickRate": 0.33,
+          "winRate": 44.95,
+          "pickRate": 3.27,
           "banRate": 0.25,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 46.34,
-          "pickRate": 0.8,
-          "banRate": 0.48,
+          "winRate": 46.27,
+          "pickRate": 7.89,
+          "banRate": 0.47,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 44.88,
-          "pickRate": 0.37,
-          "banRate": 0.27,
+          "winRate": 45.5,
+          "pickRate": 0.59,
+          "banRate": 0.06,
           "tier": "Trap"
         }
       },
@@ -16649,11 +18029,12 @@
         "irithel": 1.08
       },
       "timeCurve": {
-        "m6": 37.1,
-        "m10": 46.2,
-        "m14": 46.5,
-        "m18": 49.7
-      }
+        "m6": 45.7,
+        "m10": 50,
+        "m14": 48.6,
+        "m18": 50.9
+      },
+      "trend1dDelta": 0.2
     }
   ]
 }

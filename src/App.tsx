@@ -49,8 +49,11 @@ import {
   buildSimulatedSoloQLobby,
   getGlobalTurn,
 } from './utils/soloQueueEngine';
+import { resolveAutoSlotLanes } from './utils/predictionEngine';
+import type { QuickInputAction } from './utils/quickHeroParser';
 import { Header } from './components/Header';
 import { DraftPhaseBanner } from './components/DraftPhaseBanner';
+import { QuickDraftOmnibox } from './components/QuickDraftOmnibox';
 import { TeamColumn } from './components/TeamColumn';
 import { CenterAnalytics } from './components/CenterAnalytics';
 import { TacticalReport } from './components/TacticalReport';
@@ -195,6 +198,62 @@ export function App() {
   const [sharedSimState, setSharedSimState] =
     useState<InitialStrategySimState | null>(null);
   const [headerShareCopied, setHeaderShareCopied] = useState(false);
+
+  // 1-Click Undo Stack for fast on-site / live lobby drafting (Ctrl+Z supported!)
+  const [draftHistory, setDraftHistory] = useState<
+    {
+      blueSlots: DraftSlot[];
+      redSlots: DraftSlot[];
+      blueBans: (string | null)[];
+      redBans: (string | null)[];
+    }[]
+  >([]);
+
+  const pushDraftHistory = () => {
+    setDraftHistory((prev) => [
+      ...prev.slice(-19),
+      {
+        blueSlots: blueSlots.map((s) => ({ ...s })),
+        redSlots: redSlots.map((s) => ({ ...s })),
+        blueBans: [...blueBans],
+        redBans: [...redBans],
+      },
+    ]);
+  };
+
+  const handleUndoDraft = () => {
+    setDraftHistory((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setBlueSlots(last.blueSlots);
+      setRedSlots(last.redSlots);
+      setBlueBans(last.blueBans);
+      setRedBans(last.redBans);
+      setDeepCoach(null);
+      setDeepCoachNotice(null);
+      return prev.slice(0, -1);
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const t = e.target as HTMLElement | null;
+        if (
+          t &&
+          (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
+        ) {
+          return;
+        }
+        if (draftHistory.length > 0) {
+          e.preventDefault();
+          handleUndoDraft();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [draftHistory.length]);
 
   useEffect(() => {
     let mounted = true;
@@ -371,12 +430,29 @@ export function App() {
     setDeepCoachNotice(null);
   };
 
-  const handleChangeSlotLane = (side: TeamSide, index: number, newLane: Lane) => {
+  const handleChangeSlotLane = (
+    side: TeamSide,
+    index: number,
+    newLane: Lane | 'AUTO'
+  ) => {
     const targetSlots = side === 'blue' ? blueSlots : redSlots;
+    const oppSlots = side === 'blue' ? redSlots : blueSlots;
+
+    if (newLane === 'AUTO') {
+      const marked = targetSlots.map((slot, i) =>
+        i === index ? { ...slot, laneAuto: true } : slot
+      );
+      const resolved = resolveAutoSlotLanes(marked, heroMap, oppSlots, bracket);
+      if (side === 'blue') setBlueSlots(resolved);
+      else setRedSlots(resolved);
+      invalidateDeepCoach();
+      return;
+    }
+
     const currentLane = targetSlots[index]?.lane;
     const existingIdx = targetSlots.findIndex((s, i) => i !== index && s.lane === newLane);
     const nextSlots = targetSlots.map((slot, i) => {
-      if (i === index) return { ...slot, lane: newLane };
+      if (i === index) return { ...slot, lane: newLane, laneAuto: false };
       if (i === existingIdx && currentLane) return { ...slot, lane: currentLane };
       return slot;
     });
@@ -394,9 +470,21 @@ export function App() {
     invalidateDeepCoach();
   };
 
+  const handleAutoSolveEnemyLanes = () => {
+    const enemySide: TeamSide = mySide === 'blue' ? 'red' : 'blue';
+    const targetSlots = enemySide === 'blue' ? blueSlots : redSlots;
+    const oppSlots = enemySide === 'blue' ? redSlots : blueSlots;
+    const marked = targetSlots.map((s) => ({ ...s, laneAuto: true }));
+    const resolved = resolveAutoSlotLanes(marked, heroMap, oppSlots, bracket);
+    if (enemySide === 'blue') setBlueSlots(resolved);
+    else setRedSlots(resolved);
+    invalidateDeepCoach();
+  };
+
   const handleSelectHero = (heroId: string) => {
     if (!activeTarget) return;
     if (pickedHeroIds.has(heroId) || bannedHeroIds.has(heroId)) return;
+    pushDraftHistory();
 
     let nextBlueBans = blueBans;
     let nextRedBans = redBans;
@@ -474,6 +562,7 @@ export function App() {
     if (pickedHeroIds.has(heroId) && !(isReplacingOwnSlot && currentSlotHeroId === heroId)) {
       return;
     }
+    pushDraftHistory();
 
     let nextBlueSlots = blueSlots;
     let nextRedSlots = redSlots;
@@ -486,10 +575,21 @@ export function App() {
       }
     } else {
       const pickedHero = heroMap.get(heroId);
-      const applySlot = (prev: DraftSlot[]) => {
+      const isEnemyAssign = target.side !== mySide;
+      const applySlot = (prev: DraftSlot[], oppSlots: DraftSlot[]) => {
         const updated = prev.map((slot, i) =>
-          i === target.index ? { ...slot, heroId } : slot
+          i === target.index
+            ? {
+                ...slot,
+                heroId,
+                laneAuto: isEnemyAssign ? slot.laneAuto !== false : slot.laneAuto,
+              }
+            : slot
         );
+        // Auto-resolve unknown enemy lanes live via 120-permutation situational solver!
+        if (isEnemyAssign) {
+          return resolveAutoSlotLanes(updated, heroMap, oppSlots, bracket);
+        }
         // If assigning player's own pick and myLane is ALL (Flex), sync slot lane to hero primary lane
         if (isReplacingOwnSlot && myLane === 'ALL' && pickedHero) {
           const desiredLane = pickedHero.lanes[0];
@@ -507,10 +607,10 @@ export function App() {
       };
 
       if (target.side === 'blue') {
-        nextBlueSlots = applySlot(blueSlots);
+        nextBlueSlots = applySlot(blueSlots, redSlots);
         setBlueSlots(nextBlueSlots);
       } else {
-        nextRedSlots = applySlot(redSlots);
+        nextRedSlots = applySlot(redSlots, blueSlots);
         setRedSlots(nextRedSlots);
       }
     }
@@ -524,6 +624,118 @@ export function App() {
         findNextSoloTarget(mySide, myPickOrder, nextBlueSlots, nextRedSlots)
       );
     }
+  };
+
+  /**
+   * Blazing-Fast On-Site Omnibox Commit Handler (supports single OR multi-hero batch entry
+   * like "e hirara mino harith" or "b atlas freya masha", with automatic unknown-lane solving!).
+   */
+  const handleQuickCommit = (action: QuickInputAction, heroIds: string[]) => {
+    if (heroIds.length === 0) return;
+    pushDraftHistory();
+
+    let bSlots = blueSlots.map((s) => ({ ...s }));
+    let rSlots = redSlots.map((s) => ({ ...s }));
+    const bBans = [...blueBans];
+    const rBans = [...redBans];
+    const used = new Set<string>([...pickedHeroIds, ...bannedHeroIds]);
+
+    const enemySide: TeamSide = appMode === 'soloq' ? (mySide === 'blue' ? 'red' : 'blue') : 'red';
+    const allySideTarget: TeamSide = appMode === 'soloq' ? mySide : 'blue';
+
+    let enemyTouched = false;
+    let lastArenaTarget = activeTarget;
+
+    for (const heroId of heroIds) {
+      if (used.has(heroId) && action !== 'me') continue;
+
+      if (action === 'ban') {
+        const primaryBans = allySideTarget === 'blue' ? bBans : rBans;
+        const secondaryBans = allySideTarget === 'blue' ? rBans : bBans;
+        const idx1 = primaryBans.slice(0, activeBanCountPerSide).findIndex((b) => !b);
+        if (idx1 !== -1) {
+          primaryBans[idx1] = heroId;
+          used.add(heroId);
+        } else {
+          const idx2 = secondaryBans.slice(0, activeBanCountPerSide).findIndex((b) => !b);
+          if (idx2 !== -1) {
+            secondaryBans[idx2] = heroId;
+            used.add(heroId);
+          }
+        }
+      } else if (action === 'me') {
+        const myArr = mySide === 'blue' ? bSlots : rSlots;
+        const myIdx = myPickOrder - 1;
+        if (myArr[myIdx]) {
+          myArr[myIdx] = { ...myArr[myIdx], heroId, laneAuto: false };
+          used.add(heroId);
+        }
+      } else if (action === 'enemy') {
+        const arr = enemySide === 'blue' ? bSlots : rSlots;
+        const openIdx = arr.findIndex((s) => !s.heroId);
+        if (openIdx !== -1) {
+          arr[openIdx] = {
+            ...arr[openIdx],
+            heroId,
+            laneAuto: arr[openIdx].laneAuto !== false,
+          };
+          used.add(heroId);
+          enemyTouched = true;
+        }
+      } else if (action === 'ally') {
+        const arr = allySideTarget === 'blue' ? bSlots : rSlots;
+        const openIdx = arr.findIndex(
+          (s, i) => !s.heroId && !(appMode === 'soloq' && i === myPickOrder - 1)
+        );
+        if (openIdx !== -1) {
+          arr[openIdx] = { ...arr[openIdx], heroId };
+          used.add(heroId);
+        }
+      } else if (action === 'auto') {
+        // 5v5 Arena Active-Turn sequential fill
+        const step =
+          lastArenaTarget &&
+          !isStepFilled(lastArenaTarget, bBans, rBans, bSlots, rSlots)
+            ? lastArenaTarget
+            : draftSequence.find((st) => !isStepFilled(st, bBans, rBans, bSlots, rSlots));
+        if (!step) continue;
+        if (step.type === 'ban') {
+          if (step.side === 'blue') bBans[step.index] = heroId;
+          else rBans[step.index] = heroId;
+        } else {
+          if (step.side === 'blue') bSlots[step.index] = { ...bSlots[step.index], heroId };
+          else rSlots[step.index] = { ...rSlots[step.index], heroId };
+        }
+        used.add(heroId);
+        const nxt = draftSequence.find(
+          (st) => !isStepFilled(st, bBans, rBans, bSlots, rSlots)
+        );
+        lastArenaTarget = nxt
+          ? { type: nxt.type, side: nxt.side, index: nxt.index }
+          : null;
+      }
+    }
+
+    if (enemyTouched) {
+      if (enemySide === 'blue') {
+        bSlots = resolveAutoSlotLanes(bSlots, heroMap, rSlots, bracket);
+      } else {
+        rSlots = resolveAutoSlotLanes(rSlots, heroMap, bSlots, bracket);
+      }
+    }
+
+    setBlueSlots(bSlots);
+    setRedSlots(rSlots);
+    setBlueBans(bBans);
+    setRedBans(rBans);
+    if (appMode === 'arena' && action === 'auto') {
+      setActiveTarget(lastArenaTarget);
+    }
+    if (appMode === 'soloq') {
+      setSoloTarget(findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots));
+    }
+    setActivePresetLabel(null);
+    invalidateDeepCoach();
   };
 
   const handleSelectSlot = (target: ActiveTarget) => {
@@ -983,6 +1195,10 @@ export function App() {
               onClearPick={handleClearPick}
               onClearBan={handleClearBan}
               onChangeSlotLane={handleChangeSlotLane}
+              onAutoSolveEnemyLanes={handleAutoSolveEnemyLanes}
+              onQuickCommit={handleQuickCommit}
+              canUndo={draftHistory.length > 0}
+              onUndo={handleUndoDraft}
               onSimulateLobby={handleSimulateSoloLobby}
               onResetLobby={handleReset}
             />
@@ -1040,6 +1256,17 @@ export function App() {
               autoAdvance={autoAdvance}
               onToggleAutoAdvance={() => setAutoAdvance((v) => !v)}
               onSelectStep={handleSelectSlot}
+            />
+
+            {/* Blazing-Fast On-Site Draft Omnibox (Batch Shorthand + 1-Tap Patch 2.2.23 Hot Meta + Undo) */}
+            <QuickDraftOmnibox
+              mode="arena"
+              heroes={heroes}
+              bracket={bracket}
+              unavailableIds={new Set([...pickedHeroIds, ...bannedHeroIds])}
+              canUndo={draftHistory.length > 0}
+              onUndo={handleUndoDraft}
+              onQuickCommit={handleQuickCommit}
             />
 
             {/* Desktop 3-Column Esports Draft Arena (Blue | Center Analytics | Red) */}

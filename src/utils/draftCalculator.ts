@@ -57,16 +57,26 @@ export function getHeroMetaScore(
   assignedLane?: Lane
 ): number {
   const stats = hero.stats[bracket];
-  // Win rate mapped so 50% = 70, 55% = 95, 45% = 45, 41% = 25
-  const wrScore = clamp(70 + (stats.winRate - 50) * 5.0, 20, 100);
+  // Bayesian volume shrinkage: prevent tiny-sample (<4% presence) one-tricks from falsely beating
+  // 50-90% contested Patch 2.2.23 meta titans, while still rewarding high win rate + high contest!
+  const contest = stats.pickRate + stats.banRate;
+  const volumeWeight = Math.min(1, (stats.pickRate + stats.banRate * 0.6) / 18);
+  const shrunkWr = 50 + (stats.winRate - 50) * (0.48 + 0.52 * volumeWeight);
+
+  // Win rate mapped so 50% = 68, 55% = 94, 45% = 42, 41% = 22
+  const wrScore = clamp(68 + (shrunkWr - 50) * 5.2, 20, 100);
   const tierScore = TIER_BASE_SCORE[stats.tier];
-  // Presence bonus rewards contested meta staples without over-valuing trap picks
+  // Contest bonus rewards genuinely contested meta staples (pick% + ban%)
   const presenceBonus =
-    stats.winRate >= 48
-      ? clamp((stats.banRate * 0.55 + stats.pickRate * 0.45) * 0.14, 0, 8)
+    stats.winRate >= 47.5 || stats.banRate >= 35
+      ? clamp((stats.banRate * 0.55 + stats.pickRate * 0.45) * 0.16, 0, 10)
       : -4;
 
-  let combined = wrScore * 0.58 + tierScore * 0.42 + presenceBonus;
+  // Fresh Patch 2.2.23 1-day post-patch momentum micro-signal (clamped ±2 pts)
+  const trendAdj =
+    typeof hero.trend1dDelta === 'number' ? clamp(hero.trend1dDelta * 1.4, -2.0, 2.0) : 0;
+
+  let combined = wrScore * 0.54 + tierScore * 0.46 + presenceBonus + trendAdj + (contest >= 65 ? 2 : 0);
 
   if (assignedLane) {
     // Every hero CAN play every lane — scored smoothly via live MPL Tournament Flex & Kit Compatibility %!
@@ -1110,7 +1120,15 @@ export function getTopRecommendations(
     }
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
-    const trapPenalty = trap ? 28 : 0;
+    // Preserve authentic off-meta surgical counter-drafting! (e.g. Diggie/Lolita/Phoveus/Baxia/Franco/Esmeralda)
+    const isSurgicalOffMetaCounter =
+      countersMatched.length >= 1 &&
+      counterScore >= 72 &&
+      (candidate.stats[bracket].tier === 'B' || candidate.stats[bracket].tier === 'A' || trap);
+    const surgicalCounterLift = isSurgicalOffMetaCounter
+      ? clamp(Math.round((counterScore - 64) * 0.42), 4, 13)
+      : 0;
+    const trapPenalty = trap ? (isSurgicalOffMetaCounter ? 10 : 28) : 0;
     const laneFitAdjustment =
       laneCompat.compatibilityPct >= 86
         ? 2
@@ -1118,7 +1136,7 @@ export function getTopRecommendations(
           ? 0.5
           : -(84 - laneCompat.compatibilityPct) * 0.38;
     const totalScore = clamp(
-      Math.round(weighted + mastery.scoreDelta + laneFitAdjustment - trapPenalty),
+      Math.round(weighted + surgicalCounterLift + mastery.scoreDelta + laneFitAdjustment - trapPenalty),
       1,
       99
     );
@@ -1129,6 +1147,9 @@ export function getTopRecommendations(
     const reasons: string[] = [];
     if (mastery.badgeText) {
       reasons.push(mastery.badgeText);
+    }
+    if (isSurgicalOffMetaCounter && candidate.stats[bracket].tier === 'B') {
+      reasons.push(`Off-Meta Counter vs ${countersMatched[0]}`);
     }
     if (laneCompat.isTournamentFlex && !candidate.lanes.includes(targetLane)) {
       reasons.push(`Pro Flex ${laneCompat.compatibilityPct}% ${targetLane}`);
