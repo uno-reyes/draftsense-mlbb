@@ -1,5 +1,6 @@
 import type {
   AmbushBushZone,
+  AutonomousHappening,
   ClashParticipant,
   ClashSimulationResult,
   CreepCampState,
@@ -23,6 +24,7 @@ import type {
   WhatIfWaypoint,
 } from '../types/draft';
 import { clamp } from './draftCalculator';
+import { estimateHeroMovementProfile } from './movementSpeed';
 
 export const MAX_MATCH_TIME_SEC = 1080; // 18:00 full match simulation
 
@@ -59,25 +61,25 @@ export const ENEMY_MENTALITY_META: {
     label: 'Aggressive / Pick-Off Hunters',
     shortLabel: 'Aggressive',
     description:
-      'High kill-hunger: immediately collapses 3–4 heroes whenever your hero is spotted out of position.',
+      'High kill-hunger: immediately collapses 3–4 heroes whenever enemies are spotted out of position.',
   },
   {
     id: 'objective',
     label: 'Pro Macro / Objective-First',
     shortLabel: 'Objective Pro',
     description:
-      'Disciplined MPL mentality: refuses bait chases and trades opposite-side Turtle, Lord, or Towers immediately.',
+      'Disciplined MPL mentality: refuses bait chases and trades opposite-side Turtle, Lord, Buffs, or Towers immediately.',
   },
   {
     id: 'defensive',
     label: 'Defensive / Scaling Hold',
     shortLabel: 'Defensive Scale',
     description:
-      'Risk-averse: hugs turrets, retreats if outnumbered, and only punishes deep dives near base/towers.',
+      'Risk-averse: hugs turrets, disengages when outnumbered, and punishes deep dives near base/towers.',
   },
 ];
 
-// All 18 authentic Land of Dawn neutral camps & objectives
+// All 18 authentic Land of Dawn neutral camps & objectives (exact MLBB quadrant layout!)
 interface CreepDefinition {
   id: string;
   name: string;
@@ -94,28 +96,32 @@ interface CreepDefinition {
   activeUntil?: number;
 }
 
-const CREEP_DEFINITIONS: CreepDefinition[] = [
-  // Blue Jungle (Bottom-Left)
-  { id: 'blue_purple', name: 'Blue Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', side: 'blue', x: 325, y: 605, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 58, goldValue: 118, expValue: 260 },
-  { id: 'blue_orange', name: 'Blue Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', side: 'blue', x: 465, y: 765, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 55, goldValue: 118, expValue: 260 },
-  { id: 'blue_beetle', name: 'Blue Fire Beetle (Top Camp)', shortLabel: 'Beetle', kind: 'jungle', side: 'blue', x: 245, y: 510, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 42, goldValue: 74, expValue: 165 },
-  { id: 'blue_lizard', name: 'Blue Scaled Lizard', shortLabel: 'Lizard', kind: 'jungle', side: 'blue', x: 365, y: 705, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 44, goldValue: 76, expValue: 170 },
-  { id: 'blue_crammer', name: 'Blue Crammer (Bot Camp)', shortLabel: 'Crammer', kind: 'jungle', side: 'blue', x: 545, y: 815, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 82, expValue: 175 },
-  { id: 'blue_golem', name: 'Blue Lava Golem', shortLabel: 'Golem', kind: 'jungle', side: 'blue', x: 235, y: 685, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 78, expValue: 170 },
+export const CREEP_DEFINITIONS: CreepDefinition[] = [
+  // Blue Jungle — Purple Buff Quadrant (Top-Left of Mid Lane: x + y < 1000)
+  { id: 'blue_purple', name: 'Blue Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', side: 'blue', x: 325, y: 585, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 58, goldValue: 118, expValue: 260 },
+  { id: 'blue_lizard', name: 'Blue Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', side: 'blue', x: 225, y: 515, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 44, goldValue: 76, expValue: 170 },
+  { id: 'blue_rockursa', name: 'Blue Rockursa (Lava Golem / Bear)', shortLabel: 'Rockursa', kind: 'jungle', side: 'blue', x: 375, y: 485, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 80, expValue: 175 },
 
-  // Red Jungle (Top-Right)
-  { id: 'red_purple', name: 'Red Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', side: 'red', x: 675, y: 395, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 58, goldValue: 118, expValue: 260 },
-  { id: 'red_orange', name: 'Red Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', side: 'red', x: 535, y: 235, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 55, goldValue: 118, expValue: 260 },
-  { id: 'red_beetle', name: 'Red Fire Beetle', shortLabel: 'Beetle', kind: 'jungle', side: 'red', x: 755, y: 490, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 42, goldValue: 74, expValue: 165 },
-  { id: 'red_lizard', name: 'Red Scaled Lizard', shortLabel: 'Lizard', kind: 'jungle', side: 'red', x: 635, y: 295, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 44, goldValue: 76, expValue: 170 },
-  { id: 'red_crammer', name: 'Red Crammer', shortLabel: 'Crammer', kind: 'jungle', side: 'red', x: 455, y: 185, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 82, expValue: 175 },
-  { id: 'red_golem', name: 'Red Lava Golem', shortLabel: 'Golem', kind: 'jungle', side: 'red', x: 765, y: 315, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 38, goldValue: 78, expValue: 170 },
+  // Blue Jungle — Orange Buff Quadrant (Bot-Right of Mid Lane: x + y > 1000)
+  { id: 'blue_orange', name: 'Blue Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', side: 'blue', x: 475, y: 760, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 55, goldValue: 118, expValue: 260 },
+  { id: 'blue_beetle', name: 'Blue Fire Beetle (Ricky · Heal Camp)', shortLabel: 'Beetle', kind: 'jungle', side: 'blue', x: 400, y: 685, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 42, goldValue: 74, expValue: 165 },
+  { id: 'blue_crammer', name: 'Blue Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', side: 'blue', x: 565, y: 820, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 86, expValue: 185 },
+
+  // Red Jungle — Purple Buff Quadrant (Exact Mirror, Bot-Right of Mid Lane: x + y > 1000)
+  { id: 'red_purple', name: 'Red Purple Buff (Thunder Fenrir)', shortLabel: 'P-Buff', kind: 'purple_buff', side: 'red', x: 675, y: 415, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 58, goldValue: 118, expValue: 260 },
+  { id: 'red_lizard', name: 'Red Horned Lizard (Scaled Lizard)', shortLabel: 'Lizard', kind: 'jungle', side: 'red', x: 775, y: 485, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 44, goldValue: 76, expValue: 170 },
+  { id: 'red_rockursa', name: 'Red Rockursa (Lava Golem / Bear)', shortLabel: 'Rockursa', kind: 'jungle', side: 'red', x: 625, y: 515, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 80, expValue: 175 },
+
+  // Red Jungle — Orange Buff Quadrant (Exact Mirror, Top-Left of Mid Lane: x + y < 1000)
+  { id: 'red_orange', name: 'Red Orange Buff (Molten Fiend)', shortLabel: 'O-Buff', kind: 'orange_buff', side: 'red', x: 525, y: 240, firstSpawn: 20, respawnCycle: 90, clearWindowSec: 55, goldValue: 118, expValue: 260 },
+  { id: 'red_beetle', name: 'Red Fire Beetle (Ricky · Heal Camp)', shortLabel: 'Beetle', kind: 'jungle', side: 'red', x: 600, y: 315, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 42, goldValue: 74, expValue: 165 },
+  { id: 'red_crammer', name: 'Red Crammer (+Mini Crammer)', shortLabel: 'Crammer', kind: 'jungle', side: 'red', x: 435, y: 180, firstSpawn: 25, respawnCycle: 75, clearWindowSec: 40, goldValue: 86, expValue: 185 },
 
   // River & Sidelane Neutral Creeps
-  { id: 'litho_top', name: 'Top River Lithowanderer', shortLabel: 'Litho', kind: 'litho', side: 'neutral', x: 425, y: 425, firstSpawn: 45, respawnCycle: 120, clearWindowSec: 85, goldValue: 68, expValue: 140 },
-  { id: 'litho_bot', name: 'Bot River Lithowanderer', shortLabel: 'Litho', kind: 'litho', side: 'neutral', x: 575, y: 575, firstSpawn: 45, respawnCycle: 120, clearWindowSec: 85, goldValue: 68, expValue: 140 },
-  { id: 'crab_exp', name: 'EXP Lane Scavenger Crab', shortLabel: 'Crab', kind: 'crab', side: 'neutral', x: 165, y: 160, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 35, goldValue: 85, expValue: 120 },
-  { id: 'crab_gold', name: 'Gold Lane Scavenger Crab', shortLabel: 'Gold Crab', kind: 'crab', side: 'neutral', x: 835, y: 840, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 35, goldValue: 135, expValue: 110 },
+  { id: 'litho_top', name: 'Lithowanderer (Turtle River · Walkie Grass)', shortLabel: 'Litho', kind: 'litho', side: 'neutral', x: 425, y: 425, firstSpawn: 43, respawnCycle: 120, clearWindowSec: 85, goldValue: 68, expValue: 140 },
+  { id: 'litho_bot', name: 'Lithowanderer (Bot River Alt Spawn)', shortLabel: 'Litho-B', kind: 'litho', side: 'neutral', x: 575, y: 575, firstSpawn: 103, respawnCycle: 120, clearWindowSec: 85, goldValue: 68, expValue: 140 },
+  { id: 'crab_exp', name: 'EXP Lane Scavenger Crab', shortLabel: 'EXP Crab', kind: 'crab', side: 'neutral', x: 155, y: 155, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 35, goldValue: 85, expValue: 125 },
+  { id: 'crab_gold', name: 'Gold Lane Scavenger Crab', shortLabel: 'Gold Crab', kind: 'crab', side: 'neutral', x: 845, y: 845, firstSpawn: 45, respawnCycle: 65, clearWindowSec: 35, goldValue: 138, expValue: 110 },
 
   // Major Epic Objectives
   { id: 'turtle', name: 'Turtle / Healing Turtle', shortLabel: 'Turtle', kind: 'turtle', side: 'neutral', x: 340, y: 340, firstSpawn: 120, respawnCycle: 120, clearWindowSec: 75, goldValue: 240, expValue: 380, activeUntil: 479 },
@@ -160,11 +166,10 @@ interface TurretDef {
   label: string;
   x: number;
   y: number;
-  baseFallSec: number; // nominal fall time for the losing side
+  baseFallSec: number;
 }
 
 const TURRET_DEFINITIONS: TurretDef[] = [
-  // Blue turrets (Bottom-Left)
   { id: 'b-exp-1', side: 'blue', lane: 'EXP', tier: 1, label: 'T1', x: 115, y: 330, baseFallSec: 440 },
   { id: 'b-exp-2', side: 'blue', lane: 'EXP', tier: 2, label: 'T2', x: 115, y: 520, baseFallSec: 760 },
   { id: 'b-exp-3', side: 'blue', lane: 'EXP', tier: 3, label: 'IN', x: 115, y: 700, baseFallSec: 995 },
@@ -175,7 +180,6 @@ const TURRET_DEFINITIONS: TurretDef[] = [
   { id: 'b-gold-2', side: 'blue', lane: 'Gold', tier: 2, label: 'B2', x: 480, y: 885, baseFallSec: 730 },
   { id: 'b-gold-3', side: 'blue', lane: 'Gold', tier: 3, label: 'BI', x: 300, y: 885, baseFallSec: 985 },
 
-  // Red turrets (Top-Right)
   { id: 'r-exp-1', side: 'red', lane: 'EXP', tier: 1, label: 'T1', x: 330, y: 115, baseFallSec: 440 },
   { id: 'r-exp-2', side: 'red', lane: 'EXP', tier: 2, label: 'T2', x: 520, y: 115, baseFallSec: 760 },
   { id: 'r-exp-3', side: 'red', lane: 'EXP', tier: 3, label: 'IN', x: 700, y: 115, baseFallSec: 995 },
@@ -226,6 +230,24 @@ const OBJECTIVE_SECURE_IDS = new Set([
   'joy',
   'alpha',
   'julian',
+  'hirara',
+]);
+
+const SPLIT_PUSH_IDS = new Set([
+  'zilong',
+  'sun',
+  'argus',
+  'masha',
+  'moskov',
+  'bane',
+  'benedetta',
+  'claude',
+  'hayabusa',
+  'ling',
+  'fanny',
+  'natalia',
+  'popol_and_kupa',
+  'cici',
 ]);
 
 export function formatMatchClock(timeSec: number): string {
@@ -384,16 +406,31 @@ function getBranchPosAtTime(
   return { x: last.x, y: last.y };
 }
 
+function moveTowardPoint(
+  origin: MapCoordinate,
+  target: MapCoordinate,
+  maxDistance: number
+): MapCoordinate {
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) return { x: origin.x, y: origin.y };
+  const step = Math.min(dist, maxDistance);
+  return {
+    x: Math.round(clamp(origin.x + (dx / dist) * step, 58, 942)),
+    y: Math.round(clamp(origin.y + (dy / dist) * step, 58, 942)),
+  };
+}
+
 function computeTurretStates(
   timeSec: number,
   blueWinProb: number,
   allySide: TeamSide,
   turretStance: TurretStance
 ): TurretState[] {
-  const blueAdv = (blueWinProb - 50) / 50; // -1..+1
+  const blueAdv = (blueWinProb - 50) / 50;
 
   return TURRET_DEFINITIONS.map((def) => {
-    // Disadvantaged team loses outer turrets slightly earlier; defensive stance delays allied tower loss
     const sideAdv = def.side === 'blue' ? blueAdv : -blueAdv;
     const stanceShift =
       def.side === allySide
@@ -404,7 +441,6 @@ function computeTurretStates(
           ? -55
           : 35;
 
-    // Even in close games, Tier 1 turrets fall mid-game; Tier 2/Inhib mostly fall on losing side
     const fallTime = def.baseFallSec + sideAdv * 185 + stanceShift;
     const damageStart = Math.max(120, fallTime - 210);
 
@@ -666,6 +702,489 @@ function isPointInBush(pt: MapCoordinate, mapVariant: MapVariantId): boolean {
   );
 }
 
+function isHeroSpottedBySide(params: {
+  target: SimHeroState;
+  observerSide: TeamSide;
+  heroes: SimHeroState[];
+  turrets: TurretState[];
+  minions: MinionDot[];
+  mapVariant: MapVariantId;
+}): { spotted: boolean; spottedBy: string[]; inBush: boolean } {
+  const { target, observerSide, heroes, turrets, minions, mapVariant } = params;
+  const inBush = isPointInBush({ x: target.x, y: target.y }, mapVariant);
+  const spottedBy: string[] = [];
+
+  for (const obs of heroes) {
+    if (obs.side !== observerSide) continue;
+    const dist = Math.hypot(obs.x - target.x, obs.y - target.y);
+    const effectiveSight = inBush
+      ? obs.hero && VISION_HERO_IDS.has(obs.hero.id)
+        ? 125
+        : 58
+      : obs.sightRadius;
+    if (dist <= effectiveSight) {
+      spottedBy.push(obs.hero ? obs.hero.name : `${obs.side} ${obs.lane}`);
+    }
+  }
+
+  const obsTurrets = turrets.filter((tr) => tr.side === observerSide && tr.standing);
+  const obsBase = observerSide === 'blue' ? { x: 108, y: 895 } : { x: 892, y: 105 };
+
+  if (
+    obsTurrets.some((tr) => Math.hypot(tr.x - target.x, tr.y - target.y) <= 108) ||
+    Math.hypot(obsBase.x - target.x, obsBase.y - target.y) <= 145
+  ) {
+    spottedBy.push('Turret');
+  }
+
+  if (
+    !inBush &&
+    minions.some(
+      (m) =>
+        m.side === observerSide &&
+        Math.hypot(m.x - target.x, m.y - target.y) <= 78
+    )
+  ) {
+    spottedBy.push('Minion Wave');
+  }
+
+  if (
+    mapVariant === 'healing_turtle' &&
+    (Math.hypot(target.x - 440, target.y - 440) <= 75 ||
+      Math.hypot(target.x - 560, target.y - 560) <= 75)
+  ) {
+    spottedBy.push('Revealing Wisp');
+  }
+
+  return { spotted: spottedBy.length > 0, spottedBy, inBush };
+}
+
+/**
+ * Highest-Probability Autonomous What-If Happenings Engine!
+ * Whenever 1 or more heroes are manually positioned/controlled (via What-If branches
+ * or dragging), EVERY uncontrolled hero evaluates candidate MLBB actions based on:
+ * - Their hero kit, role, tags, level/ult spike, and estimated movement speed (MS)
+ * - What is happening on the map (spotted overextensions, alive objectives, exposed buffs/turrets)
+ * - Fog-of-War vision (only reacts to opposing moves they actually see, or cautious bush check)
+ * - Enemy Mentality profile
+ * Then smoothly shifts each autonomous hero along their highest-probability play!
+ */
+function applyAutonomousWhatIfHappenings(params: {
+  heroes: SimHeroState[];
+  controlledKeys: Set<string>;
+  creeps: CreepCampState[];
+  turrets: TurretState[];
+  minions: MinionDot[];
+  allySide: TeamSide;
+  mapVariant: MapVariantId;
+  enemyMentality: EnemyMentality;
+}): AutonomousHappening[] {
+  const {
+    heroes,
+    controlledKeys,
+    creeps,
+    turrets,
+    minions,
+    allySide,
+    mapVariant,
+    enemyMentality,
+  } = params;
+
+  if (controlledKeys.size === 0) return [];
+
+  const controlledHeroes = heroes.filter((h) => controlledKeys.has(h.key));
+  const activeObj = creeps.find(
+    (c) => (c.kind === 'turtle' || c.kind === 'lord') && (c.alive || (c.respawnInSec > 0 && c.respawnInSec <= 18))
+  );
+  const bushes = getMapBushes(mapVariant);
+
+  // Precompute whether each controlled hero is spotted by the opposing side
+  const spottedMap = new Map<string, { spotted: boolean; inBush: boolean }>();
+  for (const ch of controlledHeroes) {
+    const oppSide: TeamSide = ch.side === 'blue' ? 'red' : 'blue';
+    const vis = isHeroSpottedBySide({
+      target: ch,
+      observerSide: oppSide,
+      heroes,
+      turrets,
+      minions,
+      mapVariant,
+    });
+    spottedMap.set(ch.key, { spotted: vis.spotted, inBush: vis.inBush });
+  }
+
+  const happenings: AutonomousHappening[] = [];
+
+  interface CandidateDecision {
+    score: number;
+    actionCode: string;
+    actionLabel: string;
+    target: MapCoordinate;
+    moveSecBudget: number;
+    reason: string;
+  }
+
+  // Evaluate each UNCONTROLLED hero's highest-probability real MLBB response
+  for (const agent of heroes) {
+    if (controlledKeys.has(agent.key)) continue;
+
+    const isEnemyToUser = agent.side !== allySide;
+    const oppSide: TeamSide = agent.side === 'blue' ? 'red' : 'blue';
+    const agentName = agent.hero ? agent.hero.name : `${agent.side} ${agent.lane}`;
+    const speed = agent.movement.mapUnitsPerSec;
+    const maxReach = speed * 7.5 + (agent.movement.globalReach ? 320 : 0);
+
+    const aggroMult = isEnemyToUser
+      ? enemyMentality === 'aggressive'
+        ? 1.24
+        : enemyMentality === 'balanced'
+          ? 1.0
+          : enemyMentality === 'objective'
+            ? 0.86
+            : 0.68
+      : 1.04;
+
+    const myStandingTurrets = turrets.filter((tr) => tr.side === agent.side && tr.standing);
+    const enemyStandingTurrets = turrets.filter((tr) => tr.side === oppSide && tr.standing);
+    const controlledOpponents = controlledHeroes.filter((c) => c.side === oppSide);
+    const controlledAllies = controlledHeroes.filter((c) => c.side === agent.side);
+
+    const candidates: CandidateDecision[] = [];
+
+    // 1. INTERCEPT / COLLAPSE GANK on a SPOTTED controlled opponent
+    for (const opp of controlledOpponents) {
+      const oppVis = spottedMap.get(opp.key);
+      const dist = Math.hypot(opp.x - agent.x, opp.y - agent.y);
+      if (oppVis?.spotted && dist <= maxReach) {
+        const oppIsSquishy = !opp.hero || opp.hero.attributes.frontline < 55;
+        const isHunter =
+          agent.lane === 'Jungle' ||
+          agent.lane === 'Roam' ||
+          agent.lane === 'Mid' ||
+          Boolean(
+            agent.hero &&
+              (agent.hero.roles.includes('Assassin') ||
+                agent.hero.tags.includes('Pick-Off') ||
+                agent.hero.tags.includes('Hard-Engage'))
+          );
+        const alliesNearTarget = heroes.filter(
+          (h) => h.side === agent.side && Math.hypot(h.x - opp.x, h.y - opp.y) <= 270
+        ).length;
+        const enemiesNearTarget = heroes.filter(
+          (h) => h.side === oppSide && Math.hypot(h.x - opp.x, h.y - opp.y) <= 240
+        ).length;
+
+        const base =
+          50 +
+          clamp((1 - dist / Math.max(200, maxReach)) * 28, 4, 28) +
+          (isHunter ? 14 : -4) +
+          (oppIsSquishy && agent.hero?.roles.includes('Assassin') ? 12 : 0) +
+          (alliesNearTarget >= enemiesNearTarget ? 10 : -14) +
+          (agent.level >= 4 ? 6 : -8) +
+          (agent.movement.globalReach ? 10 : 0);
+
+        const targetName = opp.hero ? opp.hero.name : opp.lane;
+        const actionCode = agent.movement.globalReach && dist > 310 ? 'GLOBAL' : 'INTERCEPT';
+        candidates.push({
+          score: base * aggroMult,
+          actionCode,
+          actionLabel:
+            actionCode === 'GLOBAL'
+              ? `Global Rotate onto ${targetName}`
+              : `Intercept / Collapse ${targetName}`,
+          target: { x: opp.x, y: opp.y },
+          moveSecBudget: agent.movement.globalReach ? 3.8 : 2.9,
+          reason: `${targetName} spotted within ${Math.round(dist / speed)}s (${agent.movement.effectiveMs} MS · ${agent.movement.kitNote})`,
+        });
+      }
+    }
+
+    // 2. DEFEND THREATENED ALLIED TURRET if a spotted opponent is pressuring it
+    for (const opp of controlledOpponents) {
+      const oppVis = spottedMap.get(opp.key);
+      if (!oppVis?.spotted) continue;
+      const threatenedTurret = myStandingTurrets.find(
+        (tr) => Math.hypot(tr.x - opp.x, tr.y - opp.y) <= 185
+      );
+      if (threatenedTurret) {
+        const dist = Math.hypot(threatenedTurret.x - agent.x, threatenedTurret.y - agent.y);
+        if (dist <= maxReach + 90) {
+          const isWaveClear =
+            agent.lane === 'Mid' ||
+            agent.lane === 'Gold' ||
+            agent.lane === 'EXP';
+          const score =
+            (62 +
+              (isWaveClear ? 16 : 2) +
+              clamp((1 - dist / 460) * 20, 0, 20) +
+              (isEnemyToUser && enemyMentality === 'defensive' ? 14 : 0)) *
+            (threatenedTurret.hpPct < 55 ? 1.12 : 1.0);
+          candidates.push({
+            score,
+            actionCode: 'DEFEND',
+            actionLabel: `Defend ${threatenedTurret.lane} ${threatenedTurret.label}`,
+            target: { x: threatenedTurret.x, y: threatenedTurret.y },
+            moveSecBudget: 3.1,
+            reason: `Protecting ${threatenedTurret.lane} turret (${threatenedTurret.hpPct}% HP) against ${opp.hero?.name ?? opp.lane}`,
+          });
+        }
+      }
+    }
+
+    // 3. COUNTER-INVADE UNGUARDED ENEMY BUFF when opposing Jungler shows cross-map!
+    if (
+      agent.lane === 'Jungle' ||
+      (agent.hero && (agent.hero.roles.includes('Assassin') || agent.hero.id === 'hilda'))
+    ) {
+      const oppJungler = heroes.find((h) => h.side === oppSide && h.lane === 'Jungle');
+      const oppBuffs = creeps.filter(
+        (c) =>
+          c.side === oppSide &&
+          c.alive &&
+          (c.kind === 'purple_buff' || c.kind === 'orange_buff')
+      );
+      for (const buff of oppBuffs) {
+        const junglerFar =
+          oppJungler && Math.hypot(oppJungler.x - buff.x, oppJungler.y - buff.y) >= 310;
+        const dist = Math.hypot(buff.x - agent.x, buff.y - agent.y);
+        if (junglerFar && dist <= maxReach) {
+          const objMentalityBoost =
+            isEnemyToUser && enemyMentality === 'objective' ? 18 : 6;
+          candidates.push({
+            score:
+              62 +
+              objMentalityBoost +
+              (agent.lane === 'Jungle' ? 14 : 4) +
+              clamp((1 - dist / 420) * 16, 0, 16),
+            actionCode: 'INVADE',
+            actionLabel: `Counter-Invade ${buff.shortLabel}`,
+            target: { x: buff.x, y: buff.y },
+            moveSecBudget: 3.2,
+            reason: `${oppJungler?.hero?.name ?? 'Enemy Jungler'} showed cross-map — stealing live ${buff.shortLabel}`,
+          });
+        }
+      }
+    }
+
+    // 4. CROSS-MAP TURRET SPLIT-PUSH when enemy stacks away from open lane!
+    const isSplitCapable =
+      agent.lane === 'EXP' ||
+      agent.lane === 'Gold' ||
+      Boolean(
+        agent.hero &&
+          (agent.hero.tags.includes('Split-Push') ||
+            SPLIT_PUSH_IDS.has(agent.hero.id) ||
+            agent.hero.roles.includes('Marksman'))
+      );
+    if (isSplitCapable && enemyStandingTurrets.length > 0) {
+      // Pick closest standing enemy turret in agent's lane (or nearest open side turret)
+      const laneTurret =
+        enemyStandingTurrets.find((tr) => tr.lane === agent.lane) ??
+        enemyStandingTurrets
+          .filter((tr) => tr.lane !== 'Mid')
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - agent.x, a.y - agent.y) -
+              Math.hypot(b.x - agent.x, b.y - agent.y)
+          )[0];
+
+      if (laneTurret) {
+        const enemiesDefendingIt = heroes.filter(
+          (h) => h.side === oppSide && Math.hypot(h.x - laneTurret.x, h.y - laneTurret.y) <= 230
+        ).length;
+        const dist = Math.hypot(laneTurret.x - agent.x, laneTurret.y - agent.y);
+        if (enemiesDefendingIt === 0 && dist <= maxReach + 120) {
+          const splitTrait =
+            agent.hero &&
+            (agent.hero.tags.includes('Split-Push') || SPLIT_PUSH_IDS.has(agent.hero.id))
+              ? 18
+              : 6;
+          const objMentalityBoost =
+            isEnemyToUser && enemyMentality === 'objective' ? 16 : 6;
+          candidates.push({
+            score:
+              56 +
+              splitTrait +
+              objMentalityBoost +
+              clamp((1 - dist / 460) * 16, 0, 16),
+            actionCode: 'SPLIT-PUSH',
+            actionLabel: `Cross-Map Push ${laneTurret.lane} ${laneTurret.label}`,
+            target: { x: laneTurret.x, y: laneTurret.y },
+            moveSecBudget: 3.1,
+            reason: `Zero defenders near enemy ${laneTurret.lane} ${laneTurret.label} — trading turret plates/gold`,
+          });
+        }
+      }
+    }
+
+    // 5. PEEL / BACKUP FOR AN ALLIED CONTROLLED HERO IN DANGER
+    for (const allyCtrl of controlledAllies) {
+      const dist = Math.hypot(allyCtrl.x - agent.x, allyCtrl.y - agent.y);
+      const enemiesNearAlly = heroes.filter(
+        (h) => h.side === oppSide && Math.hypot(h.x - allyCtrl.x, h.y - allyCtrl.y) <= 290
+      ).length;
+      if (enemiesNearAlly >= 1 && dist <= maxReach) {
+        const isPeelRole =
+          agent.lane === 'Roam' ||
+          agent.lane === 'Mid' ||
+          Boolean(
+            agent.hero &&
+              (agent.hero.tags.includes('Healer') ||
+                agent.hero.tags.includes('Cleanse') ||
+                agent.hero.tags.includes('Shield-Sustain'))
+          );
+        const allyName = allyCtrl.hero ? allyCtrl.hero.name : allyCtrl.lane;
+        const score =
+          56 +
+          (isPeelRole ? 20 : 6) +
+          enemiesNearAlly * 7 +
+          (agent.movement.globalReach ? 14 : 0) +
+          clamp((1 - dist / maxReach) * 18, 0, 18);
+        candidates.push({
+          score,
+          actionCode: agent.hero?.tags.includes('Healer') ? 'HEAL/PEEL' : 'BACKUP',
+          actionLabel: `Rotate Backup for ${allyName}`,
+          target: { x: allyCtrl.x, y: allyCtrl.y },
+          moveSecBudget: agent.movement.globalReach ? 3.8 : 2.9,
+          reason: `${allyName} facing ${enemiesNearAlly} nearby enemies — ${agentName} arrives in ${Math.max(1, Math.round(dist / speed))}s`,
+        });
+      }
+    }
+
+    // 6. CONTEST / SECURE ACTIVE TURTLE OR LORD
+    if (activeObj) {
+      const dist = Math.hypot(activeObj.x - agent.x, activeObj.y - agent.y);
+      if (dist <= maxReach + 80) {
+        const isObjPriority =
+          agent.lane === 'Jungle' ||
+          agent.lane === 'Roam' ||
+          agent.lane === 'EXP' ||
+          Boolean(agent.hero?.tags.includes('Objective-Secure'));
+        const score =
+          50 +
+          (isObjPriority ? 18 : 2) +
+          (isEnemyToUser && enemyMentality === 'objective' ? 18 : 6) +
+          clamp((1 - dist / 430) * 18, 0, 18);
+        candidates.push({
+          score,
+          actionCode: 'OBJECTIVE',
+          actionLabel: `Zone & Secure ${activeObj.shortLabel}`,
+          target: { x: activeObj.x, y: activeObj.y },
+          moveSecBudget: 2.8,
+          reason: `${activeObj.shortLabel} active — ${agent.lane} rotating to lock pit control`,
+        });
+      }
+    }
+
+    // 7. BUSH AMBUSH / ZONE TRAP when opposing controlled hero is UNSEEN in fog nearby
+    const unseenNearbyOpp = controlledOpponents.find((opp) => {
+      const vis = spottedMap.get(opp.key);
+      return !vis?.spotted && Math.hypot(opp.x - agent.x, opp.y - agent.y) <= 280;
+    });
+    if (
+      unseenNearbyOpp &&
+      (agent.lane === 'Roam' ||
+        agent.lane === 'Mid' ||
+        agent.hero?.tags.includes('Pick-Off') ||
+        agent.hero?.tags.includes('Hard-Engage'))
+    ) {
+      const nearestBush = bushes
+        .slice()
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - agent.x, a.y - agent.y) -
+            Math.hypot(b.x - agent.x, b.y - agent.y)
+        )[0];
+      if (nearestBush && Math.hypot(nearestBush.x - agent.x, nearestBush.y - agent.y) <= 185) {
+        const dgBonus = mapVariant === 'dangerous_grass' ? 12 : 0;
+        candidates.push({
+          score: 54 + dgBonus + (isEnemyToUser && enemyMentality === 'aggressive' ? 10 : 0),
+          actionCode: 'AMBUSH',
+          actionLabel: `Check / Trap ${nearestBush.label}`,
+          target: { x: nearestBush.x, y: nearestBush.y },
+          moveSecBudget: 2.2,
+          reason: `Missing enemy pressure — ${agentName} anchoring ${nearestBush.label} for vision/pick-off`,
+        });
+      }
+    }
+
+    // 8. TACTICAL DISENGAGE if locally outnumbered (prevents suicidal AI!)
+    const localEnemies = heroes.filter(
+      (h) => h.side === oppSide && Math.hypot(h.x - agent.x, h.y - agent.y) <= 210
+    ).length;
+    const localAllies = heroes.filter(
+      (h) =>
+        h.side === agent.side &&
+        h.key !== agent.key &&
+        Math.hypot(h.x - agent.x, h.y - agent.y) <= 230
+    ).length;
+    if (localEnemies >= localAllies + 2 && myStandingTurrets.length > 0) {
+      const safeTurret = myStandingTurrets
+        .slice()
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - agent.x, a.y - agent.y) -
+            Math.hypot(b.x - agent.x, b.y - agent.y)
+        )[0];
+      const defBoost = isEnemyToUser && enemyMentality === 'defensive' ? 18 : 8;
+      candidates.push({
+        score: 68 + defBoost + (agent.hero && agent.hero.attributes.frontline < 50 ? 12 : 0),
+        actionCode: 'DISENGAGE',
+        actionLabel: `Kite Back to ${safeTurret.lane} ${safeTurret.label}`,
+        target: { x: safeTurret.x, y: safeTurret.y },
+        moveSecBudget: 2.6,
+        reason: `Outnumbered ${localAllies + 1}v${localEnemies} — retreating to turret safety`,
+      });
+    }
+
+    if (candidates.length === 0) continue;
+
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0];
+    if (best.score < 56) continue;
+
+    // Soft-compress scores above 72 so high-priority plays differentiate cleanly (e.g. 94% vs 86% vs 77%) instead of saturating at 96%
+    const rawScore = best.score;
+    const compressed =
+      rawScore <= 72 ? rawScore : 72 + 24 * (1 - Math.exp(-(rawScore - 72) / 28));
+    const prob = clamp(Math.round(compressed), 46, 95);
+    const origPos = { x: agent.x, y: agent.y };
+    const distToTarget = Math.hypot(best.target.x - origPos.x, best.target.y - origPos.y);
+    const maxStep = speed * best.moveSecBudget * (best.actionCode === 'GLOBAL' ? 1.5 : 0.72);
+    const nextPos = moveTowardPoint(origPos, best.target, maxStep);
+    const etaSec = Number(
+      clamp(distToTarget / Math.max(36, speed), 0.5, 14).toFixed(1)
+    );
+
+    // Actually adjust the hero's simulated position AND trajectory toward their highest-chance move!
+    agent.from = origPos;
+    agent.x = nextPos.x;
+    agent.y = nextPos.y;
+    agent.to = moveTowardPoint(origPos, best.target, Math.min(distToTarget, maxStep * 1.45));
+    agent.waypoint = undefined;
+    agent.isAutonomousAdjusted = true;
+    agent.reactionProb = prob;
+    agent.reactionTag = `${prob}% ${best.actionCode}`;
+    agent.reactionReason = best.reason;
+    agent.actionLabel = best.actionLabel;
+
+    happenings.push({
+      heroKey: agent.key,
+      heroName: agentName,
+      side: agent.side,
+      lane: agent.lane,
+      probability: prob,
+      actionCode: best.actionCode,
+      actionLabel: best.actionLabel,
+      reason: best.reason,
+      effectiveMs: agent.movement.effectiveMs,
+      etaSec,
+    });
+  }
+
+  return happenings.sort((a, b) => b.probability - a.probability);
+}
+
 function computeAllyVisibilityAndAmbushZones(params: {
   heroes: SimHeroState[];
   turrets: TurretState[];
@@ -683,63 +1202,23 @@ function computeAllyVisibilityAndAmbushZones(params: {
   const standingAllyTurrets = turrets.filter(
     (tr) => tr.side === allySide && tr.standing
   );
-  const allyMinions = minions.filter((m) => m.side === allySide);
-  const allyBase = allySide === 'blue' ? { x: 108, y: 895 } : { x: 892, y: 105 };
 
-  // 1. Mark each enemy hero as visibleToAlly or hidden in Fog of War
   for (const enemy of enemies) {
-    const inBush = isPointInBush({ x: enemy.x, y: enemy.y }, mapVariant);
-    let visible = false;
-
-    for (const ally of allies) {
-      const dist = Math.hypot(ally.x - enemy.x, ally.y - enemy.y);
-      const effectiveSight = inBush
-        ? ally.hero && VISION_HERO_IDS.has(ally.hero.id)
-          ? 125
-          : 58
-        : ally.sightRadius;
-      if (dist <= effectiveSight) {
-        visible = true;
-        break;
-      }
-    }
-
-    if (
-      !visible &&
-      standingAllyTurrets.some((tr) => Math.hypot(tr.x - enemy.x, tr.y - enemy.y) <= 105)
-    ) {
-      visible = true;
-    }
-
-    if (!visible && Math.hypot(allyBase.x - enemy.x, allyBase.y - enemy.y) <= 145) {
-      visible = true;
-    }
-
-    if (
-      !visible &&
-      !inBush &&
-      allyMinions.some((m) => Math.hypot(m.x - enemy.x, m.y - enemy.y) <= 78)
-    ) {
-      visible = true;
-    }
-
-    if (
-      !visible &&
-      mapVariant === 'healing_turtle' &&
-      (Math.hypot(enemy.x - 440, enemy.y - 440) <= 75 ||
-        Math.hypot(enemy.x - 560, enemy.y - 560) <= 75)
-    ) {
-      visible = true;
-    }
-
-    enemy.visibleToAlly = visible;
+    const vis = isHeroSpottedBySide({
+      target: enemy,
+      observerSide: allySide,
+      heroes,
+      turrets,
+      minions,
+      mapVariant,
+    });
+    enemy.visibleToAlly = vis.spotted;
   }
 
   for (const ally of allies) {
     ally.visibleToAlly = true;
   }
 
-  // 2. Score every bush for Ambush Danger Heatmap
   const activeObj = creeps.find(
     (c) => (c.kind === 'turtle' || c.kind === 'lord') && c.alive
   );
@@ -753,13 +1232,12 @@ function computeAllyVisibilityAndAmbushZones(params: {
           : -10;
 
   return getMapBushes(mapVariant).map((bush) => {
-    // Is this bush lit by an ally standing inside/right next to it or vision hero/wisp?
     const isVisibleToAlly =
       allies.some((a) => {
         const d = Math.hypot(a.x - bush.x, a.y - bush.y);
-        return d <= (a.hero && VISION_HERO_IDS.has(a.hero.id) ? 140 : bush.r + 36);
+        return d <= (a.hero && VISION_HERO_IDS.has(a.hero.id) ? 130 : bush.r + 34);
       }) ||
-      standingAllyTurrets.some((tr) => Math.hypot(tr.x - bush.x, tr.y - bush.y) <= 125) ||
+      standingAllyTurrets.some((tr) => Math.hypot(tr.x - bush.x, tr.y - bush.y) <= 108) ||
       (mapVariant === 'healing_turtle' &&
         (Math.hypot(bush.x - 440, bush.y - 440) <= 78 ||
           Math.hypot(bush.x - 560, bush.y - 560) <= 78));
@@ -777,7 +1255,6 @@ function computeAllyVisibilityAndAmbushZones(params: {
       };
     }
 
-    // Score threat based on enemy ambushers near this unlit bush (unseen enemies in fog carry full weight; approaching spotted enemies carry partial rotation threat)
     const scoredAmbushers = enemies
       .map((e) => {
         const dist = Math.hypot(e.x - bush.x, e.y - bush.y);
@@ -802,7 +1279,6 @@ function computeAllyVisibilityAndAmbushZones(params: {
       .slice(0, 2)
       .reduce((acc, item) => acc + item.score, 0);
 
-    // Objective control bushes spike in danger when Turtle/Lord is alive nearby
     const objBoost =
       activeObj && Math.hypot(activeObj.x - bush.x, activeObj.y - bush.y) <= 210
         ? enemyMentality === 'objective'
@@ -810,7 +1286,6 @@ function computeAllyVisibilityAndAmbushZones(params: {
           : 15
         : 0;
 
-    // Missing fallen allied turret near this bush increases ambush risk
     const lostTurretBoost = turrets.some(
       (tr) =>
         tr.side === allySide &&
@@ -841,58 +1316,64 @@ function computeAllyVisibilityAndAmbushZones(params: {
   });
 }
 
-function evaluateWhatIfBranch(params: {
+function evaluateMultiHeroWhatIfBranches(params: {
   timeline: StrategyEventFrame[];
-  whatIfHeroKey: string;
-  whatIfWaypoints: WhatIfWaypoint[];
+  branches: Record<string, WhatIfWaypoint[]>;
+  heroes: SimHeroState[];
+  happenings: AutonomousHappening[];
   currentTimeSec: number;
   allySide: TeamSide;
   mapVariant: MapVariantId;
   enemyMentality: EnemyMentality;
   blueWinProb: number;
   turretStance: TurretStance;
-  heroName: string;
-  heroLane: Lane;
 }): WhatIfBranchComparison | null {
   const {
     timeline,
-    whatIfHeroKey,
-    whatIfWaypoints,
+    branches,
+    heroes,
+    happenings,
     currentTimeSec,
     allySide,
     mapVariant,
     enemyMentality,
     blueWinProb,
     turretStance,
-    heroName,
-    heroLane,
   } = params;
 
-  if (whatIfWaypoints.length === 0) return null;
+  const entries = Object.entries(branches).filter(([, wps]) => wps.length > 0);
+  if (entries.length === 0) return null;
 
-  const sorted = [...whatIfWaypoints].sort((a, b) => a.timeSec - b.timeSec);
-  const startSec = sorted[0].timeSec;
-  const rawEndSec = Math.max(sorted[sorted.length - 1].timeSec, currentTimeSec);
-  const endSec = Math.max(startSec + 25, Math.min(MAX_MATCH_TIME_SEC, rawEndSec));
+  let globalStart = MAX_MATCH_TIME_SEC;
+  let globalEnd = 0;
+  let totalWaypoints = 0;
+
+  for (const [, wps] of entries) {
+    const sorted = [...wps].sort((a, b) => a.timeSec - b.timeSec);
+    globalStart = Math.min(globalStart, sorted[0].timeSec);
+    globalEnd = Math.max(globalEnd, sorted[sorted.length - 1].timeSec);
+    totalWaypoints += sorted.length;
+  }
+
+  const startSec = globalStart;
+  const endSec = Math.max(
+    startSec + 25,
+    Math.min(MAX_MATCH_TIME_SEC, Math.max(globalEnd, currentTimeSec))
+  );
   const durationMin = Math.max(0.45, (endSec - startSec) / 60);
 
   const steps = 7;
-  const originalPath: MapCoordinate[] = [];
-  const branchPath: MapCoordinate[] = [];
+  const heroPaths: WhatIfBranchComparison['heroPaths'] = [];
 
-  let origGoldBonus = 0;
-  let branchGoldBonus = 0;
-  let origExpBonus = 0;
-  let branchExpBonus = 0;
-  let origRiskSum = 0;
-  let branchRiskSum = 0;
-  let branchTowerPressure = 0;
-  let branchObjPresence = 0;
-  let origObjPresence = 0;
-  let branchBushAmbushTicks = 0;
+  let totalAllyGoldSwing = 0;
+  let totalAllyExpSwing = 0;
+  let origRiskAccum = 0;
+  let branchRiskAccum = 0;
+  let origRiskCount = 0;
+  let allyTowerPressure = 0;
+  let allyObjDelta = 0;
+  let allyAmbushTicks = 0;
 
-  const subjectSide: TeamSide = whatIfHeroKey.startsWith('blue-') ? 'blue' : 'red';
-  const enemySide: TeamSide = subjectSide === 'blue' ? 'red' : 'blue';
   const aggroMult =
     enemyMentality === 'aggressive'
       ? 1.28
@@ -902,128 +1383,204 @@ function evaluateWhatIfBranch(params: {
           ? 0.8
           : 0.65;
 
-  for (let i = 0; i <= steps; i++) {
-    const sampleT = startSec + ((endSec - startSec) * i) / steps;
-    const origPos = getBaseHeroPosAtTime(timeline, whatIfHeroKey, sampleT);
-    const branchPos = getBranchPosAtTime(sorted, sampleT, origPos);
-    originalPath.push({ x: Math.round(origPos.x), y: Math.round(origPos.y) });
-    branchPath.push({ x: Math.round(branchPos.x), y: Math.round(branchPos.y) });
+  const controlledHeroNames: string[] = [];
 
-    const creeps = computeCreepStates(sampleT, mapVariant);
-    const minions = computeMinionWaves(sampleT);
-    const turrets = computeTurretStates(sampleT, blueWinProb, allySide, turretStance);
-    const enemyStandingTurrets = turrets.filter((tr) => tr.side === enemySide && tr.standing);
+  for (const [heroKey, rawWps] of entries) {
+    const sorted = [...rawWps].sort((a, b) => a.timeSec - b.timeSec);
+    const heroObj = heroes.find((h) => h.key === heroKey);
+    if (!heroObj) continue;
 
-    const win = getEventWindowForTime(sampleT);
-    const frame = timeline.find((f) => f.id === win.id) ?? timeline[0];
-    const progress = clamp((sampleT - win.startSec) / Math.max(1, win.endSec - win.startSec), 0, 1);
-    const enemyPositions = frame.placements
-      .filter((p) => p.side === enemySide)
-      .map((p) => interpolatePlacement(p, progress));
-    const allyPositions = frame.placements
-      .filter((p) => p.side === subjectSide && `${p.side}-${p.lane}` !== whatIfHeroKey)
-      .map((p) => interpolatePlacement(p, progress));
+    controlledHeroNames.push(heroObj.hero ? heroObj.hero.name : heroObj.lane);
 
-    const scorePoint = (pt: MapCoordinate) => {
-      const inBush = isPointInBush(pt, mapVariant);
-      const nearCreep = creeps.find((c) => c.alive && Math.hypot(c.x - pt.x, c.y - pt.y) <= 115);
-      const nearWave = minions.some(
-        (m) => m.side === enemySide && Math.hypot(m.x - pt.x, m.y - pt.y) <= 125
-      );
-      const nearEnemyTower = enemyStandingTurrets.some(
-        (tr) => Math.hypot(tr.x - pt.x, tr.y - pt.y) <= 165
-      );
-      const nearObj = creeps.some(
-        (c) =>
-          (c.kind === 'turtle' || c.kind === 'lord') &&
-          c.alive &&
-          Math.hypot(c.x - pt.x, c.y - pt.y) <= 165
-      );
+    const subjectSide = heroObj.side;
+    const oppSide: TeamSide = subjectSide === 'blue' ? 'red' : 'blue';
+    const sideSign = subjectSide === allySide ? 1 : -1;
 
-      const enemiesClose = enemyPositions.filter((ep) => Math.hypot(ep.x - pt.x, ep.y - pt.y) <= 290).length;
-      const alliesClose = allyPositions.filter((ap) => Math.hypot(ap.x - pt.x, ap.y - pt.y) <= 240).length;
-      const spotted =
-        enemyPositions.some((ep) => Math.hypot(ep.x - pt.x, ep.y - pt.y) <= (inBush ? 68 : 170)) ||
-        enemyStandingTurrets.some((tr) => Math.hypot(tr.x - pt.x, tr.y - pt.y) <= 135);
+    const origPath: MapCoordinate[] = [];
+    const brPath: MapCoordinate[] = [];
 
-      let g = 0;
-      let xp = 0;
-      if (nearCreep) {
-        g += nearCreep.goldValue * 0.72;
-        xp += nearCreep.expValue * 0.55;
+    let origGoldBonus = 0;
+    let branchGoldBonus = 0;
+    let origExpBonus = 0;
+    let branchExpBonus = 0;
+    let origRiskSum = 0;
+    let branchRiskSum = 0;
+
+    for (let i = 0; i <= steps; i++) {
+      const sampleT = startSec + ((endSec - startSec) * i) / steps;
+      const origPos = getBaseHeroPosAtTime(timeline, heroKey, sampleT);
+      const branchPos = getBranchPosAtTime(sorted, sampleT, origPos);
+      origPath.push({ x: Math.round(origPos.x), y: Math.round(origPos.y) });
+      brPath.push({ x: Math.round(branchPos.x), y: Math.round(branchPos.y) });
+
+      const creeps = computeCreepStates(sampleT, mapVariant);
+      const minions = computeMinionWaves(sampleT);
+      const turrets = computeTurretStates(sampleT, blueWinProb, allySide, turretStance);
+      const oppTurrets = turrets.filter((tr) => tr.side === oppSide && tr.standing);
+
+      const win = getEventWindowForTime(sampleT);
+      const frame = timeline.find((f) => f.id === win.id) ?? timeline[0];
+      const progress = clamp((sampleT - win.startSec) / Math.max(1, win.endSec - win.startSec), 0, 1);
+
+      const oppPositions = frame.placements
+        .filter((p) => p.side === oppSide)
+        .map((p) => {
+          const k = `${p.side}-${p.lane}`;
+          const bWps = branches[k];
+          const base = interpolatePlacement(p, progress);
+          return bWps && bWps.length > 0 ? getBranchPosAtTime(bWps, sampleT, base) : base;
+        });
+
+      const allyPositions = frame.placements
+        .filter((p) => p.side === subjectSide && `${p.side}-${p.lane}` !== heroKey)
+        .map((p) => {
+          const k = `${p.side}-${p.lane}`;
+          const bWps = branches[k];
+          const base = interpolatePlacement(p, progress);
+          return bWps && bWps.length > 0 ? getBranchPosAtTime(bWps, sampleT, base) : base;
+        });
+
+      const scorePt = (pt: MapCoordinate) => {
+        const inBush = isPointInBush(pt, mapVariant);
+        const nearCreep = creeps.find((c) => c.alive && Math.hypot(c.x - pt.x, c.y - pt.y) <= 115);
+        const nearWave = minions.some(
+          (m) => m.side === oppSide && Math.hypot(m.x - pt.x, m.y - pt.y) <= 125
+        );
+        const nearOppTower = oppTurrets.some(
+          (tr) => Math.hypot(tr.x - pt.x, tr.y - pt.y) <= 165
+        );
+        const nearObj = creeps.some(
+          (c) =>
+            (c.kind === 'turtle' || c.kind === 'lord') &&
+            c.alive &&
+            Math.hypot(c.x - pt.x, c.y - pt.y) <= 165
+        );
+
+        const oppClose = oppPositions.filter((ep) => Math.hypot(ep.x - pt.x, ep.y - pt.y) <= 275).length;
+        const allyClose = allyPositions.filter((ap) => Math.hypot(ap.x - pt.x, ap.y - pt.y) <= 240).length;
+        const spotted =
+          oppPositions.some((ep) => Math.hypot(ep.x - pt.x, ep.y - pt.y) <= (inBush ? 58 : 128)) ||
+          oppTurrets.some((tr) => Math.hypot(tr.x - pt.x, tr.y - pt.y) <= 108);
+
+        let g = 0;
+        let xp = 0;
+        if (nearCreep) {
+          g += nearCreep.goldValue * 0.72;
+          xp += nearCreep.expValue * 0.55;
+        }
+        if (nearWave) {
+          g += 105;
+          xp += 120;
+        }
+        if (nearOppTower && oppClose <= 1) {
+          g += sampleT < 300 ? 145 : 115;
+          xp += 45;
+        }
+        if (!nearCreep && !nearWave && inBush) {
+          g -= 45;
+          xp -= 30;
+        }
+
+        const risk = spotted
+          ? clamp((24 + oppClose * 18 + (nearOppTower ? 15 : 0) - allyClose * 13) * aggroMult, 10, 95)
+          : clamp(12 + oppClose * 6, 6, 36);
+
+        return { g, xp, risk, nearOppTower, nearObj, inBush, spotted };
+      };
+
+      const o = scorePt(origPos);
+      const b = scorePt(branchPos);
+
+      origGoldBonus += o.g / (steps + 1);
+      branchGoldBonus += b.g / (steps + 1);
+      origExpBonus += o.xp / (steps + 1);
+      branchExpBonus += b.xp / (steps + 1);
+      origRiskSum += o.risk / (steps + 1);
+      branchRiskSum += b.risk / (steps + 1);
+
+      if (subjectSide === allySide) {
+        if (b.nearOppTower) allyTowerPressure += 1;
+        if (b.nearObj) allyObjDelta += 1;
+        if (o.nearObj) allyObjDelta -= 1;
+        if (b.inBush && !b.spotted) allyAmbushTicks += 1;
       }
-      if (nearWave) {
-        g += 105;
-        xp += 120;
-      }
-      if (nearEnemyTower && enemiesClose <= 1) {
-        // Uncontested turret plate / siege gold!
-        g += sampleT < 300 ? 145 : 115;
-        xp += 45;
-      }
-      if (!nearCreep && !nearWave && inBush) {
-        g -= 45;
-        xp -= 30;
-      }
+    }
 
-      const risk = spotted
-        ? clamp((24 + enemiesClose * 18 + (nearEnemyTower ? 15 : 0) - alliesClose * 13) * aggroMult, 10, 95)
-        : clamp(12 + enemiesClose * 6, 6, 36);
+    totalAllyGoldSwing += Math.round((branchGoldBonus - origGoldBonus) * durationMin * 1.45) * sideSign;
+    totalAllyExpSwing += Math.round((branchExpBonus - origExpBonus) * durationMin * 1.35) * sideSign;
 
-      return { g, xp, risk, nearEnemyTower, nearObj, inBush, spotted };
-    };
+    if (subjectSide === allySide) {
+      origRiskAccum += origRiskSum;
+      branchRiskAccum += branchRiskSum;
+      origRiskCount += 1;
+    } else {
+      // Moving an enemy into higher risk lowers ally risk slightly
+      origRiskAccum += 35;
+      branchRiskAccum += clamp(35 - (branchRiskSum - origRiskSum) * 0.45, 10, 85);
+      origRiskCount += 1;
+    }
 
-    const o = scorePoint(origPos);
-    const b = scorePoint(branchPos);
-
-    origGoldBonus += o.g / (steps + 1);
-    branchGoldBonus += b.g / (steps + 1);
-    origExpBonus += o.xp / (steps + 1);
-    branchExpBonus += b.xp / (steps + 1);
-    origRiskSum += o.risk / (steps + 1);
-    branchRiskSum += b.risk / (steps + 1);
-
-    if (b.nearEnemyTower) branchTowerPressure += 1;
-    if (b.nearObj) branchObjPresence += 1;
-    if (o.nearObj) origObjPresence += 1;
-    if (b.inBush && !b.spotted) branchBushAmbushTicks += 1;
+    heroPaths.push({
+      heroKey,
+      side: subjectSide,
+      isUserHero: heroObj.isUserHero,
+      originalPath: origPath,
+      branchPath: brPath,
+      waypoints: sorted,
+    });
   }
 
+  const primary = heroPaths.find((hp) => hp.isUserHero) ?? heroPaths[0];
+  const primaryHero = heroes.find((h) => h.key === primary.heroKey);
   const baseEcon = computeHeroEconomy({
-    lane: heroLane,
+    lane: primaryHero?.lane ?? 'Gold',
     timeSec: endSec,
-    sideAdvantage: (subjectSide === 'blue' ? 1 : -1) * ((blueWinProb - 50) / 50),
+    sideAdvantage: (allySide === 'blue' ? 1 : -1) * ((blueWinProb - 50) / 50),
     mapVariant,
   });
 
-  const goldSwing = Math.round((branchGoldBonus - origGoldBonus) * durationMin * 1.45);
-  const expSwing = Math.round((branchExpBonus - origExpBonus) * durationMin * 1.35);
+  const goldSwing = totalAllyGoldSwing;
+  const expSwing = totalAllyExpSwing;
   const originalGold = baseEcon.gold;
   const branchGold = Math.max(300, baseEcon.gold + goldSwing);
 
-  const originalRiskPct = Math.round(origRiskSum);
-  const branchRiskPct = Math.round(branchRiskSum);
+  const originalRiskPct = Math.round(origRiskAccum / Math.max(1, origRiskCount));
+  const branchRiskPct = Math.round(branchRiskAccum / Math.max(1, origRiskCount));
   const riskDelta = branchRiskPct - originalRiskPct;
 
-  // Win probability impact combines net gold swing, objective trade value, ambush setups, and death risk
-  const objDeltaPts = (branchObjPresence - origObjPresence) * 0.65;
-  const towerPts = branchTowerPressure >= 2 && branchRiskPct < 58 ? 1.8 : 0;
-  const ambushPts = branchBushAmbushTicks >= 2 ? 1.2 : 0;
-  const rawWinDelta =
-    goldSwing / 240 + objDeltaPts + towerPts + ambushPts - riskDelta * 0.095;
-  const winProbDelta = Number(clamp(rawWinDelta, -9.5, 9.5).toFixed(1));
+  // Factor autonomous happenings (counter-invades, split pushes, intercepts) into win prob swing!
+  const allyAutoEdges = happenings
+    .filter((h) => h.side === allySide && ['INVADE', 'SPLIT-PUSH', 'GLOBAL', 'BACKUP'].includes(h.actionCode))
+    .length;
+  const enemyAutoPunish = happenings
+    .filter((h) => h.side !== allySide && ['INTERCEPT', 'INVADE', 'SPLIT-PUSH'].includes(h.actionCode) && h.probability >= 72)
+    .length;
 
-  let tradeCallout = 'Balanced Rotation Alternative';
-  if (branchTowerPressure >= 2 && origObjPresence > branchObjPresence) {
+  const rawWinDelta =
+    goldSwing / 245 +
+    allyObjDelta * 0.65 +
+    (allyTowerPressure >= 2 && branchRiskPct < 58 ? 1.8 : 0) +
+    (allyAmbushTicks >= 2 ? 1.2 : 0) +
+    allyAutoEdges * 0.55 -
+    enemyAutoPunish * 0.5 -
+    riskDelta * 0.09;
+
+  const winProbDelta = Number(clamp(rawWinDelta, -12.5, 12.5).toFixed(1));
+
+  let tradeCallout =
+    entries.length > 1
+      ? `${entries.length}-Hero Custom Macro Scenario`
+      : 'Balanced Rotation Alternative';
+  if (allyTowerPressure >= 2 && allyObjDelta < 0) {
     tradeCallout = `Cross-Map Turret Trade (${goldSwing >= 0 ? '+' : ''}${goldSwing}g) vs. Enemy Objective`;
-  } else if (branchTowerPressure >= 2) {
+  } else if (allyTowerPressure >= 2) {
     tradeCallout = `Side-Lane Turret Siege Pressure (${goldSwing >= 0 ? '+' : ''}${goldSwing}g)`;
-  } else if (branchObjPresence > origObjPresence) {
-    tradeCallout = `Early Objective Zone Setup (+${Math.max(1, branchObjPresence)} control windows)`;
-  } else if (branchBushAmbushTicks >= 2) {
-    tradeCallout = `Fog-of-War Pick-Off Ambush Path (${branchRiskPct}% risk)`;
+  } else if (allyObjDelta > 0) {
+    tradeCallout = `Proactive Objective Control Setup (+${allyObjDelta} windows)`;
+  } else if (allyAmbushTicks >= 2) {
+    tradeCallout = `Fog-of-War Pick-Off Ambush Setup (${branchRiskPct}% risk)`;
   } else if (goldSwing >= 160) {
-    tradeCallout = `Accelerated Farm / Power-Spike Route (+${goldSwing}g)`;
+    tradeCallout = `Accelerated Economy & Tempo Swing (+${goldSwing}g)`;
   } else if (branchRiskPct >= 62) {
     tradeCallout = `High-Exposure Overextension (${branchRiskPct}% Collapse Risk)`;
   }
@@ -1031,20 +1588,27 @@ function evaluateWhatIfBranch(params: {
   const verdict: WhatIfBranchComparison['verdict'] =
     winProbDelta >= 1.0 ? 'better' : winProbDelta <= -1.0 ? 'risky' : 'even';
 
+  const topAuto = happenings[0];
+  const autoNote = topAuto
+    ? ` Highest-prob reaction: ${topAuto.heroName} (${topAuto.probability}% ${topAuto.actionLabel}).`
+    : '';
+
   const summary =
     verdict === 'better'
-      ? `Your What-If branch outperforms the default playbook by ${winProbDelta >= 0 ? '+' : ''}${winProbDelta}% win odds (${goldSwing >= 0 ? '+' : ''}${goldSwing}g, ${branchRiskPct}% risk vs ${originalRiskPct}%).`
+      ? `Outperforms default playbook by +${winProbDelta}% win odds (${goldSwing >= 0 ? '+' : ''}${goldSwing}g, ${branchRiskPct}% vs ${originalRiskPct}% risk).${autoNote}`
       : verdict === 'risky'
-        ? `Riskier than default (${winProbDelta}% win odds): exposure rises to ${branchRiskPct}% risk (${goldSwing >= 0 ? '+' : ''}${goldSwing}g). Rewind to ${formatMatchClock(startSec)} to tighten the angle.`
-        : `Even macro trade (${winProbDelta >= 0 ? '+' : ''}${winProbDelta}% win odds, ${goldSwing >= 0 ? '+' : ''}${goldSwing}g) — viable situational call depending on enemy spells.`;
+        ? `Riskier than default (${winProbDelta}% win odds, ${branchRiskPct}% risk).${autoNote}`
+        : `Even macro trade (${winProbDelta >= 0 ? '+' : ''}${winProbDelta}% win odds, ${goldSwing >= 0 ? '+' : ''}${goldSwing}g).${autoNote}`;
 
   return {
     active: true,
-    heroKey: whatIfHeroKey,
-    heroName,
+    heroKey: primary.heroKey,
+    heroName: primaryHero?.hero?.name ?? primaryHero?.lane ?? 'Hero',
+    controlledCount: entries.length,
+    controlledHeroNames,
     startSec: Math.round(startSec),
     endSec: Math.round(endSec),
-    waypointCount: sorted.length,
+    waypointCount: totalWaypoints,
     originalGold,
     branchGold,
     goldSwing,
@@ -1055,14 +1619,16 @@ function evaluateWhatIfBranch(params: {
     tradeCallout,
     verdict,
     summary,
-    originalPath,
-    branchPath,
+    originalPath: primary.originalPath,
+    branchPath: primary.branchPath,
+    heroPaths,
+    happenings: happenings.slice(0, 6),
   };
 }
 
 /**
- * Full Continuous-Time Match Simulation + Fog-of-War Vision + Ambush Heatmap
- * + What-If Branch Comparison + Mentality AI Engine.
+ * Full Continuous-Time Match Simulation + Movement Speed Physics + Multi-Hero What-If
+ * + Highest-Probability Autonomous Happenings + Fog-of-War + Ambush Heatmap Engine.
  */
 export function computeSimulationSnapshot(params: {
   timeSec: number;
@@ -1076,6 +1642,7 @@ export function computeSimulationSnapshot(params: {
   turretStance?: TurretStance;
   whatIfHeroKey?: string | null;
   whatIfWaypoints?: WhatIfWaypoint[];
+  whatIfBranches?: Record<string, WhatIfWaypoint[]>;
 }): SimulationSnapshot {
   const {
     timeSec,
@@ -1089,6 +1656,7 @@ export function computeSimulationSnapshot(params: {
     turretStance = 'offensive',
     whatIfHeroKey = null,
     whatIfWaypoints = [],
+    whatIfBranches = {},
   } = params;
 
   const t = clamp(timeSec, 0, MAX_MATCH_TIME_SEC);
@@ -1100,12 +1668,17 @@ export function computeSimulationSnapshot(params: {
     1
   );
 
+  // Merge legacy single-hero props with new multi-hero whatIfBranches map seamlessly
+  const mergedBranches: Record<string, WhatIfWaypoint[]> = { ...whatIfBranches };
+  if (whatIfHeroKey && whatIfWaypoints.length > 0 && !mergedBranches[whatIfHeroKey]) {
+    mergedBranches[whatIfHeroKey] = whatIfWaypoints;
+  }
+
   const creeps = computeCreepStates(t, mapVariant);
   const minions = computeMinionWaves(t);
   const turrets = computeTurretStates(t, blueWinProb, allySide, turretStance);
   const blueAdvantage = (blueWinProb - 50) / 50;
 
-  // Count heavy CC per side for accurate Battle Spell deduction
   const blueHeavyCC = activeFrame.placements.filter(
     (p) => p.side === 'blue' && p.hero && p.hero.attributes.cc >= 82
   ).length;
@@ -1113,26 +1686,29 @@ export function computeSimulationSnapshot(params: {
     (p) => p.side === 'red' && p.hero && p.hero.attributes.cc >= 82
   ).length;
 
-  const sortedWaypoints =
-    whatIfHeroKey && whatIfWaypoints.length > 0
-      ? [...whatIfWaypoints].sort((a, b) => a.timeSec - b.timeSec)
-      : [];
-  const branchActiveForTime =
-    Boolean(whatIfHeroKey && sortedWaypoints.length > 0) &&
-    t >= sortedWaypoints[0].timeSec - 1;
+  const controlledKeys = new Set<string>();
 
-  // 1. Base smoothly-interpolated positions for all 10 heroes (with What-If branch override)
+  // 1. Base smoothly-interpolated positions + Economy + Movement Speed Profile for all 10 heroes
   const baseHeroes: SimHeroState[] = activeFrame.placements.map((p) => {
     const key = `${p.side}-${p.lane}`;
     const isDragged = Boolean(draggedHeroKey && draggedPos && draggedHeroKey === key);
+    const branchWps = mergedBranches[key];
+    const sortedWps =
+      branchWps && branchWps.length > 0
+        ? [...branchWps].sort((a, b) => a.timeSec - b.timeSec)
+        : [];
     const isBranchControlled =
-      !isDragged && branchActiveForTime && whatIfHeroKey === key;
+      !isDragged && sortedWps.length > 0 && t >= sortedWps[0].timeSec - 1;
+
+    if (isDragged || isBranchControlled) {
+      controlledKeys.add(key);
+    }
 
     const interp = interpolatePlacement(p, progress);
     const pos = isDragged && draggedPos
       ? draggedPos
       : isBranchControlled
-        ? getBranchPosAtTime(sortedWaypoints, t, interp)
+        ? getBranchPosAtTime(sortedWps, t, interp)
         : interp;
 
     const bonusVision = p.hero && VISION_HERO_IDS.has(p.hero.id) ? 32 : 0;
@@ -1148,6 +1724,16 @@ export function computeSimulationSnapshot(params: {
     const enemyCCCount = p.side === 'blue' ? redHeavyCC : blueHeavyCC;
     const battleSpell = inferBattleSpell(p.hero, p.lane, enemyCCCount);
 
+    const movement = estimateHeroMovementProfile({
+      hero: p.hero,
+      lane: p.lane,
+      level: econ.level,
+      itemsCompleted: econ.itemsCompleted,
+      timeSec: t,
+      pos,
+      mapVariant,
+    });
+
     return {
       key,
       side: p.side,
@@ -1156,15 +1742,17 @@ export function computeSimulationSnapshot(params: {
       isUserHero: p.isUserHero,
       isDragged,
       isBranchControlled,
+      isAutonomousAdjusted: false,
       visibleToAlly: p.side === allySide,
       battleSpell,
+      movement,
       x: pos.x,
       y: pos.y,
       from: p.from,
       to: isDragged && draggedPos
         ? draggedPos
         : isBranchControlled
-          ? sortedWaypoints[sortedWaypoints.length - 1]
+          ? sortedWps[sortedWps.length - 1]
           : p.to,
       waypoint: isDragged || isBranchControlled ? undefined : p.waypoint,
       level: econ.level,
@@ -1174,23 +1762,39 @@ export function computeSimulationSnapshot(params: {
       itemsCompleted: econ.itemsCompleted,
       sightRadius,
       actionLabel: isDragged
-        ? 'Experimental Position'
+        ? 'Manual Position'
         : isBranchControlled
-          ? 'What-If Branch Route'
+          ? 'What-If Controlled'
           : p.actionLabel,
       roleOrder: p.roleOrder,
     };
   });
 
-  // 2. Experimental Drag OR Active Branch Sight-Range & Mentality AI Simulation
-  const activeSubjectKey = draggedHeroKey ?? (branchActiveForTime ? whatIfHeroKey : null);
+  // 2. Highest-Probability Autonomous Happenings for ALL uncontrolled heroes!
+  const happenings = applyAutonomousWhatIfHappenings({
+    heroes: baseHeroes,
+    controlledKeys,
+    creeps,
+    turrets,
+    minions,
+    allySide,
+    mapVariant,
+    enemyMentality,
+  });
+
+  // 3. Detailed Sight-Range & Economy Feedback for the primary controlled/dragged subject
+  const focusKey =
+    draggedHeroKey ??
+    Array.from(controlledKeys).find((k) =>
+      baseHeroes.some((h) => h.key === k && h.isUserHero)
+    ) ??
+    Array.from(controlledKeys)[0] ??
+    null;
+
   const subject =
-    (activeSubjectKey ? baseHeroes.find((h) => h.key === activeSubjectKey) : null) ??
+    (focusKey ? baseHeroes.find((h) => h.key === focusKey) : null) ??
     baseHeroes.find((h) => h.isUserHero) ??
     null;
-  const hasCustomSubjectPos = Boolean(
-    subject && (Boolean(draggedHeroKey && draggedPos) || branchActiveForTime)
-  );
 
   let feedback: ExperimentalFeedback = {
     active: false,
@@ -1205,71 +1809,36 @@ export function computeSimulationSnapshot(params: {
     enemyMentalitySummary:
       ENEMY_MENTALITY_META.find((m) => m.id === enemyMentality)?.description ?? '',
     tacticalVerdict:
-      'Drag your gold-ringed hero ball anywhere on the map (or start a What-If Branch) to test alternative rotations, Fog-of-War ambushes, and mentality reactions.',
+      'Drag your gold hero ball (or toggle What-If to move ANY of the 10 heroes) — every uncontrolled hero will automatically adjust toward their highest-probability MLBB play!',
     reactiveAgents: [],
   };
 
-  if (subject && hasCustomSubjectPos) {
-    const subjectPos = { x: subject.x, y: subject.y };
-    const inBush = isPointInBush(subjectPos, mapVariant);
+  if (subject && focusKey && controlledKeys.has(focusKey)) {
+    const oppSide: TeamSide = subject.side === 'blue' ? 'red' : 'blue';
+    const vis = isHeroSpottedBySide({
+      target: subject,
+      observerSide: oppSide,
+      heroes: baseHeroes,
+      turrets,
+      minions,
+      mapVariant,
+    });
+    const inBush = vis.inBush;
+    const isSpotted = vis.spotted;
+    const spottedBy = vis.spottedBy;
+
     const enemyStandingTurrets = turrets.filter(
-      (tr) => tr.side !== subject.side && tr.standing
+      (tr) => tr.side === oppSide && tr.standing
     );
-    const enemyBase = subject.side === 'blue' ? { x: 892, y: 105 } : { x: 108, y: 895 };
-
-    const spottedBy: string[] = [];
-
-    for (const other of baseHeroes) {
-      if (other.side === subject.side) continue;
-      const dist = Math.hypot(other.x - subject.x, other.y - subject.y);
-      const effectiveSight = inBush
-        ? other.hero && VISION_HERO_IDS.has(other.hero.id)
-          ? 125
-          : 58
-        : other.sightRadius;
-
-      if (dist <= effectiveSight) {
-        spottedBy.push(other.hero ? other.hero.name : `Enemy ${other.lane}`);
-      }
-    }
-
-    if (
-      enemyStandingTurrets.some((tr) => Math.hypot(tr.x - subject.x, tr.y - subject.y) <= 108) ||
-      Math.hypot(enemyBase.x - subject.x, enemyBase.y - subject.y) <= 145
-    ) {
-      spottedBy.push('Enemy Turret');
-    }
-
-    if (
-      !inBush &&
-      minions.some(
-        (m) =>
-          m.side !== subject.side &&
-          Math.hypot(m.x - subject.x, m.y - subject.y) <= 78
-      )
-    ) {
-      spottedBy.push('Enemy Minion Wave');
-    }
-
-    if (
-      mapVariant === 'healing_turtle' &&
-      (Math.hypot(subject.x - 440, subject.y - 440) <= 75 ||
-        Math.hypot(subject.x - 560, subject.y - 560) <= 75)
-    ) {
-      spottedBy.push('Revealing Wisp');
-    }
-
-    const isSpotted = spottedBy.length > 0;
-
     const nearbyAllies = baseHeroes.filter(
       (h) =>
         h.side === subject.side &&
         h.key !== subject.key &&
-        Math.hypot(h.x - subject.x, h.y - subject.y) <= 230
+        Math.hypot(h.x - subject.x, h.y - subject.y) <= 240
     );
     const nearbyEnemies = baseHeroes.filter(
       (h) =>
-        h.side !== subject.side &&
+        h.side === oppSide &&
         Math.hypot(h.x - subject.x, h.y - subject.y) <= 340
     );
 
@@ -1285,7 +1854,7 @@ export function computeSimulationSnapshot(params: {
       (c) => c.alive && Math.hypot(c.x - subject.x, c.y - subject.y) <= 115
     );
     const nearMinionWave = minions.some(
-      (m) => m.side !== subject.side && Math.hypot(m.x - subject.x, m.y - subject.y) <= 125
+      (m) => m.side === oppSide && Math.hypot(m.x - subject.x, m.y - subject.y) <= 125
     );
     const nearEnemyTower = enemyStandingTurrets.some(
       (tr) => Math.hypot(tr.x - subject.x, tr.y - subject.y) <= 165
@@ -1329,120 +1898,6 @@ export function computeSimulationSnapshot(params: {
     subject.expToNextPct = expEcon.expToNextPct;
     subject.itemsCompleted = expEcon.itemsCompleted;
 
-    const reactiveAgents: ExperimentalFeedback['reactiveAgents'] = [];
-
-    for (const agent of baseHeroes) {
-      if (agent.key === subject.key) continue;
-      const dist = Math.hypot(agent.x - subject.x, agent.y - subject.y);
-
-      if (agent.side !== subject.side) {
-        if (isSpotted && dist <= 420) {
-          const proximityFactor = clamp(1 - dist / 460, 0.2, 0.95);
-          const outnumberedEdge = nearbyEnemies.length >= nearbyAllies.length + 1 ? 14 : -10;
-          const roleChaseBonus =
-            agent.lane === 'Jungle' || agent.lane === 'Roam' || agent.lane === 'Mid'
-              ? 12
-              : nearEnemyTower
-                ? 16
-                : 0;
-
-          let prob = clamp(
-            Math.round((48 * proximityFactor + roleChaseBonus + outnumberedEdge + 26) * aggro),
-            20,
-            96
-          );
-
-          let action = 'Collapse Gank';
-          let pullRatio = 0.42;
-
-          if (enemyMentality === 'objective' && !nearObjective && dist > 260) {
-            action = 'Ignore & Trade Objective';
-            prob = clamp(Math.round(68 - proximityFactor * 20), 35, 86);
-            pullRatio = 0.08;
-          } else if (enemyMentality === 'defensive' && nearbyAllies.length >= 2) {
-            action = 'Retreat to Turret';
-            prob = 74;
-            pullRatio = -0.18;
-          } else if (nearEnemyTower) {
-            action = 'Defend Turret';
-            pullRatio = 0.38;
-          } else if (agent.lane === 'Roam') {
-            action = 'Cut-Off Escape';
-            pullRatio = 0.48;
-          }
-
-          agent.from = { x: agent.x, y: agent.y };
-          agent.to = {
-            x: clamp(agent.x + (subject.x - agent.x) * pullRatio, 65, 935),
-            y: clamp(agent.y + (subject.y - agent.y) * pullRatio, 65, 935),
-          };
-          agent.waypoint = undefined;
-          agent.reactionProb = prob;
-          agent.reactionTag = `${prob}% ${action.split(' ')[0].toUpperCase()}`;
-
-          reactiveAgents.push({
-            heroName: agent.hero ? agent.hero.name : `Enemy ${agent.lane}`,
-            side: agent.side,
-            lane: agent.lane,
-            probability: prob,
-            action,
-          });
-        } else if (!isSpotted && dist <= 260) {
-          const checkProb =
-            enemyMentality === 'aggressive'
-              ? 46
-              : enemyMentality === 'balanced'
-                ? 32
-                : 18;
-          if (agent.lane === 'Roam' || agent.lane === 'EXP') {
-            agent.reactionProb = checkProb;
-            agent.reactionTag = `${checkProb}% CHECK?`;
-            reactiveAgents.push({
-              heroName: agent.hero ? agent.hero.name : `Enemy ${agent.lane}`,
-              side: agent.side,
-              lane: agent.lane,
-              probability: checkProb,
-              action: 'Uncertain Bush Check (No Vision)',
-            });
-          }
-        }
-      } else {
-        if (dist <= 320 && (nearbyEnemies.length >= 1 || nearObjective)) {
-          const assistProb = clamp(
-            Math.round(
-              58 +
-                (1 - dist / 340) * 28 +
-                (agent.lane === 'Roam' || agent.lane === 'Mid' ? 10 : 0)
-            ),
-            40,
-            95
-          );
-          const action = nearObjective
-            ? 'Join Objective'
-            : isSpotted && nearbyEnemies.length >= 2
-              ? 'Rotate Peel / Backup'
-              : 'Follow Ambush';
-
-          agent.from = { x: agent.x, y: agent.y };
-          agent.to = {
-            x: clamp(agent.x + (subject.x - agent.x) * 0.35, 65, 935),
-            y: clamp(agent.y + (subject.y - agent.y) * 0.35, 65, 935),
-          };
-          agent.waypoint = undefined;
-          agent.reactionProb = assistProb;
-          agent.reactionTag = `${assistProb}% ${nearObjective ? 'OBJ' : 'BACKUP'}`;
-
-          reactiveAgents.push({
-            heroName: agent.hero ? agent.hero.name : `Ally ${agent.lane}`,
-            side: agent.side,
-            lane: agent.lane,
-            probability: assistProb,
-            action,
-          });
-        }
-      }
-    }
-
     const gankRiskPct = isSpotted
       ? clamp(
           Math.round(
@@ -1481,28 +1936,29 @@ export function computeSimulationSnapshot(params: {
           ? -14
           : 4;
 
+    const subjectName = subject.hero ? subject.hero.name : subject.lane;
     let tacticalVerdict = '';
     if (!isSpotted && inBush) {
-      tacticalVerdict = `Strong Fog-of-War Ambush! Unseen in bush (${ambushOpportunityPct}% First-Strike edge) with only ${gankRiskPct}% gank risk.`;
+      tacticalVerdict = `${subjectName} (${subject.movement.effectiveMs} MS) hidden in bush (${ambushOpportunityPct}% First-Strike edge, ${gankRiskPct}% risk).`;
     } else if (isSpotted && gankRiskPct >= 65) {
-      tacticalVerdict = `High Danger (${gankRiskPct}% Collapse Risk)! Spotted by ${spottedBy.join(
+      tacticalVerdict = `High Danger (${gankRiskPct}% Collapse Risk)! ${subjectName} spotted by ${spottedBy.join(
         ', '
-      )} — ${
+      )} — autonomous ${
         ENEMY_MENTALITY_META.find((m) => m.id === enemyMentality)?.shortLabel
-      } enemies are converging. Rewind 10s or wait for ally peel!`;
+      } enemies are rotating to punish.`;
     } else if (nearObjective) {
-      tacticalVerdict = `Strong ${nearObjective.shortLabel} Contest Angle (+${Math.max(
+      tacticalVerdict = `${subjectName} controls ${nearObjective.shortLabel} angle (+${Math.max(
         0,
         objectiveSwingPct
-      )}% objective control) with ${nearbyAllies.length} ally backup nearby.`;
+      )}% objective swing) with ${nearbyAllies.length} ally backup.`;
     } else if (nearAliveCreep) {
-      tacticalVerdict = `Efficient Farm Route (+${goldRateDelta} GPM / +${expRateDelta} EPM) around ${nearAliveCreep.shortLabel} — ${
-        isSpotted ? 'spotted, keep escape skill ready.' : 'safe in fog of war.'
+      tacticalVerdict = `Efficient farm route (+${goldRateDelta} GPM / +${expRateDelta} EPM) around ${nearAliveCreep.shortLabel} — ${
+        isSpotted ? 'spotted, watch enemy rotations.' : 'safe in Fog of War.'
       }`;
     } else {
       tacticalVerdict = isSpotted
-        ? `Visible to ${spottedBy.join(', ')} (${gankRiskPct}% gank risk). Good pressure if allies are trading opposite map!`
-        : `Hidden in Fog of War (${gankRiskPct}% risk) — ideal flank rotation positioning.`;
+        ? `${subjectName} visible to ${spottedBy.join(', ')} (${gankRiskPct}% risk). Check autonomous reactions below for enemy punish or cross-map trades.`
+        : `${subjectName} hidden in Fog of War (${gankRiskPct}% risk, ${subject.movement.effectiveMs} MS) — prime flank angle.`;
     }
 
     feedback = {
@@ -1518,13 +1974,17 @@ export function computeSimulationSnapshot(params: {
       enemyMentalitySummary:
         ENEMY_MENTALITY_META.find((m) => m.id === enemyMentality)?.description ?? '',
       tacticalVerdict,
-      reactiveAgents: reactiveAgents
-        .sort((a, b) => b.probability - a.probability)
-        .slice(0, 6),
+      reactiveAgents: happenings.slice(0, 6).map((h) => ({
+        heroName: h.heroName,
+        side: h.side,
+        lane: h.lane,
+        probability: h.probability,
+        action: `${h.actionLabel} (${h.effectiveMs} MS)`,
+      })),
     };
   }
 
-  // 3. True Allied Fog-of-War Visibility & Unlit Bush Ambush Heatmap
+  // 4. True Allied Fog-of-War Visibility & Unlit Bush Ambush Heatmap
   const ambushZones = computeAllyVisibilityAndAmbushZones({
     heroes: baseHeroes,
     turrets,
@@ -1535,26 +1995,19 @@ export function computeSimulationSnapshot(params: {
     enemyMentality,
   });
 
-  // 4. Side-by-Side What-If Branch Comparison (when user records waypoints)
-  let whatIfComparison: WhatIfBranchComparison | null = null;
-  if (whatIfHeroKey && sortedWaypoints.length > 0) {
-    const branchHero = baseHeroes.find((h) => h.key === whatIfHeroKey);
-    if (branchHero) {
-      whatIfComparison = evaluateWhatIfBranch({
-        timeline,
-        whatIfHeroKey,
-        whatIfWaypoints: sortedWaypoints,
-        currentTimeSec: t,
-        allySide,
-        mapVariant,
-        enemyMentality,
-        blueWinProb,
-        turretStance,
-        heroName: branchHero.hero ? branchHero.hero.name : branchHero.lane,
-        heroLane: branchHero.lane,
-      });
-    }
-  }
+  // 5. Multi-Hero Side-by-Side What-If Branch Comparison
+  const whatIfComparison = evaluateMultiHeroWhatIfBranches({
+    timeline,
+    branches: mergedBranches,
+    heroes: baseHeroes,
+    happenings,
+    currentTimeSec: t,
+    allySide,
+    mapVariant,
+    enemyMentality,
+    blueWinProb,
+    turretStance,
+  });
 
   const blueTotalGold = baseHeroes
     .filter((h) => h.side === 'blue')
@@ -1584,6 +2037,7 @@ export function computeSimulationSnapshot(params: {
     redTotalExp,
     feedback,
     whatIfComparison,
+    happenings,
   };
 }
 
@@ -1603,9 +2057,8 @@ function describeMapPoint(pt: MapCoordinate, mapVariant: MapVariantId): string {
 }
 
 /**
- * Deterministic Teamfight & Retribution Clash Simulator at any point on the map.
- * Factors in exact simulated Level, Gold/Items, phase power spikes, CC chains,
- * anti-heal coverage, Battle Spells, ambush surprise, turret fire, and Retribution smite damage!
+ * Deterministic Teamfight & Retribution Clash Simulator at any point on the map,
+ * now powered by authentic skill/passive Movement Speed & Global Reach ETAs!
  */
 export function simulateClashAtPoint(params: {
   snapshot: SimulationSnapshot;
@@ -1615,34 +2068,43 @@ export function simulateClashAtPoint(params: {
 }): ClashSimulationResult {
   const { snapshot, center, allySide, mapVariant } = params;
   const engageRadius = 210;
-  const reinforcementRadius = 395;
+  const baseReinforcementRadius = 395;
   const mins = snapshot.timeSec / 60;
 
-  const toParticipant = (h: SimHeroState, opposingSideHeroes: SimHeroState[]): ClashParticipant | null => {
+  const inClashReach = (h: SimHeroState): boolean => {
     const dist = Math.hypot(h.x - center.x, h.y - center.y);
-    if (dist > reinforcementRadius) return null;
+    const reach =
+      baseReinforcementRadius +
+      (h.movement.globalReach ? 290 : 0) +
+      (h.movement.wallIgnore ? 65 : 0);
+    return dist <= reach;
+  };
 
-    const mobility = h.hero ? h.hero.attributes.mobility : 68;
-    const speedPerSec = 58 + (mobility / 100) * 32; // ~60–90 map units/sec
-    const arrivalSec =
+  const toParticipant = (
+    h: SimHeroState,
+    opposingSideHeroes: SimHeroState[]
+  ): ClashParticipant | null => {
+    const dist = Math.hypot(h.x - center.x, h.y - center.y);
+    if (!inClashReach(h)) return null;
+
+    const speedPerSec = h.movement.mapUnitsPerSec;
+    const rawEta =
       dist <= engageRadius
         ? 0
-        : Number(clamp((dist - engageRadius) / speedPerSec, 0.5, 4.5).toFixed(1));
+        : h.movement.globalReach && dist > 320
+          ? 2.2
+          : (dist - engageRadius) / Math.max(36, speedPerSec);
 
-    // Phase combat multiplier from hero powerSpikes
+    const arrivalSec =
+      dist <= engageRadius ? 0 : Number(clamp(rawEta, 0.5, 4.8).toFixed(1));
+
     const spikes = h.hero?.powerSpikes ?? { early: 72, mid: 75, late: 75 };
     const phaseWeight =
-      mins < 6
-        ? spikes.early
-        : mins < 12
-          ? spikes.mid
-          : spikes.late;
+      mins < 6 ? spikes.early : mins < 12 ? spikes.mid : spikes.late;
 
-    // Level & Ult spike + Item power scaling
     const levelPower = 52 + h.level * 6.8 + (h.level >= 4 ? 14 : 0);
     const itemPower = h.itemsCompleted * 15 + (h.gold / 1000) * 2.4;
 
-    // Pairwise counter advantage against enemies actually showing up to this clash
     let counterMod = 0;
     if (h.hero) {
       for (const opp of opposingSideHeroes) {
@@ -1652,16 +2114,16 @@ export function simulateClashAtPoint(params: {
       }
     }
 
-    // Arrival delay penalty (late reinforcements contribute less to opening burst)
-    const arrivalFactor = clamp(1 - arrivalSec * 0.14, 0.42, 1);
+    const arrivalFactor = clamp(1 - arrivalSec * 0.135, 0.42, 1);
 
-    // Anti-heal check: innate anti-heal tag or 2+ items completed on Roam/Mid/EXP/Gold
     const hasAntiHeal = Boolean(
       h.hero?.tags.includes('Anti-Heal') ||
-        (h.itemsCompleted >= 2 && (h.lane === 'Roam' || h.lane === 'Mid' || h.lane === 'EXP'))
+        (h.itemsCompleted >= 2 &&
+          (h.lane === 'Roam' || h.lane === 'Mid' || h.lane === 'EXP'))
     );
 
-    const rawPower = (levelPower + itemPower + phaseWeight * 0.45 + counterMod) * arrivalFactor;
+    const rawPower =
+      (levelPower + itemPower + phaseWeight * 0.45 + counterMod) * arrivalFactor;
 
     return {
       key: h.key,
@@ -1673,6 +2135,7 @@ export function simulateClashAtPoint(params: {
       gold: h.gold,
       itemsCompleted: h.itemsCompleted,
       battleSpell: h.battleSpell,
+      effectiveMs: h.movement.effectiveMs,
       arrivalSec,
       effectivePower: Math.round(rawPower),
       hasAntiHeal,
@@ -1680,10 +2143,10 @@ export function simulateClashAtPoint(params: {
   };
 
   const nearBlueRaw = snapshot.heroes.filter(
-    (h) => h.side === 'blue' && Math.hypot(h.x - center.x, h.y - center.y) <= reinforcementRadius
+    (h) => h.side === 'blue' && inClashReach(h)
   );
   const nearRedRaw = snapshot.heroes.filter(
-    (h) => h.side === 'red' && Math.hypot(h.x - center.x, h.y - center.y) <= reinforcementRadius
+    (h) => h.side === 'red' && inClashReach(h)
   );
 
   const blueParticipants = nearBlueRaw
@@ -1699,22 +2162,24 @@ export function simulateClashAtPoint(params: {
   let bluePower = blueParticipants.reduce((s, p) => s + p.effectivePower, 0);
   let redPower = redParticipants.reduce((s, p) => s + p.effectivePower, 0);
 
-  // Teamfight synergy & CC chain bonus
   const blueCC = blueParticipants.reduce((s, p) => s + (p.hero?.attributes.cc ?? 55), 0);
   const redCC = redParticipants.reduce((s, p) => s + (p.hero?.attributes.cc ?? 55), 0);
   const blueHasPurify = blueParticipants.some((p) => p.battleSpell === 'Purify');
   const redHasPurify = redParticipants.some((p) => p.battleSpell === 'Purify');
   const blueHasFlickerEngage = blueParticipants.some(
-    (p) => p.battleSpell === 'Flicker' && (p.hero?.tags.includes('Hard-Engage') || p.lane === 'Roam')
+    (p) =>
+      p.battleSpell === 'Flicker' &&
+      (p.hero?.tags.includes('Hard-Engage') || p.lane === 'Roam')
   );
   const redHasFlickerEngage = redParticipants.some(
-    (p) => p.battleSpell === 'Flicker' && (p.hero?.tags.includes('Hard-Engage') || p.lane === 'Roam')
+    (p) =>
+      p.battleSpell === 'Flicker' &&
+      (p.hero?.tags.includes('Hard-Engage') || p.lane === 'Roam')
   );
 
   bluePower += blueCC * (redHasPurify ? 0.1 : 0.16);
   redPower += redCC * (blueHasPurify ? 0.1 : 0.16);
 
-  // Sustain vs Anti-Heal check
   const blueSustain = blueParticipants.filter(
     (p) => p.hero && (p.hero.tags.includes('Healer') || SUSTAIN_HERO_IDS.has(p.hero.id))
   );
@@ -1735,7 +2200,6 @@ export function simulateClashAtPoint(params: {
     antiHealNote = `Anti-Heal online (Dominance Ice / Glowing Wand / Sea Halberd) — cuts ${redSustain[0].name}'s healing by 50%.`;
   }
 
-  // Bush Ambush First-Strike Bonus
   let ambushBonusSide: TeamSide | null = null;
   if (snapshot.feedback.active && snapshot.feedback.inBush && !snapshot.feedback.isSpottedByEnemy) {
     const subj = snapshot.heroes.find((h) => h.isDragged || h.isBranchControlled);
@@ -1755,7 +2219,6 @@ export function simulateClashAtPoint(params: {
     }
   }
 
-  // Standing Turret Support
   let turretSupportSide: TeamSide | null = null;
   const nearbyTurret = snapshot.turrets.find(
     (tr) => tr.standing && Math.hypot(tr.x - center.x, tr.y - center.y) <= 160
@@ -1767,14 +2230,14 @@ export function simulateClashAtPoint(params: {
     else redPower += turretBonus;
   }
 
-  // Logistic fight win probability
   let blueWinPct = 50;
   if (blueParticipants.length === 0 && redParticipants.length > 0) {
     blueWinPct = 6;
   } else if (redParticipants.length === 0 && blueParticipants.length > 0) {
     blueWinPct = 94;
   } else if (bluePower + redPower > 0) {
-    const ratioDiff = (bluePower - redPower) / Math.max(180, (bluePower + redPower) * 0.5);
+    const ratioDiff =
+      (bluePower - redPower) / Math.max(180, (bluePower + redPower) * 0.5);
     blueWinPct = clamp(Math.round(100 / (1 + Math.exp(-3.1 * ratioDiff))), 5, 95);
   }
   const redWinPct = 100 - blueWinPct;
@@ -1796,7 +2259,6 @@ export function simulateClashAtPoint(params: {
           redParticipants.length
         );
 
-  // Priority target & TTK calculation
   const enemyParticipants = allySide === 'blue' ? redParticipants : blueParticipants;
   const allyParticipants = allySide === 'blue' ? blueParticipants : redParticipants;
   const priorityCandidate =
@@ -1815,11 +2277,7 @@ export function simulateClashAtPoint(params: {
     : 65;
 
   const estimatedTtkSec = Number(
-    clamp(
-      (targetTankiness * 4.8) / Math.max(90, allyBurstSum * 0.72),
-      1.6,
-      8.5
-    ).toFixed(1)
+    clamp((targetTankiness * 4.8) / Math.max(90, allyBurstSum * 0.72), 1.6, 8.5).toFixed(1)
   );
 
   const priorityTarget = priorityCandidate
@@ -1831,7 +2289,6 @@ export function simulateClashAtPoint(params: {
       }
     : null;
 
-  // Retribution Smite Duel (when near Turtle or Lord pit!)
   let retributionDuel: RetributionDuelInfo | null = null;
   const nearEpic = snapshot.creeps.find(
     (c) =>
@@ -1845,15 +2302,16 @@ export function simulateClashAtPoint(params: {
     const redJgl = snapshot.heroes.find((h) => h.side === 'red' && h.lane === 'Jungle');
     const bLv = blueJgl?.level ?? 4;
     const rLv = redJgl?.level ?? 4;
-    // Authentic MLBB Retribution true damage formula: 520 + 80 * Level
     const blueRetriDmg = 520 + 80 * bLv;
     const redRetriDmg = 520 + 80 * rLv;
     const bSecureBonus =
-      blueJgl?.hero && (OBJECTIVE_SECURE_IDS.has(blueJgl.hero.id) || blueJgl.hero.tags.includes('Objective-Secure'))
+      blueJgl?.hero &&
+      (OBJECTIVE_SECURE_IDS.has(blueJgl.hero.id) || blueJgl.hero.tags.includes('Objective-Secure'))
         ? 8
         : 0;
     const rSecureBonus =
-      redJgl?.hero && (OBJECTIVE_SECURE_IDS.has(redJgl.hero.id) || redJgl.hero.tags.includes('Objective-Secure'))
+      redJgl?.hero &&
+      (OBJECTIVE_SECURE_IDS.has(redJgl.hero.id) || redJgl.hero.tags.includes('Objective-Secure'))
         ? 8
         : 0;
     const bPresent = blueParticipants.some((p) => p.lane === 'Jungle');
@@ -1879,7 +2337,6 @@ export function simulateClashAtPoint(params: {
     };
   }
 
-  // Key Battle Spell Swing description
   let keySpellSwing = 'Standard cooldown trade — save Flicker for backline reposition.';
   if (blueHasFlickerEngage && redHasPurify) {
     keySpellSwing = 'Blue Flicker-engage vs Red Purify — bait enemy Purify before committing full wombo.';
@@ -1923,7 +2380,7 @@ export function simulateClashAtPoint(params: {
           priorityTarget ? `${priorityTarget.name} (${priorityTarget.ttkSec}s TTK)` : 'enemy backline'
         }${ambushBonusSide === allySide ? ' using Fog-of-War First-Strike burst' : ''}.`
       : call === 'CONTEST'
-        ? `Close ${allyCount}v${enemyCount} skirmish at ${locationLabel}. Wait for late reinforcements (${
+        ? `Close ${allyCount}v${enemyCount} skirmish at ${locationLabel}. Wait for reinforcements (${
             allyParticipants.find((p) => p.arrivalSec > 0)?.name ?? 'flankers'
           }) and play around ${keySpellSwing.split('—')[0].trim()}.`
         : `Disadvantaged clash at ${locationLabel} (${allyWinPct}% win odds${

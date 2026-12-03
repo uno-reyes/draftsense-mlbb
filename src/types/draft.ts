@@ -219,10 +219,37 @@ export interface WhatIfWaypoint {
   y: number;
 }
 
+export interface HeroMovementProfile {
+  baseMs: number;
+  bootsMs: number;
+  kitBonusMs: number;
+  mapBonusMs: number;
+  effectiveMs: number;
+  mapUnitsPerSec: number;
+  kitNote: string;
+  wallIgnore: boolean;
+  globalReach: boolean;
+}
+
+export interface AutonomousHappening {
+  heroKey: string;
+  heroName: string;
+  side: TeamSide;
+  lane: Lane;
+  probability: number;
+  actionCode: string; // e.g. 'INTERCEPT', 'CROSS-PUSH', 'COUNTER-INVADE', 'PEEL', 'CONTEST', 'AMBUSH', 'DEFEND', 'DISENGAGE'
+  actionLabel: string;
+  reason: string;
+  effectiveMs: number;
+  etaSec: number;
+}
+
 export interface WhatIfBranchComparison {
   active: boolean;
   heroKey: string;
   heroName: string;
+  controlledCount: number;
+  controlledHeroNames: string[];
   startSec: number;
   endSec: number;
   waypointCount: number;
@@ -238,6 +265,15 @@ export interface WhatIfBranchComparison {
   summary: string;
   originalPath: MapCoordinate[];
   branchPath: MapCoordinate[];
+  heroPaths: {
+    heroKey: string;
+    side: TeamSide;
+    isUserHero: boolean;
+    originalPath: MapCoordinate[];
+    branchPath: MapCoordinate[];
+    waypoints: WhatIfWaypoint[];
+  }[];
+  happenings: AutonomousHappening[];
 }
 
 export interface ClashParticipant {
@@ -250,6 +286,7 @@ export interface ClashParticipant {
   gold: number;
   itemsCompleted: number;
   battleSpell: string;
+  effectiveMs: number;
   arrivalSec: number; // 0 = already in clash radius
   effectivePower: number;
   hasAntiHeal: boolean;
@@ -294,6 +331,8 @@ export interface ClashSimulationResult {
   redParticipants: ClashParticipant[];
 }
 
+export type MapBackgroundMode = 'vector' | 'terrain' | 'custom';
+
 export interface InitialStrategySimState {
   mapVariant?: MapVariantId;
   turretStance?: TurretStance;
@@ -301,8 +340,10 @@ export interface InitialStrategySimState {
   enemyMentality?: EnemyMentality;
   timeSec?: number;
   fogOfWar?: boolean;
+  mapBgMode?: MapBackgroundMode;
   whatIfHeroKey?: string | null;
   whatIfWaypoints?: WhatIfWaypoint[];
+  whatIfBranches?: Record<string, WhatIfWaypoint[]>;
 }
 
 export interface SimHeroState {
@@ -313,8 +354,10 @@ export interface SimHeroState {
   isUserHero: boolean;
   isDragged: boolean;
   isBranchControlled?: boolean;
+  isAutonomousAdjusted?: boolean;
   visibleToAlly: boolean;
   battleSpell: string;
+  movement: HeroMovementProfile;
   x: number;
   y: number;
   from: MapCoordinate;
@@ -330,6 +373,7 @@ export interface SimHeroState {
   roleOrder: string;
   reactionProb?: number; // 0-100 probability of reactive move toward/away from user
   reactionTag?: string;  // e.g. "78% GANK", "82% DEFEND", "64% PEEL"
+  reactionReason?: string;
 }
 
 export interface ExperimentalFeedback {
@@ -368,6 +412,7 @@ export interface SimulationSnapshot {
   redTotalExp: number;
   feedback: ExperimentalFeedback;
   whatIfComparison: WhatIfBranchComparison | null;
+  happenings: AutonomousHappening[];
 }
 
 export type PickOrder = 1 | 2 | 3 | 4 | 5;

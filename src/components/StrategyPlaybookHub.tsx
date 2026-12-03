@@ -12,7 +12,9 @@ import {
   EyeOff,
   Flag,
   Flame,
+  Gauge,
   GitBranch,
+  Image as ImageIcon,
   Link2,
   Map as MapIcon,
   Move,
@@ -26,6 +28,8 @@ import {
   Swords,
   Trash2,
   Trophy,
+  Upload,
+  X,
   Zap,
 } from 'lucide-react';
 import type {
@@ -34,6 +38,7 @@ import type {
   Hero,
   HistoricalStrategyId,
   InitialStrategySimState,
+  MapBackgroundMode,
   MapCoordinate,
   MapVariantId,
   TeamSide,
@@ -75,6 +80,19 @@ type PlaybackDirection = 'paused' | 'forward' | 'rewind';
 type ConsoleTab = 'sandbox' | 'clash' | 'playbook';
 const SPEED_OPTIONS = [0.5, 1, 2, 4] as const;
 
+function buildInitialBranches(
+  init?: InitialStrategySimState | null
+): Record<string, WhatIfWaypoint[]> {
+  if (!init) return {};
+  if (init.whatIfBranches && Object.keys(init.whatIfBranches).length > 0) {
+    return init.whatIfBranches;
+  }
+  if (init.whatIfHeroKey && init.whatIfWaypoints && init.whatIfWaypoints.length > 0) {
+    return { [init.whatIfHeroKey]: init.whatIfWaypoints };
+  }
+  return {};
+}
+
 export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   heroMap,
   blueSlots,
@@ -98,6 +116,14 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
     initialSimState?.enemyMentality ?? 'balanced'
   );
 
+  // Map surface: Built-in Land of Dawn Terrain, Vector HUD, or Custom Uploaded Map Image
+  const [mapBgMode, setMapBgMode] = useState<MapBackgroundMode>(
+    initialSimState?.mapBgMode ?? 'terrain'
+  );
+  const [customMapImageUrl, setCustomMapImageUrl] = useState<string | null>(null);
+  const [customMapName, setCustomMapName] = useState<string | null>(null);
+  const [customMapOpacity, setCustomMapOpacity] = useState<number>(0.82);
+
   // Continuous match timer state (0..1080 seconds = 0:00..18:00)
   const [timeSec, setTimeSec] = useState<number>(initialSimState?.timeSec ?? 120);
   const [playback, setPlayback] = useState<PlaybackDirection>('paused');
@@ -113,20 +139,17 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
     initialSimState?.fogOfWar ?? false
   );
   const [showAmbushHeatmap, setShowAmbushHeatmap] = useState<boolean>(true);
-  const [dragAnyHero, setDragAnyHero] = useState(false);
+  const [dragAnyHero, setDragAnyHero] = useState(true);
   const [draggedHeroKey, setDraggedHeroKey] = useState<string | null>(null);
   const [draggedPos, setDraggedPos] = useState<MapCoordinate | null>(null);
   const [selectedHeroKey, setSelectedHeroKey] = useState<string | null>(null);
 
-  // Branching What-If Path Recording
+  // Multi-Hero Branching What-If Control (can control ANY or ALL 10 heroes!)
+  const [whatIfBranches, setWhatIfBranches] = useState<
+    Record<string, WhatIfWaypoint[]>
+  >(() => buildInitialBranches(initialSimState));
   const [branchModeActive, setBranchModeActive] = useState<boolean>(
-    Boolean(initialSimState?.whatIfWaypoints?.length)
-  );
-  const [whatIfHeroKey, setWhatIfHeroKey] = useState<string | null>(
-    initialSimState?.whatIfHeroKey ?? null
-  );
-  const [whatIfWaypoints, setWhatIfWaypoints] = useState<WhatIfWaypoint[]>(
-    initialSimState?.whatIfWaypoints ?? []
+    () => Object.keys(buildInitialBranches(initialSimState)).length > 0
   );
 
   // Click-to-Simulate Teamfight & Retribution Clash
@@ -142,6 +165,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
   const timerWheelRef = useRef<HTMLDivElement | null>(null);
   const mapSvgRef = useRef<SVGSVGElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const allySlots = allySide === 'blue' ? blueSlots : redSlots;
   const enemySlots = allySide === 'blue' ? redSlots : blueSlots;
@@ -241,7 +265,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // Pro-Coach Keyboard Shortcuts (ignored while typing in form inputs)
+  // Pro-Coach Keyboard Shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -296,8 +320,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
         draggedHeroKey,
         draggedPos,
         turretStance,
-        whatIfHeroKey,
-        whatIfWaypoints,
+        whatIfBranches,
       }),
     [
       timeSec,
@@ -309,12 +332,11 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
       draggedHeroKey,
       draggedPos,
       turretStance,
-      whatIfHeroKey,
-      whatIfWaypoints,
+      whatIfBranches,
     ]
   );
 
-  // Compute live Teamfight & Retribution Clash Simulation when clashPoint is active
+  // Live Teamfight & Retribution Clash Simulation
   const clashResult = useMemo(() => {
     if (!clashPoint) return null;
     return simulateClashAtPoint({
@@ -341,6 +363,10 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
     (tr) => tr.side === 'red' && tr.standing
   ).length;
 
+  const controlledBranchCount = Object.keys(whatIfBranches).filter(
+    (k) => (whatIfBranches[k]?.length ?? 0) > 0
+  ).length;
+
   const topAmbushBushes = useMemo(
     () =>
       snapshot.ambushZones
@@ -359,17 +385,33 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
     setEditingTime(false);
   };
 
-  // Upsert a What-If waypoint at current timestamp (merges if within 4 seconds of an existing waypoint)
-  const recordWhatIfWaypoint = (heroKey: string, pos: MapCoordinate, atSec: number) => {
+  // Upsert a What-If waypoint for ANY hero at current timestamp
+  const recordWhatIfWaypoint = (
+    heroKey: string,
+    pos: MapCoordinate,
+    atSec: number
+  ) => {
     const roundedSec = Math.round(atSec);
-    setWhatIfHeroKey(heroKey);
-    setWhatIfWaypoints((prev) => {
-      const base = whatIfHeroKey && whatIfHeroKey !== heroKey ? [] : prev;
-      const filtered = base.filter((w) => Math.abs(w.timeSec - roundedSec) > 4);
-      return [...filtered, { timeSec: roundedSec, x: pos.x, y: pos.y }]
+    setWhatIfBranches((prev) => {
+      const existing = prev[heroKey] ?? [];
+      const filtered = existing.filter((w) => Math.abs(w.timeSec - roundedSec) > 4);
+      const updated = [...filtered, { timeSec: roundedSec, x: pos.x, y: pos.y }]
         .sort((a, b) => a.timeSec - b.timeSec)
-        .slice(0, 12);
+        .slice(0, 10);
+      return { ...prev, [heroKey]: updated };
     });
+  };
+
+  const removeHeroBranch = (heroKey: string) => {
+    setWhatIfBranches((prev) => {
+      const next = { ...prev };
+      delete next[heroKey];
+      return next;
+    });
+    if (draggedHeroKey === heroKey) {
+      setDraggedHeroKey(null);
+      setDraggedPos(null);
+    }
   };
 
   const handleDragHero = (heroKey: string, pos: MapCoordinate) => {
@@ -382,7 +424,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   const handleDragEndHero = (heroKey: string, pos: MapCoordinate) => {
     if (branchModeActive) {
       recordWhatIfWaypoint(heroKey, pos, timeSec);
-      // Release static drag override so branch interpolation drives playback seamlessly
       setDraggedHeroKey(null);
       setDraggedPos(null);
     }
@@ -394,31 +435,35 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   };
 
   const handleStartWhatIfBranch = () => {
-    const targetHero =
-      snapshot.heroes.find((h) => h.key === draggedHeroKey) ??
-      snapshot.heroes.find((h) => h.isUserHero) ??
-      allyHeroesSim[0];
-    if (!targetHero) return;
-
     setPlayback('paused');
     setBranchModeActive(true);
     setConsoleTab('sandbox');
-    if (whatIfWaypoints.length === 0 || whatIfHeroKey !== targetHero.key) {
-      recordWhatIfWaypoint(
-        targetHero.key,
-        { x: Math.round(targetHero.x), y: Math.round(targetHero.y) },
-        timeSec
-      );
+    if (draggedHeroKey && draggedPos) {
+      recordWhatIfWaypoint(draggedHeroKey, draggedPos, timeSec);
       setDraggedHeroKey(null);
       setDraggedPos(null);
     }
   };
 
-  const handleClearBranch = () => {
+  const handleClearAllBranches = () => {
     setBranchModeActive(false);
-    setWhatIfHeroKey(null);
-    setWhatIfWaypoints([]);
+    setWhatIfBranches({});
     clearExperimentalDrag();
+  };
+
+  const handleMapFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCustomMapImageUrl(reader.result);
+        setCustomMapName(file.name);
+        setMapBgMode('custom');
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleTriggerQuickClash = (targetPos?: MapCoordinate) => {
@@ -431,7 +476,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
       return;
     }
 
-    // Default clash target: dragged hero -> active Turtle/Lord -> center of user hero
     const dragged = snapshot.heroes.find((h) => h.isDragged || h.isBranchControlled);
     if (dragged) {
       setClashPoint({ x: Math.round(dragged.x), y: Math.round(dragged.y) });
@@ -460,8 +504,8 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
       enemyMentality,
       timeSec: Math.round(timeSec),
       fogOfWar,
-      whatIfHeroKey,
-      whatIfWaypoints,
+      mapBgMode: mapBgMode === 'custom' ? 'terrain' : mapBgMode,
+      whatIfBranches,
     });
     if (ok) {
       setShareCopied(true);
@@ -481,8 +525,8 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             }${snapshot.whatIfComparison.winProbDelta}% Win Odds)`
           : activeFrame.counterCallout;
 
-      const subCallout = snapshot.feedback.active
-        ? snapshot.feedback.tacticalVerdict
+      const subCallout = snapshot.happenings[0]
+        ? `Top AI Reaction: ${snapshot.happenings[0].heroName} (${snapshot.happenings[0].probability}% ${snapshot.happenings[0].actionLabel})`
         : activeFrame.mapVariantNote;
 
       await exportPlaybookSnapshotPng(mapSvgRef.current, {
@@ -502,7 +546,16 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Control Header: Map Type Selector + Turret Stance + Share / Export */}
+      {/* Hidden File Input for Custom Map Image Upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleMapFileChange}
+        className="hidden"
+      />
+
+      {/* Top Control Header: Map Type Selector + Surface Mode + Turret Stance + Share / Export */}
       <section className="hud-panel rounded-xl p-4 border border-[#F5B700]/30 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -511,11 +564,11 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 LIVE TACTICAL SIMULATOR
               </span>
               <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide text-white">
-                Strategy Map, Fog-of-War, What-If Branches &amp; Clash Sim
+                Multi-Hero What-If AI, Hero Speed Physics &amp; Land of Dawn Map
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Simulate rotations, Fog-of-War bush ambushes, What-If alternative routes, and Retribution/Teamfight clashes at any exact timestamp.
+              Move any of the 10 heroes to trigger highest-probability autonomous reactions powered by hero skills, passive movement speed, vision, and all 18 Land of Dawn creeps.
             </p>
           </div>
 
@@ -531,12 +584,54 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               </button>
             )}
 
+            {/* Map Background Surface Selector (Terrain | Vector | Upload Custom Map Image) */}
+            <div className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80">
+              <button
+                type="button"
+                onClick={() => setMapBgMode('terrain')}
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                  mapBgMode === 'terrain'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+                title="Built-in Land of Dawn illustrated terrain map"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                Terrain
+              </button>
+              <button
+                type="button"
+                onClick={() => setMapBgMode('vector')}
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                  mapBgMode === 'vector'
+                    ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+                title="Minimal dark esports tactical vector grid"
+              >
+                Vector
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                  mapBgMode === 'custom' && customMapImageUrl
+                    ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55'
+                    : 'text-slate-300 hover:text-[#F5B700] border border-transparent'
+                }`}
+                title="Upload your own MLBB Land of Dawn map image (PNG/JPG/WebP)"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Upload Map
+              </button>
+            </div>
+
             {/* Turret Stance Toggle */}
             <div className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80">
               <button
                 type="button"
                 onClick={() => setTurretStance('offensive')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
                   turretStance === 'offensive'
                     ? 'bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/50'
                     : 'text-slate-400 hover:text-white border border-transparent'
@@ -548,7 +643,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               <button
                 type="button"
                 onClick={() => setTurretStance('defensive')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
                   turretStance === 'defensive'
                     ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
                     : 'text-slate-400 hover:text-white border border-transparent'
@@ -568,17 +663,17 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/60'
                   : 'bg-[#0D1320] text-slate-200 border-slate-700 hover:border-[#00E5FF] hover:text-[#00E5FF]'
               }`}
-              title="Copy a shareable link with the full 5v5 draft, timestamp, fog setting, and What-If route"
+              title="Copy a shareable link with the full 5v5 draft, timestamp, fog setting, and all What-If hero routes"
             >
               {shareCopied ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  Link Copied
+                  Copied
                 </>
               ) : (
                 <>
                   <Link2 className="w-3.5 h-3.5" />
-                  Share Playbook
+                  Share
                 </>
               )}
             </button>
@@ -588,19 +683,63 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               onClick={handleExportPng}
               disabled={exportingPng}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#0D1320] text-slate-200 border border-slate-700 hover:border-[#F5B700] hover:text-[#F5B700] transition-colors cursor-pointer disabled:opacity-50"
-              title="Download a broadcast-ready PNG snapshot of this tactical map & callout"
+              title="Download a broadcast-ready PNG snapshot of this tactical board"
             >
               <Camera className="w-3.5 h-3.5" />
-              {exportingPng ? 'Exporting...' : 'Export PNG'}
+              {exportingPng ? '...' : 'PNG'}
             </button>
           </div>
         </div>
+
+        {/* Custom Map Image Opacity Strip (only visible when a custom map is uploaded) */}
+        {mapBgMode === 'custom' && customMapImageUrl && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F5B700]/10 border border-[#F5B700]/35 px-3 py-1.5 text-xs">
+            <div className="flex items-center gap-2 text-amber-100">
+              <ImageIcon className="w-3.5 h-3.5 text-[#F5B700]" />
+              <span className="font-semibold truncate max-w-[220px]">
+                Custom Map: {customMapName ?? 'Uploaded Image'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                Opacity
+                <input
+                  type="range"
+                  min={35}
+                  max={100}
+                  value={Math.round(customMapOpacity * 100)}
+                  onChange={(e) => setCustomMapOpacity(Number(e.target.value) / 100)}
+                  className="w-20 accent-[#F5B700] cursor-pointer"
+                />
+                <span className="font-mono-num w-8">{Math.round(customMapOpacity * 100)}%</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="text-[11px] font-bold text-[#00E5FF] hover:underline cursor-pointer"
+              >
+                Replace
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomMapImageUrl(null);
+                  setCustomMapName(null);
+                  setMapBgMode('terrain');
+                }}
+                className="text-[11px] font-bold text-slate-300 hover:text-[#FF2A5F] cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Latest MLBB Map Variant Picker */}
         <div className="pt-2 border-t border-slate-800/80">
           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
             <MapIcon className="w-3.5 h-3.5 text-emerald-400" />
-            Active MLBB Map Type
+            Active MLBB Map Type (Affects Movement Speed &amp; Bushes)
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {MAP_VARIANTS.map((mv) => {
@@ -638,7 +777,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
       {/* VOD Match Clock, Slow-Rewind, Scrubber & Tactical Layer Controls */}
       <section className="hud-panel rounded-xl p-3.5 border border-[#00E5FF]/30 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Interactive Click & Mouse-Wheel Timer Label + Playback */}
           <div className="flex flex-wrap items-center gap-2">
             <div
               ref={timerWheelRef}
@@ -748,7 +886,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               </button>
             </div>
 
-            {/* Speed Selector */}
             <div className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-800">
               {SPEED_OPTIONS.map((sp) => (
                 <button
@@ -809,13 +946,13 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/65'
                   : 'bg-[#0D1320] text-slate-300 border-slate-700 hover:text-[#F5B700]'
               }`}
-              title="Record a multi-waypoint What-If alternative route and compare Gold & Win Odds vs default"
+              title="Control ANY of the 10 heroes and record multi-hero What-If scenarios"
             >
               <GitBranch className="w-3.5 h-3.5" />
-              What-If
-              {whatIfWaypoints.length > 0 && (
-                <span className="font-mono-num text-[10px] px-1 rounded bg-[#F5B700]/20">
-                  {whatIfWaypoints.length}
+              What-If (All 10)
+              {controlledBranchCount > 0 && (
+                <span className="font-mono-num text-[10px] px-1 rounded bg-[#F5B700]/25">
+                  {controlledBranchCount}
                 </span>
               )}
             </button>
@@ -860,14 +997,14 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               type="button"
               onClick={() => setDragAnyHero((v) => !v)}
               className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                dragAnyHero
+                dragAnyHero || branchModeActive
                   ? 'bg-violet-500/18 text-violet-300 border-violet-400/50'
                   : 'bg-[#0D1320] text-slate-300 border-slate-700'
               }`}
-              title="Toggle dragging only your hero ball vs dragging any hero"
+              title="Allow dragging any of the 10 heroes (always enabled in What-If mode)"
             >
               <Move className="w-3.5 h-3.5" />
-              {dragAnyHero ? 'Any' : 'My Hero'}
+              {dragAnyHero || branchModeActive ? 'All 10' : 'My Hero'}
             </button>
 
             <button
@@ -945,7 +1082,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
         </div>
       </section>
 
-      {/* Main Workspace: Left Interactive Map + Economy | Right 3-Tab Tactical Console */}
+      {/* Main Workspace: Left Interactive Map + Economy/Speed | Right 3-Tab Tactical Console */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left 7 Cols */}
         <div className="lg:col-span-7 space-y-3.5">
@@ -953,6 +1090,9 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             snapshot={snapshot}
             mapVariant={mapVariant}
             allySide={allySide}
+            mapBgMode={mapBgMode}
+            customMapImageUrl={customMapImageUrl}
+            customMapOpacity={customMapOpacity}
             showAllyArrows={showAllyArrows}
             showEnemyArrows={showEnemyArrows}
             showSightRanges={showSightRanges}
@@ -960,7 +1100,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             showAmbushHeatmap={showAmbushHeatmap}
             dragAnyHero={dragAnyHero}
             branchModeActive={branchModeActive}
-            whatIfWaypoints={whatIfWaypoints}
             clashResult={clashResult}
             pickClashMode={pickClashMode}
             selectedPlacementKey={selectedHeroKey}
@@ -972,13 +1111,13 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             onPickMapPoint={(pt) => handleTriggerQuickClash(pt)}
           />
 
-          {/* Live Economy & Turret Scoreboard */}
+          {/* Live Economy, Turrets & Estimated Hero Movement Speed */}
           <div className="hud-panel rounded-xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <Coins className="w-4 h-4 text-[#F5B700]" />
                 <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white">
-                  Live Economy &amp; Turrets @ {formatMatchClock(timeSec)}
+                  Live Economy, Turrets &amp; Movement Speed @ {formatMatchClock(timeSec)}
                 </h3>
               </div>
 
@@ -1026,6 +1165,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   {team.list.map((h) => (
                     <div
                       key={`econ-${h.key}`}
+                      title={`Speed Breakdown: Base ${h.movement.baseMs} + Boots/Items ${h.movement.bootsMs} + Kit ${h.movement.kitBonusMs} + Map ${h.movement.mapBonusMs} = ${h.movement.effectiveMs} eff. MS (${h.movement.kitNote})`}
                       className={`rounded-lg px-2.5 py-1.5 border flex items-center gap-2 ${
                         h.isUserHero || h.isDragged || h.isBranchControlled
                           ? 'bg-[#F5B700]/[0.08] border-[#F5B700]/55'
@@ -1054,9 +1194,15 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                               </span>
                             )}
                           </span>
-                          <span className="font-mono-num text-[11px] font-bold text-[#F5B700]">
-                            {h.gold.toLocaleString()}g
-                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="inline-flex items-center gap-0.5 font-mono-num text-[10px] font-bold text-emerald-300">
+                              <Gauge className="w-2.5 h-2.5" />
+                              {h.movement.effectiveMs}
+                            </span>
+                            <span className="font-mono-num text-[11px] font-bold text-[#F5B700]">
+                              {h.gold.toLocaleString()}g
+                            </span>
+                          </div>
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="font-mono-num text-[9.5px] font-bold px-1 rounded bg-slate-800 text-cyan-300">
@@ -1072,6 +1218,9 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                             {h.itemsCompleted}/6 · {h.battleSpell.split(' ')[0]}
                           </span>
                         </div>
+                        <div className="text-[9.5px] text-slate-500 truncate mt-0.5">
+                          {h.movement.kitNote}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1083,7 +1232,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
         {/* Right 5 Cols: Clean 3-Tab Tactical Console */}
         <div className="lg:col-span-5 space-y-3">
-          {/* Console Tab Switcher */}
           <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#0B101D] p-1 border border-slate-800">
             <button
               type="button"
@@ -1095,7 +1243,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               }`}
             >
               <Brain className="w-3.5 h-3.5" />
-              <span>Sandbox &amp; What-If</span>
+              <span>What-If &amp; AI</span>
             </button>
             <button
               type="button"
@@ -1123,16 +1271,16 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             </button>
           </div>
 
-          {/* TAB 1: SANDBOX, WHAT-IF BRANCH COMPARISON & AMBUSH RADAR */}
+          {/* TAB 1: MULTI-HERO WHAT-IF + AUTONOMOUS HAPPENINGS + MENTALITY AI */}
           {consoleTab === 'sandbox' && (
             <div className="space-y-3">
-              {/* Branching What-If Route Recorder & Side-by-Side Comparison */}
+              {/* Multi-Hero What-If Control & Comparison Card */}
               <div className="hud-panel rounded-xl p-4 border border-[#F5B700]/45 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <GitBranch className="w-4 h-4 text-[#F5B700]" />
                     <h3 className="font-display text-sm font-bold uppercase tracking-wider text-white">
-                      What-If Branch Recorder
+                      Multi-Hero What-If Controller
                     </h3>
                   </div>
 
@@ -1143,7 +1291,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                         onClick={handleStartWhatIfBranch}
                         className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#F5B700] text-[#0A0E17] hover:brightness-110 cursor-pointer"
                       >
-                        Start Branch @ {formatMatchClock(timeSec)}
+                        Enable What-If @ {formatMatchClock(timeSec)}
                       </button>
                     ) : (
                       <>
@@ -1157,16 +1305,16 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-bold bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50 cursor-pointer"
                           >
                             <Play className="w-3 h-3 fill-current" />
-                            Play Branch
+                            Play
                           </button>
                         )}
                         <button
                           type="button"
-                          onClick={handleClearBranch}
+                          onClick={handleClearAllBranches}
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-bold bg-slate-800 text-slate-300 hover:text-[#FF2A5F] cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
-                          Clear
+                          Clear All
                         </button>
                       </>
                     )}
@@ -1175,11 +1323,55 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
                 {!snapshot.whatIfComparison ? (
                   <p className="text-[11.5px] text-slate-300 leading-relaxed">
-                    Rewind with <strong className="text-[#F5B700]">Slow Back</strong>, click{' '}
-                    <strong className="text-white">Start Branch</strong>, then drag your hero and step the clock forward to record an alternative play (e.g., trading Gold Turret instead of contesting 1st Turtle).
+                    Click <strong className="text-[#F5B700]">Enable What-If</strong> (or drag any hero ball directly) to reposition{' '}
+                    <strong className="text-white">any ally or enemy hero</strong> across timestamps. Every uncontrolled hero automatically recalculates and moves toward their{' '}
+                    <strong className="text-cyan-300">highest-probability reaction</strong> using their skills, passive movement speed, and vision.
                   </p>
                 ) : (
                   <div className="space-y-2.5">
+                    {/* Controlled Hero Chips (click to jump, × to release individual hero) */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {snapshot.whatIfComparison.heroPaths.map((hp) => {
+                        const heroObj = snapshot.heroes.find((h) => h.key === hp.heroKey);
+                        const label = heroObj?.hero?.name ?? heroObj?.lane ?? hp.heroKey;
+                        const isAlly = hp.side === allySide;
+                        return (
+                          <span
+                            key={`ctrl-${hp.heroKey}`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold border ${
+                              hp.isUserHero
+                                ? 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/55'
+                                : isAlly
+                                  ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50'
+                                  : 'bg-[#FF2A5F]/15 text-rose-200 border-[#FF2A5F]/50'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPlayback('paused');
+                                setTimeSec(hp.waypoints[0].timeSec);
+                                setSelectedHeroKey(hp.heroKey);
+                              }}
+                              className="cursor-pointer hover:underline"
+                              title="Jump to start of this hero's What-If path"
+                            >
+                              {label} ({hp.waypoints.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeHeroBranch(hp.heroKey)}
+                              className="opacity-75 hover:opacity-100 cursor-pointer"
+                              title={`Release ${label} back to autonomous AI`}
+                              aria-label={`Remove ${label} branch`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+
                     {/* Side-by-Side Comparison Metrics */}
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="rounded-lg bg-[#0D1320] border border-slate-800 p-2">
@@ -1242,38 +1434,17 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                       </div>
                       {snapshot.whatIfComparison.summary}
                     </div>
-
-                    {/* Recorded Waypoint Chips */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {whatIfWaypoints.map((wp, idx) => (
-                        <button
-                          key={`chip-${idx}-${wp.timeSec}`}
-                          type="button"
-                          onClick={() => {
-                            setPlayback('paused');
-                            setTimeSec(wp.timeSec);
-                          }}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0A0E17] border border-[#F5B700]/50 text-[10px] font-mono-num font-bold text-[#F5B700] hover:bg-[#F5B700]/15 cursor-pointer"
-                          title="Jump to this recorded waypoint"
-                        >
-                          #{idx + 1} · {formatMatchClock(wp.timeSec)}
-                        </button>
-                      ))}
-                      <span className="text-[10px] text-slate-400">
-                        Step +10s &amp; drag hero to extend route
-                      </span>
-                    </div>
                   </div>
                 )}
               </div>
 
-              {/* Enemy Mentality & Sight Sandbox */}
+              {/* Highest-Probability Autonomous Happenings & Enemy Mentality AI */}
               <div className="hud-panel rounded-xl p-4 border border-slate-700/80 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Brain className="w-4 h-4 text-[#00E5FF]" />
                     <h3 className="font-display text-sm font-bold uppercase tracking-wider text-white">
-                      Sight Range &amp; Enemy Mentality AI
+                      Predicted Happenings &amp; Mentality AI
                     </h3>
                   </div>
                   {snapshot.feedback.active && (
@@ -1283,7 +1454,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                       className="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-300 hover:text-[#00E5FF] cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      Reset
+                      Reset Drag
                     </button>
                   )}
                 </div>
@@ -1357,36 +1528,45 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   {snapshot.feedback.tacticalVerdict}
                 </div>
 
-                {snapshot.feedback.reactiveAgents.length > 0 && (
+                {/* Live Highest-Probability Autonomous Happenings Feed */}
+                {snapshot.happenings.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                      Reactive Enemy &amp; Ally Movement Odds
+                      Highest-Probability Autonomous Happenings ({snapshot.happenings.length})
                     </div>
-                    {snapshot.feedback.reactiveAgents.map((ra, i) => {
-                      const isAlly = ra.side === allySide;
+                    {snapshot.happenings.slice(0, 6).map((h, i) => {
+                      const isAlly = h.side === allySide;
                       return (
                         <div
-                          key={`ra-${ra.side}-${ra.lane}-${i}`}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-1.5 text-[11px]"
+                          key={`hap-${h.heroKey}-${i}`}
+                          className="rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-2 text-[11px] space-y-0.5"
                         >
-                          <div className="min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0 truncate">
+                              <span
+                                className={`font-bold ${
+                                  isAlly ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
+                                }`}
+                              >
+                                {h.heroName}
+                              </span>
+                              <span className="text-slate-500 mx-1">·</span>
+                              <span className="font-semibold text-white">{h.actionLabel}</span>
+                            </div>
                             <span
-                              className={`font-bold ${
+                              className={`font-mono-num font-extrabold shrink-0 ${
                                 isAlly ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
                               }`}
                             >
-                              {ra.heroName}
+                              {h.probability}%
                             </span>
-                            <span className="text-slate-500 mx-1">·</span>
-                            <span className="text-slate-300">{ra.action}</span>
                           </div>
-                          <span
-                            className={`font-mono-num font-extrabold shrink-0 ${
-                              isAlly ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
-                            }`}
-                          >
-                            {ra.probability}%
-                          </span>
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                            <span className="truncate">{h.reason}</span>
+                            <span className="font-mono-num text-emerald-300 shrink-0">
+                              {h.effectiveMs} MS · {h.etaSec}s
+                            </span>
+                          </div>
                         </div>
                       );
                     })}
@@ -1448,7 +1628,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 )}
               </div>
 
-              {/* Quick Target Selectors */}
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -1489,14 +1668,13 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 <div className="rounded-lg bg-[#0D1320] border border-slate-800 p-3 text-xs text-slate-300 leading-relaxed">
                   Click <strong className="text-emerald-300">Pick Map Point</strong> (or press{' '}
                   <kbd className="px-1 py-0.5 rounded bg-slate-800 text-[10px]">C</kbd>) and click anywhere on the map to simulate a live skirmish using every hero's exact{' '}
-                  <strong>Lv, Gold, Completed Items, Counter Matchups, Anti-Heal, Battle Spells, and Retribution Smite damage</strong> at{' '}
+                  <strong>Lv, Gold, Completed Items, Skill/Passive MS Arrival ETAs, Counter Matchups, Anti-Heal, Battle Spells, and Retribution Smite damage</strong> at{' '}
                   <span className="font-mono-num text-[#00E5FF]">
                     {formatMatchClock(timeSec)}
                   </span>.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {/* Callout Banner */}
                   <div
                     className={`rounded-xl p-3 border ${
                       clashResult.call === 'ENGAGE'
@@ -1524,7 +1702,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     </p>
                   </div>
 
-                  {/* Fight Win Probability Bar */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between font-mono-num text-xs font-extrabold">
                       <span className="text-[#00E5FF]">
@@ -1542,7 +1719,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     </div>
                   </div>
 
-                  {/* Key Metrics: Priority Target TTK & Retribution Smite Duel */}
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-lg bg-[#0D1320] border border-slate-800 p-2.5">
                       <div className="text-[9.5px] uppercase text-slate-400">
@@ -1566,7 +1742,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     </div>
                   </div>
 
-                  {/* Retribution Smite Duel Box (Turtle / Lord Pit) */}
                   {clashResult.retributionDuel && (
                     <div className="rounded-lg bg-purple-500/12 border border-purple-400/45 p-2.5 space-y-1.5">
                       <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-purple-200">
@@ -1600,7 +1775,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     </div>
                   )}
 
-                  {/* Battle Spell & Anti-Heal Notes */}
                   <div className="space-y-1.5 text-[11px]">
                     <div className="rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-1.5 text-amber-100">
                       <strong className="text-[#F5B700]">Spell Swing: </strong>
@@ -1612,7 +1786,6 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                     </div>
                   </div>
 
-                  {/* Participating Heroes & Arrival Timings */}
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     {[
                       { label: 'Blue In Clash', list: clashResult.blueParticipants, color: 'text-[#00E5FF]' },
@@ -1635,7 +1808,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                                   {p.name}
                                 </div>
                                 <div className="text-[9.5px] text-slate-400">
-                                  Lv.{p.level} · {p.itemsCompleted}i · {p.battleSpell.split(' ')[0]}
+                                  Lv.{p.level} · {p.effectiveMs} MS · {p.battleSpell.split(' ')[0]}
                                 </div>
                               </div>
                               <span
@@ -1736,13 +1909,16 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                           <span className="font-mono-num text-[9.5px] text-cyan-300">
                             Lv.{h.level}
                           </span>
+                          <span className="font-mono-num text-[9.5px] text-emerald-300">
+                            {h.movement.effectiveMs} MS
+                          </span>
                         </div>
                         <span className="text-[10px] font-bold text-[#00E5FF] shrink-0">
                           {h.actionLabel}
                         </span>
                       </div>
                       <p className="text-[10.5px] text-slate-300 mt-1 leading-snug">
-                        {h.roleOrder}
+                        {h.reactionReason ?? h.roleOrder}
                       </p>
                     </div>
                   );

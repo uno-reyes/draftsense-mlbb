@@ -7,6 +7,7 @@ import type {
   HistoricalStrategyId,
   InitialStrategySimState,
   Lane,
+  MapBackgroundMode,
   MapVariantId,
   PickOrder,
   RankBracket,
@@ -49,8 +50,10 @@ interface CompactWireState {
     em?: EnemyMentality;
     t?: number;
     fg?: boolean;
+    bg?: MapBackgroundMode;
     wk?: string | null;
-    wp?: [number, number, number][]; // [timeSec, x, y]
+    wp?: [number, number, number][]; // legacy single-hero [timeSec, x, y]
+    br?: Record<string, [number, number, number][]>; // multi-hero branches
   };
 }
 
@@ -111,6 +114,19 @@ export function encodePlaybookShareParam(payload: FullSharePayload): string {
   };
 
   if (payload.sim) {
+    const compactBranches: Record<string, [number, number, number][]> = {};
+    if (payload.sim.whatIfBranches) {
+      for (const [k, wps] of Object.entries(payload.sim.whatIfBranches)) {
+        if (wps.length > 0) {
+          compactBranches[k] = wps.slice(0, 10).map((w) => [
+            Math.round(w.timeSec),
+            Math.round(w.x),
+            Math.round(w.y),
+          ]);
+        }
+      }
+    }
+
     wire.sim = {
       mv: payload.sim.mapVariant,
       ts: payload.sim.turretStance,
@@ -118,12 +134,14 @@ export function encodePlaybookShareParam(payload: FullSharePayload): string {
       em: payload.sim.enemyMentality,
       t: payload.sim.timeSec !== undefined ? Math.round(payload.sim.timeSec) : undefined,
       fg: payload.sim.fogOfWar,
+      bg: payload.sim.mapBgMode === 'vector' ? 'vector' : 'terrain',
       wk: payload.sim.whatIfHeroKey ?? undefined,
       wp: payload.sim.whatIfWaypoints?.slice(0, 12).map((w) => [
         Math.round(w.timeSec),
         Math.round(w.x),
         Math.round(w.y),
       ]),
+      br: Object.keys(compactBranches).length > 0 ? compactBranches : undefined,
     };
   }
 
@@ -196,21 +214,40 @@ export function decodePlaybookShareParam(
 
     let sim: InitialStrategySimState | undefined;
     if (raw.sim && typeof raw.sim === 'object') {
-      const waypoints: WhatIfWaypoint[] = Array.isArray(raw.sim.wp)
-        ? raw.sim.wp
-            .filter(
-              (w): w is [number, number, number] =>
-                Array.isArray(w) &&
-                w.length === 3 &&
-                w.every((n) => typeof n === 'number' && Number.isFinite(n))
-            )
-            .slice(0, 12)
-            .map(([timeSec, x, y]) => ({
-              timeSec: Math.max(0, Math.min(MAX_MATCH_TIME_SEC, timeSec)),
-              x: Math.max(45, Math.min(955, x)),
-              y: Math.max(45, Math.min(955, y)),
-            }))
-        : [];
+      const sanitizeWpList = (arr: unknown): WhatIfWaypoint[] =>
+        Array.isArray(arr)
+          ? arr
+              .filter(
+                (w): w is [number, number, number] =>
+                  Array.isArray(w) &&
+                  w.length === 3 &&
+                  w.every((n) => typeof n === 'number' && Number.isFinite(n))
+              )
+              .slice(0, 12)
+              .map(([timeSec, x, y]) => ({
+                timeSec: Math.max(0, Math.min(MAX_MATCH_TIME_SEC, timeSec)),
+                x: Math.max(45, Math.min(955, x)),
+                y: Math.max(45, Math.min(955, y)),
+              }))
+          : [];
+
+      const waypoints = sanitizeWpList(raw.sim.wp);
+      const whatIfBranches: Record<string, WhatIfWaypoint[]> = {};
+      if (raw.sim.br && typeof raw.sim.br === 'object') {
+        for (const [k, list] of Object.entries(raw.sim.br)) {
+          const clean = sanitizeWpList(list);
+          if (clean.length > 0 && /^(blue|red)-(EXP|Jungle|Mid|Gold|Roam)$/.test(k)) {
+            whatIfBranches[k] = clean;
+          }
+        }
+      }
+      if (
+        Object.keys(whatIfBranches).length === 0 &&
+        typeof raw.sim.wk === 'string' &&
+        waypoints.length > 0
+      ) {
+        whatIfBranches[raw.sim.wk] = waypoints;
+      }
 
       sim = {
         mapVariant: VALID_MAPS.has(raw.sim.mv as MapVariantId)
@@ -226,8 +263,10 @@ export function decodePlaybookShareParam(
             ? Math.max(0, Math.min(MAX_MATCH_TIME_SEC, raw.sim.t))
             : 120,
         fogOfWar: Boolean(raw.sim.fg),
+        mapBgMode: raw.sim.bg === 'vector' ? 'vector' : 'terrain',
         whatIfHeroKey: typeof raw.sim.wk === 'string' ? raw.sim.wk : null,
         whatIfWaypoints: waypoints,
+        whatIfBranches,
       };
     }
 
