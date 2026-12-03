@@ -433,8 +433,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               )}
 
               {/* Main Card Body */}
-              <div className="flex items-center gap-2">
-                <HeroAvatar hero={hero} size="sm" banned={isBanned} />
+              <div className="flex items-center gap-2.5">
+                <HeroAvatar hero={hero} size="md" banned={isBanned} />
                 <div className="min-w-0 flex-1">
                   <div className="font-display font-bold text-sm text-white leading-tight truncate">
                     {hero.name}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { DamageType, Hero, HeroRole, Lane, Tier } from '../types/draft';
 
@@ -152,6 +152,12 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
   banned = false,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+    setImgLoaded(false);
+  }, [hero.avatarUrl]);
 
   const dims: Record<NonNullable<HeroAvatarProps['size']>, string> = {
     xs: 'w-7 h-7 text-[10px] rounded-md',
@@ -171,22 +177,14 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
       }`}
       style={{
         background: `radial-gradient(circle at 28% 22%, ${accent}44 0%, #162033 58%, #0A0E17 100%)`,
-        border: `1.5px solid ${accent}88`,
+        border: `1.5px solid ${accent}99`,
         boxShadow: banned ? 'none' : `inset 0 0 12px ${accent}25`,
       }}
       title={`${hero.name} — ${hero.title}`}
     >
-      {showImg ? (
-        <img
-          src={hero.avatarUrl}
-          alt={hero.name}
-          onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover"
-          loading="lazy"
-        />
-      ) : (
+      {/* Fallback crest monogram (stays underneath while image streams in) */}
+      {(!showImg || !imgLoaded) && (
         <>
-          {/* Subtle broadcast diagonal sheen */}
           <div
             className="absolute inset-0 opacity-25 pointer-events-none"
             style={{
@@ -197,16 +195,29 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
           <span className="relative z-10 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
             {hero.initials}
           </span>
-          {/* Corner micro-accent */}
-          <span
-            className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full opacity-90"
-            style={{ backgroundColor: accent }}
-          />
         </>
       )}
 
+      {showImg && (
+        <img
+          src={hero.avatarUrl}
+          alt={hero.name}
+          referrerPolicy="no-referrer"
+          decoding="async"
+          loading="lazy"
+          onLoad={() => setImgLoaded(true)}
+          onError={() => setImgFailed(true)}
+          className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-200 ${
+            imgLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
+
+      {/* Subtle esports inner rim shadow */}
+      <div className="absolute inset-0 pointer-events-none ring-1 ring-inset ring-white/10 rounded-[inherit]" />
+
       {banned && (
-        <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+        <div className="absolute inset-0 z-20 bg-black/50 flex items-center justify-center">
           <div className="w-[130%] h-0.5 bg-[#FF2A5F] -rotate-45 shadow-[0_0_6px_#FF2A5F]" />
         </div>
       )}

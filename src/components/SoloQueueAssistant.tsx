@@ -985,7 +985,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                       : 'bg-[#121826] border-slate-800 hover:border-[#00E5FF] cursor-pointer'
                 }`}
               >
-                <HeroAvatar hero={hero} size="xs" banned={banned} />
+                <HeroAvatar hero={hero} size="sm" banned={banned} />
                 <div className="min-w-0 flex-1">
                   <div className="font-display font-bold text-xs text-white truncate leading-tight">
                     {hero.name}

@@ -182,11 +182,15 @@ def fetch_endpoint(endpoint: dict[str, Any], timeout: int = 18) -> dict[str, dic
         if 0.0 <= br_f <= 1.0:
             br_f *= 100.0
 
-        parsed[normalize_name(hero_name)] = {
+        head_url = hero_info.get("head") or node.get("portrait") or node.get("head")
+        entry: dict[str, Any] = {
             "winRate": round(wr_f, 1),
             "pickRate": round(pr_f, 1),
             "banRate": round(br_f, 1),
         }
+        if isinstance(head_url, str) and head_url.startswith("http"):
+            entry["avatarUrl"] = head_url
+        parsed[normalize_name(hero_name)] = entry
 
     return parsed
 
@@ -297,6 +301,8 @@ def main() -> int:
                         bracket,
                     ),
                 }
+                if matched.get("avatarUrl") and not hero.get("avatarUrl"):
+                    hero["avatarUrl"] = matched["avatarUrl"]
                 updated_count += 1
             elif args.recalculate_tiers:
                 cur = hero["stats"][bracket]
