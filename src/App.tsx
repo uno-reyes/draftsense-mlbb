@@ -1590,20 +1590,62 @@ export function App() {
         )}
       </main>
 
-      {/* Footer Telemetry Strip */}
-      <footer className="border-t border-slate-800/80 bg-[#0A0E17]/90 py-3 px-4 mt-4">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-          <div className="flex items-center gap-2">
-            <Activity className="w-3.5 h-3.5 text-[#00E5FF]" />
-            <span>
-              <strong className="text-slate-300">DraftSense MLBB</strong> — 4-Engine
-              Precision Model (34% Meta · 28% Counter &amp; Kit · 24% Comp Pillars · 14%
-              Range, Skill Combos &amp; MS) &amp; Solo-Q Copilot
-            </span>
+      {/* Footer Telemetry Strip + Creator & AI Engineering Credits */}
+      <footer className="border-t border-slate-800/80 bg-[#0A0E17]/95 py-4 px-4 mt-4">
+        <div className="max-w-[1600px] mx-auto space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800/70">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/logo-uno.png"
+                alt="Reyes, Uno C."
+                className="w-8 h-8 rounded-lg object-cover object-top border border-[#00E5FF]/50 shrink-0"
+              />
+              <div className="text-xs leading-snug">
+                <div className="text-slate-200 font-semibold flex flex-wrap items-center gap-1.5">
+                  <span>Created &amp; Directed by</span>
+                  <a
+                    href="https://github.com/uno-reyes"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-[#F5B700] hover:underline"
+                  >
+                    Reyes, Uno C.
+                  </a>
+                  <span className="text-slate-500">·</span>
+                  <span>Co-Engineered with</span>
+                  <span className="font-bold text-[#00E5FF]">
+                    Antigravity AI (Google DeepMind)
+                  </span>
+                </div>
+                <div className="text-[10.5px] text-slate-400">
+                  MLBB Tactical Draft Architecture, Glory+ &amp; MPL Data Fusion, Interactive Strategy Map &amp; Solo-Q Copilot
+                </div>
+              </div>
+            </div>
+
+            <a
+              href="https://github.com/uno-reyes/draftsense-mlbb"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#121826] border border-slate-700/80 text-[11px] font-mono-num font-semibold text-slate-300 hover:border-[#00E5FF] hover:text-[#00E5FF] transition-colors"
+            >
+              github.com/uno-reyes/draftsense-mlbb
+            </a>
           </div>
-          <div>
-            Data Pipeline: <code className="text-slate-400">/public/data/meta_heroes.json</code> ·{' '}
-            {heroes.length} MLBB Heroes · Source: {dataset.source}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div className="flex items-center gap-2">
+              <Activity className="w-3.5 h-3.5 text-[#00E5FF]" />
+              <span>
+                <strong className="text-slate-300">DraftSense MLBB</strong> — 4-Engine
+                Precision Model (34% Meta · 28% Counter &amp; Kit · 24% Comp Pillars · 14%
+                Range, Skill Combos &amp; MS) &amp; Solo-Q Copilot
+              </span>
+            </div>
+            <div>
+              Data Pipeline: <code className="text-slate-400">/public/data/meta_heroes.json</code> ·{' '}
+              {heroes.length} MLBB Heroes · Source: {dataset.source}
+            </div>
           </div>
         </div>
       </footer>

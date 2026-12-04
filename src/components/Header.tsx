@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Shield,
   Sparkles,
-  Swords,
   User,
   UserCheck,
   Users,
@@ -68,21 +67,31 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0A0E17]/92 backdrop-blur-md">
       <div className="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Brand + Live Meta Timestamp */}
+          {/* Brand (Uno's GitHub Profile Logo) + Live Meta Timestamp */}
           <div className="flex items-center gap-3">
-            <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-[#00E5FF]/25 via-[#121826] to-[#FF2A5F]/25 border border-[#00E5FF]/45 shadow-[0_0_18px_rgba(0,229,255,0.2)]">
-              <Swords className="w-5 h-5 text-[#00E5FF]" />
+            <div
+              className="relative flex items-center justify-center w-10 h-10 rounded-xl p-[1.5px] bg-gradient-to-br from-[#00E5FF] via-[#F5B700]/75 to-[#FF2A5F] shadow-[0_0_18px_rgba(0,229,255,0.28)] shrink-0"
+              title="DraftSense MLBB — Created by Reyes, Uno C. & Antigravity AI"
+            >
+              <img
+                src="/logo-uno.png"
+                alt="Reyes, Uno C. — DraftSense MLBB Logo"
+                className="w-full h-full object-cover object-top rounded-[10px] bg-[#0A0E17]"
+              />
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#10B981] ring-2 ring-[#0A0E17]" />
             </div>
 
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white leading-none">
                   DRAFT<span className="text-[#00E5FF]">SENSE</span>{' '}
                   <span className="text-[#F5B700]">MLBB</span>
                 </h1>
                 <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold uppercase tracking-wider bg-[#F5B700]/15 text-[#F5B700] border border-[#F5B700]/35">
                   {patchVersion}
+                </span>
+                <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-[#00E5FF]/10 text-cyan-200 border border-[#00E5FF]/30">
+                  by Reyes, Uno C.
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5 text-[11px] text-slate-400">

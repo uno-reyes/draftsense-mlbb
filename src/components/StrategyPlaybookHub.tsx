@@ -36,9 +36,13 @@ import {
   Zap,
 } from 'lucide-react';
 import type {
+  ArrowPresentationSettings,
+  ArrowTone,
+  CustomTacticalArrow,
   DraftSlot,
   EnemyMentality,
   Hero,
+  HeroArrowOverride,
   HeroBuildPlan,
   HeroScenarioFlags,
   HistoricalStrategyId,
@@ -46,6 +50,9 @@ import type {
   JungleStartSide,
   MapBackgroundMode,
   MapCoordinate,
+  MapLayoutOverrides,
+  MapReplayScenarioId,
+  MapReplayScenarioPreset,
   MapVariantId,
   MatchPowerCurve,
   TeamSide,
@@ -53,6 +60,11 @@ import type {
   WavePriorityState,
   WhatIfWaypoint,
 } from '../types/draft';
+import {
+  buildScenarioBranches,
+  computeDynamicScenarioChances,
+  MAP_REPLAY_SCENARIOS,
+} from '../utils/mapReplayScenarios';
 import {
   evaluateHistoricalStrategies,
   generateStrategyTimeline,
@@ -94,6 +106,37 @@ interface StrategyPlaybookHubProps {
 type PlaybackDirection = 'paused' | 'forward' | 'rewind';
 type ConsoleTab = 'sandbox' | 'clash' | 'playbook';
 const SPEED_OPTIONS = [0.5, 1, 2, 4] as const;
+const MAP_OVERRIDES_STORAGE_KEY = 'draftsense_mlbb_map_overrides_v1';
+
+function loadSavedMapOverrides(): MapLayoutOverrides {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(MAP_OVERRIDES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as MapLayoutOverrides;
+    return {
+      creepPositions: parsed.creepPositions ?? {},
+      turretPositions: parsed.turretPositions ?? {},
+    };
+  } catch {
+    return {};
+  }
+}
+
+function saveMapPositionOverrides(ov: MapLayoutOverrides): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      MAP_OVERRIDES_STORAGE_KEY,
+      JSON.stringify({
+        creepPositions: ov.creepPositions ?? {},
+        turretPositions: ov.turretPositions ?? {},
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function buildInitialBranches(
   init?: InitialStrategySimState | null
@@ -193,6 +236,29 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
   // Compact Right-Column Tactical Console Tab
   const [consoleTab, setConsoleTab] = useState<ConsoleTab>('sandbox');
+
+  // Replay Scenario Presets (with Clear Wave / Clear Camps / Cross-Map Trade / Bush Trap assumptions!)
+  const [activeScenarioId, setActiveScenarioId] = useState<MapReplayScenarioId | null>(null);
+
+  // Interactive Map Editor: Draggable & Killable Creeps + Turrets (saved to localStorage)
+  const [editMapLayoutMode, setEditMapLayoutMode] = useState(false);
+  const [mapOverrides, setMapOverrides] = useState<MapLayoutOverrides>(() => loadSavedMapOverrides());
+
+  // Controllable & Adjustable Presentation Arrows Studio
+  const [showArrowStudio, setShowArrowStudio] = useState(false);
+  const [editArrowsMode, setEditArrowsMode] = useState(false);
+  const [drawArrowMode, setDrawArrowMode] = useState(false);
+  const [drawArrowTone, setDrawArrowTone] = useState<ArrowTone>('objective');
+  const [drawArrowDashed, setDrawArrowDashed] = useState(false);
+  const [drawArrowLabel, setDrawArrowLabel] = useState('');
+  const [arrowSettings, setArrowSettings] = useState<ArrowPresentationSettings>({
+    widthScale: 1.0,
+    opacity: 0.9,
+    curved: true,
+  });
+  const [heroArrowOverrides, setHeroArrowOverrides] = useState<Record<string, HeroArrowOverride>>({});
+  const [customArrows, setCustomArrows] = useState<CustomTacticalArrow[]>([]);
+  const [presentationMode, setPresentationMode] = useState(false);
 
   // Share / Export visual feedback
   const [shareCopied, setShareCopied] = useState(false);
@@ -380,6 +446,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
         wavePriority,
         heroBuildsByKey,
         heroFlags,
+        mapOverrides,
       }),
     [
       timeSec,
@@ -398,8 +465,121 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
       wavePriority,
       heroBuildsByKey,
       heroFlags,
+      mapOverrides,
     ]
   );
+
+  // Live "What Could Happen Next?" probability assumptions (includes Clear Wave / Clear Camp chances!)
+  const liveScenarioChances = useMemo(
+    () =>
+      computeDynamicScenarioChances({
+        snapshot,
+        allySide,
+        enemyMentality,
+        activeScenarioId,
+      }),
+    [snapshot, allySide, enemyMentality, activeScenarioId]
+  );
+
+  const activeScenarioPreset = useMemo(
+    () => MAP_REPLAY_SCENARIOS.find((s) => s.id === activeScenarioId) ?? null,
+    [activeScenarioId]
+  );
+
+  const handleApplyReplayScenario = (preset: MapReplayScenarioPreset) => {
+    setPlayback('paused');
+    setActiveScenarioId(preset.id);
+    setTimeSec(preset.timeSec);
+    setEnemyMentality(preset.recommendedMentality);
+    setTurretStance(preset.recommendedStance);
+    setWavePriority({ ...preset.wavePriority });
+
+    const branches = buildScenarioBranches(preset, allySide, flippedLanes);
+    setWhatIfBranches(branches);
+    setBranchModeActive(Object.keys(branches).length > 0);
+    setDraggedHeroKey(null);
+    setDraggedPos(null);
+
+    // Apply scenario's cleared creeps & destroyed turrets cleanly while preserving user's custom map positions!
+    const nextCreepAlive: Record<string, boolean> = {};
+    for (const cid of preset.clearedCreepIds ?? []) nextCreepAlive[cid] = false;
+    const nextTurretStand: Record<string, boolean> = {};
+    for (const tid of preset.destroyedTurretIds ?? []) nextTurretStand[tid] = false;
+    setMapOverrides((prev) => ({
+      ...prev,
+      creepAliveOverrides: nextCreepAlive,
+      turretStandingOverrides: nextTurretStand,
+    }));
+
+    if (preset.id === 'clear_bush_trap') {
+      setShowAmbushHeatmap(true);
+    }
+    setConsoleTab('sandbox');
+  };
+
+  const handleMoveCreep = (creepId: string, visualPos: MapCoordinate) => {
+    const basePos = flipMapCoord(visualPos, flippedLanes);
+    setMapOverrides((prev) => {
+      const next: MapLayoutOverrides = {
+        ...prev,
+        creepPositions: { ...(prev.creepPositions ?? {}), [creepId]: basePos },
+      };
+      saveMapPositionOverrides(next);
+      return next;
+    });
+  };
+
+  const handleToggleCreepAlive = (creepId: string, nextAlive: boolean) => {
+    setMapOverrides((prev) => ({
+      ...prev,
+      creepAliveOverrides: { ...(prev.creepAliveOverrides ?? {}), [creepId]: nextAlive },
+    }));
+  };
+
+  const handleMoveTurret = (turretId: string, visualPos: MapCoordinate) => {
+    const basePos = flipMapCoord(visualPos, flippedLanes);
+    setMapOverrides((prev) => {
+      const next: MapLayoutOverrides = {
+        ...prev,
+        turretPositions: { ...(prev.turretPositions ?? {}), [turretId]: basePos },
+      };
+      saveMapPositionOverrides(next);
+      return next;
+    });
+  };
+
+  const handleToggleTurretStanding = (turretId: string, nextStanding: boolean) => {
+    setMapOverrides((prev) => ({
+      ...prev,
+      turretStandingOverrides: { ...(prev.turretStandingOverrides ?? {}), [turretId]: nextStanding },
+    }));
+  };
+
+  const handleResetMapPositions = () => {
+    const next: MapLayoutOverrides = {
+      creepPositions: {},
+      turretPositions: {},
+      creepAliveOverrides: mapOverrides.creepAliveOverrides,
+      turretStandingOverrides: mapOverrides.turretStandingOverrides,
+    };
+    saveMapPositionOverrides(next);
+    setMapOverrides(next);
+  };
+
+  const handleReviveAllObjects = () => {
+    setMapOverrides((prev) => ({
+      ...prev,
+      creepAliveOverrides: {},
+      turretStandingOverrides: {},
+    }));
+  };
+
+  const customPosCount =
+    Object.keys(mapOverrides.creepPositions ?? {}).length +
+    Object.keys(mapOverrides.turretPositions ?? {}).length;
+  const killedOverrideCount =
+    Object.values(mapOverrides.creepAliveOverrides ?? {}).filter((v) => v === false).length +
+    Object.values(mapOverrides.turretStandingOverrides ?? {}).filter((v) => v === false).length;
 
   // Live Teamfight & Retribution Clash Simulation
   const clashResult = useMemo(() => {
@@ -735,6 +915,25 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   }
                   return next;
                 });
+                setCustomArrows((prev) =>
+                  prev.map((a) => ({
+                    ...a,
+                    from: flipMapCoord(a.from, true),
+                    to: flipMapCoord(a.to, true),
+                    control: flipMapCoord(a.control, true),
+                  }))
+                );
+                setHeroArrowOverrides((prev) => {
+                  const next: Record<string, HeroArrowOverride> = {};
+                  for (const [k, ov] of Object.entries(prev)) {
+                    next[k] = {
+                      ...ov,
+                      to: ov.to ? flipMapCoord(ov.to, true) : undefined,
+                      control: ov.control ? flipMapCoord(ov.control, true) : undefined,
+                    };
+                  }
+                  return next;
+                });
               }}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
                 flippedLanes
@@ -1059,12 +1258,59 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                 showAmbushHeatmap
                   ? 'bg-[#FF2A5F]/18 text-rose-200 border-[#FF2A5F]/55'
-                  : 'bg-[#0D1320] text-slate-500 border-slate-800'
+                  : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
               }`}
-              title="Highlight unlit bushes with high enemy ambush probability"
+              title="Show dark bushes where enemies are likely hiding (click any highlighted bush for what to do)"
             >
               <Flame className="w-3.5 h-3.5" />
-              Ambush Heat
+              Bush Traps
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditMapLayoutMode((v) => !v);
+                setDrawArrowMode(false);
+                setEditArrowsMode(false);
+                setPickClashMode(false);
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                editMapLayoutMode
+                  ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/65'
+                  : 'bg-[#0D1320] text-slate-300 border-slate-700 hover:text-[#F5B700]'
+              }`}
+              title="Drag any Creep or Turret to fix its position, or click any Creep/Turret to Kill/Destroy/Revive it"
+            >
+              <Move className="w-3.5 h-3.5" />
+              Edit Creeps/Turrets
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowArrowStudio((v) => {
+                  const next = !v;
+                  if (!next) {
+                    setDrawArrowMode(false);
+                    setEditArrowsMode(false);
+                  }
+                  return next;
+                });
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                showArrowStudio || drawArrowMode || editArrowsMode
+                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60'
+                  : 'bg-[#0D1320] text-slate-300 border-slate-700 hover:text-emerald-300'
+              }`}
+              title="Adjust hero arrows, draw custom curved coaching arrows & switch to clean Presentation Mode"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              Arrows Studio
+              {customArrows.length > 0 && (
+                <span className="font-mono-num text-[9.5px] px-1 rounded bg-emerald-500/25">
+                  {customArrows.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -1237,6 +1483,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   onClick={() => {
                     setPlayback('paused');
                     setTimeSec(win.anchorSec);
+                    setActiveScenarioId(null);
                   }}
                   className={`text-left rounded-lg px-2 py-1.5 border transition-all cursor-pointer ${
                     active
@@ -1254,6 +1501,268 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               );
             })}
           </div>
+
+          {/* 8 One-Click Replay Scenarios (Including Wave-Clear, Camp-Clear, Cross-Map Trade & Bush Traps!) */}
+          <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-300">
+                <Sparkles className="w-3 h-3" />
+                Tactical Replay Scenarios (Assumes Wave Clear, Camp Clear, Trades &amp; Traps)
+              </span>
+              {activeScenarioPreset && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveScenarioId(null);
+                    handleClearAllBranches();
+                    handleReviveAllObjects();
+                  }}
+                  className="text-[10px] font-bold text-slate-400 hover:text-[#00E5FF] cursor-pointer"
+                >
+                  Reset Scenario
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
+              {MAP_REPLAY_SCENARIOS.map((sc) => {
+                const active = activeScenarioId === sc.id;
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => handleApplyReplayScenario(sc)}
+                    title={`${sc.name}: ${sc.description}`}
+                    className={`text-left rounded-lg px-2 py-1.5 border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-emerald-500/18 border-emerald-400/70 text-white shadow-[0_0_12px_rgba(16,185,129,0.16)]'
+                        : 'bg-[#0A0E17] border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+                    }`}
+                  >
+                    <div className="font-mono-num text-[9px] font-bold text-[#F5B700] truncate">
+                      {sc.tag}
+                    </div>
+                    <div className="font-display font-bold text-[11px] truncate">
+                      {sc.shortName}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Interactive Map Editor Sub-Bar (Draggable & Killable Creeps + Turrets!) */}
+          {editMapLayoutMode && (
+            <div className="rounded-lg bg-[#F5B700]/10 border border-[#F5B700]/45 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="text-amber-100">
+                <strong className="text-[#F5B700]">Map Editor Active:</strong> Drag any of the 16 Creeps or 18 Turrets to adjust its exact spot (auto-saved!).{' '}
+                <strong>Click</strong> any Creep or Turret to Kill / Destroy / Revive it.
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {killedOverrideCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleReviveAllObjects}
+                    className="px-2 py-1 rounded-md text-[10.5px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 cursor-pointer"
+                  >
+                    Revive All ({killedOverrideCount})
+                  </button>
+                )}
+                {customPosCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetMapPositions}
+                    className="px-2 py-1 rounded-md text-[10.5px] font-bold bg-[#0A0E17] text-slate-200 border border-slate-600 hover:border-[#FF2A5F] hover:text-[#FF2A5F] cursor-pointer"
+                  >
+                    Reset Positions ({customPosCount})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEditMapLayoutMode(false)}
+                  className="px-2.5 py-1 rounded-md text-[10.5px] font-bold bg-[#F5B700] text-[#0A0E17] cursor-pointer"
+                >
+                  Done Editing
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Controllable & Adjustable Presentation Arrows Studio Bar */}
+          {showArrowStudio && (
+            <div className="rounded-lg bg-[#0B1422] border border-emerald-400/45 px-3 py-2.5 space-y-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditArrowsMode((v) => !v);
+                      setDrawArrowMode(false);
+                      setEditMapLayoutMode(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-bold border cursor-pointer ${
+                      editArrowsMode
+                        ? 'bg-[#00E5FF]/22 text-[#00E5FF] border-[#00E5FF]/60'
+                        : 'bg-[#0A0E17] text-slate-300 border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    {editArrowsMode ? '✓ Reshaping Hero & Custom Arrows' : 'Adjust / Bend Arrows'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawArrowMode((v) => !v);
+                      setEditArrowsMode(false);
+                      setEditMapLayoutMode(false);
+                      setPickClashMode(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-bold border cursor-pointer ${
+                      drawArrowMode
+                        ? 'bg-emerald-500 text-[#0A0E17] border-emerald-400'
+                        : 'bg-[#0A0E17] text-emerald-300 border-emerald-500/45 hover:bg-emerald-500/15'
+                    }`}
+                  >
+                    {drawArrowMode ? 'Drawing (Drag On Map)...' : '+ Draw Custom Arrow'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPresentationMode((v) => !v)}
+                    className={`px-2 py-1 rounded-md font-bold border cursor-pointer ${
+                      presentationMode
+                        ? 'bg-violet-500/25 text-violet-200 border-violet-400/60'
+                        : 'bg-[#0A0E17] text-slate-300 border-slate-700 hover:text-white'
+                    }`}
+                    title="Clean presentation canvas mode (hides bottom shortcut clutter)"
+                  >
+                    {presentationMode ? '✓ Presentation Clean' : 'Presentation Mode'}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {Object.keys(heroArrowOverrides).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setHeroArrowOverrides({})}
+                      className="px-2 py-1 rounded text-[10px] font-bold bg-[#0A0E17] text-slate-300 border border-slate-700 hover:text-white cursor-pointer"
+                    >
+                      Reset Hero Arrows
+                    </button>
+                  )}
+                  {customArrows.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCustomArrows((prev) => prev.slice(0, -1))}
+                        className="px-2 py-1 rounded text-[10px] font-bold bg-[#0A0E17] text-slate-300 border border-slate-700 hover:text-white cursor-pointer"
+                      >
+                        Undo Arrow
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCustomArrows([])}
+                        className="px-2 py-1 rounded text-[10px] font-bold bg-[#FF2A5F]/15 text-rose-200 border border-[#FF2A5F]/40 cursor-pointer"
+                      >
+                        Clear All ({customArrows.length})
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-800/80">
+                {/* Tone Picker */}
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase">Color:</span>
+                  {(
+                    [
+                      { id: 'ally', label: 'Ally', cls: 'bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF]/60' },
+                      { id: 'enemy', label: 'Enemy', cls: 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/60' },
+                      { id: 'objective', label: 'Win Play', cls: 'bg-[#F5B700]/20 text-[#F5B700] border-[#F5B700]/60' },
+                      { id: 'clear', label: 'Clear/Split', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60' },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setDrawArrowTone(t.id)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                        drawArrowTone === t.id
+                          ? t.cls
+                          : 'bg-[#0A0E17] text-slate-400 border-slate-800'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Style Toggles */}
+                <button
+                  type="button"
+                  onClick={() => setDrawArrowDashed((v) => !v)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                    drawArrowDashed
+                      ? 'bg-slate-700 text-white border-slate-500'
+                      : 'bg-[#0A0E17] text-slate-400 border-slate-800'
+                  }`}
+                >
+                  {drawArrowDashed ? 'Dashed' : 'Solid'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setArrowSettings((s) => ({ ...s, curved: !s.curved }))}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                    arrowSettings.curved
+                      ? 'bg-cyan-500/18 text-cyan-200 border-cyan-400/50'
+                      : 'bg-[#0A0E17] text-slate-400 border-slate-800'
+                  }`}
+                >
+                  {arrowSettings.curved ? 'Curved' : 'Straight'}
+                </button>
+
+                {/* Thickness & Opacity Sliders */}
+                <label className="inline-flex items-center gap-1.5 text-[10px] text-slate-300">
+                  Size
+                  <input
+                    type="range"
+                    min={70}
+                    max={180}
+                    value={Math.round(arrowSettings.widthScale * 100)}
+                    onChange={(e) =>
+                      setArrowSettings((s) => ({ ...s, widthScale: Number(e.target.value) / 100 }))
+                    }
+                    className="w-16 accent-[#00E5FF] cursor-pointer"
+                  />
+                </label>
+
+                <label className="inline-flex items-center gap-1.5 text-[10px] text-slate-300">
+                  Opacity
+                  <input
+                    type="range"
+                    min={35}
+                    max={100}
+                    value={Math.round(arrowSettings.opacity * 100)}
+                    onChange={(e) =>
+                      setArrowSettings((s) => ({ ...s, opacity: Number(e.target.value) / 100 }))
+                    }
+                    className="w-16 accent-[#F5B700] cursor-pointer"
+                  />
+                </label>
+
+                {/* Optional Callout Label for Drawn Arrow */}
+                <input
+                  type="text"
+                  value={drawArrowLabel}
+                  onChange={(e) => setDrawArrowLabel(e.target.value)}
+                  placeholder='Arrow label (e.g. "Clear & Dive")'
+                  maxLength={24}
+                  className="px-2 py-0.5 rounded bg-[#0A0E17] border border-slate-700 text-[10.5px] text-white w-44 focus:outline-none focus:border-emerald-400"
+                />
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -1282,6 +1791,35 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             pickClashMode={pickClashMode}
             selectedPlacementKey={selectedHeroKey}
             svgRefExternal={mapSvgRef}
+            editMapLayoutMode={editMapLayoutMode}
+            onMoveCreep={handleMoveCreep}
+            onToggleCreepAlive={handleToggleCreepAlive}
+            onMoveTurret={handleMoveTurret}
+            onToggleTurretStanding={handleToggleTurretStanding}
+            arrowSettings={arrowSettings}
+            heroArrowOverrides={heroArrowOverrides}
+            editArrowsMode={editArrowsMode}
+            drawArrowMode={drawArrowMode}
+            drawArrowTone={drawArrowTone}
+            drawArrowDashed={drawArrowDashed}
+            drawArrowLabel={drawArrowLabel}
+            customArrows={customArrows}
+            onUpdateHeroArrow={(heroKey, patch) =>
+              setHeroArrowOverrides((prev) => ({
+                ...prev,
+                [heroKey]: { ...(prev[heroKey] ?? {}), ...patch },
+              }))
+            }
+            onAddCustomArrow={(arrow) => setCustomArrows((prev) => [...prev, arrow])}
+            onUpdateCustomArrow={(id, patch) =>
+              setCustomArrows((prev) =>
+                prev.map((a) => (a.id === id ? { ...a, ...patch } : a))
+              )
+            }
+            onDeleteCustomArrow={(id) =>
+              setCustomArrows((prev) => prev.filter((a) => a.id !== id))
+            }
+            presentationMode={presentationMode}
             onSelectPlacement={setSelectedHeroKey}
             onDragHero={handleDragHero}
             onDragEndHero={handleDragEndHero}
@@ -1892,8 +2430,11 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                       {snapshot.feedback.gankRiskPct}%
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#0D1320] border border-slate-800 p-2">
-                    <div className="text-[9.5px] uppercase text-slate-400">Ambush Edge</div>
+                  <div
+                    className="rounded-lg bg-[#0D1320] border border-slate-800 p-2"
+                    title="Your chance to catch an enemy off-guard from Fog/Bushes right now"
+                  >
+                    <div className="text-[9.5px] uppercase text-slate-400">Trap Edge</div>
                     <div className="font-mono-num text-base font-extrabold text-[#00E5FF]">
                       {snapshot.feedback.ambushOpportunityPct}%
                     </div>
@@ -2021,31 +2562,108 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   </div>
                 )}
 
-                {/* Top Unlit Ambush Threat Bushes */}
-                {showAmbushHeatmap && topAmbushBushes.length > 0 && (
-                  <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-rose-300">
-                      <Flame className="w-3.5 h-3.5 text-[#FF2A5F]" />
-                      Highest Unlit Bush Ambush Risks
+                {/* Live Possible Scenarios — Always Assumes Clear Wave / Camp Clear vs Contest / Trap! */}
+                <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">
+                      {activeScenarioPreset
+                        ? `Scenario Chances: ${activeScenarioPreset.shortName}`
+                        : 'What Enemy Could Do Next (Incl. Wave/Camp Clear)'}
                     </div>
-                    {topAmbushBushes.map((b) => (
+                  </div>
+                  {activeScenarioPreset && (
+                    <p className="text-[10.5px] text-amber-200/90 bg-[#F5B700]/[0.08] border border-[#F5B700]/30 rounded-lg px-2.5 py-1.5 leading-snug">
+                      {activeScenarioPreset.clearAssumptionNote}
+                    </p>
+                  )}
+                  <div className="space-y-1.5">
+                    {liveScenarioChances.map((ch) => (
                       <div
-                        key={b.id}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-[#FF2A5F]/[0.07] border border-[#FF2A5F]/30 px-2.5 py-1.5 text-[11px]"
+                        key={ch.id}
+                        className="rounded-lg bg-[#0D1320] border border-slate-800 px-2.5 py-2 space-y-1 text-[10.5px]"
                       >
-                        <div className="min-w-0">
-                          <span className="font-bold text-white">{b.label}</span>
-                          {b.likelyAmbushers.length > 0 && (
-                            <span className="text-slate-400 ml-1.5 text-[10px]">
-                              ({b.likelyAmbushers.join(', ')})
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-white flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[8.5px] font-mono-num uppercase font-extrabold shrink-0 ${
+                                ch.category === 'clear'
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : ch.category === 'objective'
+                                    ? 'bg-[#F5B700]/20 text-[#F5B700]'
+                                    : ch.category === 'trade'
+                                      ? 'bg-[#00E5FF]/20 text-[#00E5FF]'
+                                      : 'bg-[#FF2A5F]/20 text-rose-200'
+                              }`}
+                            >
+                              {ch.category}
                             </span>
-                          )}
+                            <span className="truncate">{ch.label}</span>
+                          </span>
+                          <span className="font-mono-num font-extrabold text-emerald-300 shrink-0">
+                            {ch.probabilityPct}%
+                          </span>
                         </div>
-                        <span className="font-mono-num font-extrabold text-[#FF2A5F] shrink-0">
-                          {b.dangerPct}%
-                        </span>
+                        <div className="text-slate-300 leading-snug">{ch.enemyAction}</div>
+                        <div className="text-cyan-200 leading-snug">
+                          <strong className="text-[#00E5FF]">Your Answer: </strong>
+                          {ch.yourBestAnswer}
+                        </div>
                       </div>
                     ))}
+                  </div>
+                </div>
+
+                {/* Plain-English Bush Trap Guide (Easy to Understand!) */}
+                {showAmbushHeatmap && (
+                  <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-rose-300">
+                        <Flame className="w-3.5 h-3.5 text-[#FF2A5F]" />
+                        Bush Trap Guide (Dark Bushes Where Enemy May Hide)
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-[#0A0E17] border border-slate-800 px-2.5 py-2 text-[10.5px] text-slate-300 leading-snug space-y-1">
+                      <div>
+                        <strong className="text-white">How to read the map badges:</strong> The % shows the chance an enemy is waiting inside a dark (unlit) bush right now.
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-[10px]">
+                        <span className="text-amber-300 font-bold">
+                          ● CHECK 40–59%: Poke with a skill first
+                        </span>
+                        <span className="text-rose-300 font-bold">
+                          ● TRAP 60%+: High danger — let Tank check first!
+                        </span>
+                      </div>
+                    </div>
+                    {topAmbushBushes.length === 0 ? (
+                      <div className="text-[10.5px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-2.5 py-1.5">
+                        All nearby bushes look safe right now — low trap risk!
+                      </div>
+                    ) : (
+                      topAmbushBushes.map((b) => (
+                        <div
+                          key={b.id}
+                          className="rounded-lg bg-[#FF2A5F]/[0.07] border border-[#FF2A5F]/35 px-2.5 py-2 text-[10.5px] space-y-0.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-white">{b.label}</span>
+                            <span className="font-mono-num font-extrabold text-[#FF2A5F] shrink-0">
+                              {b.dangerPct >= 60 ? `TRAP ${b.dangerPct}%` : `CHECK ${b.dangerPct}%`}
+                            </span>
+                          </div>
+                          {b.likelyAmbushers.length > 0 && (
+                            <div className="text-rose-200 text-[10px]">
+                              Likely hiding: <strong>{b.likelyAmbushers.join(', ')}</strong>
+                            </div>
+                          )}
+                          <div className="text-slate-300 text-[10px]">
+                            {b.dangerPct >= 60
+                              ? 'Do NOT walk in alone — check with skill or send Tank/Roam first.'
+                              : 'Caution — scout with a skill or take the safe path behind tower.'}
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 )}
               </div>

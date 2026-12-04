@@ -773,6 +773,79 @@ export interface HeroScenarioFlags {
   itemActiveDown?: boolean;
 }
 
+export interface MapLayoutOverrides {
+  creepPositions?: Record<string, MapCoordinate>; // base unflipped coords
+  creepAliveOverrides?: Record<string, boolean>; // true = alive, false = killed/cleared
+  turretPositions?: Record<string, MapCoordinate>; // base unflipped coords
+  turretStandingOverrides?: Record<string, boolean>; // true = standing, false = destroyed
+}
+
+export type ArrowTone = 'ally' | 'enemy' | 'objective' | 'clear';
+
+export interface CustomTacticalArrow {
+  id: string;
+  from: MapCoordinate;
+  to: MapCoordinate;
+  control: MapCoordinate;
+  tone: ArrowTone;
+  dashed: boolean;
+  strokeWidth: number;
+  label?: string;
+}
+
+export interface HeroArrowOverride {
+  to?: MapCoordinate;
+  control?: MapCoordinate;
+  hidden?: boolean;
+}
+
+export interface ArrowPresentationSettings {
+  widthScale: number; // 0.7..1.8
+  opacity: number; // 0.35..1
+  curved: boolean;
+}
+
+export type MapReplayScenarioId =
+  | 'standard_contest'
+  | 'fast_clear_gold_dive'
+  | 'clear_crossmap_trade'
+  | 'double_clear_invade'
+  | 'split_wave_clear'
+  | 'clear_bush_trap'
+  | 'highground_clear_stall'
+  | 'fake_clear_sneak_lord';
+
+export interface LiveScenarioBranchChance {
+  id: string;
+  label: string;
+  probabilityPct: number;
+  category: 'clear' | 'objective' | 'gank' | 'trade';
+  enemyAction: string;
+  yourBestAnswer: string;
+}
+
+export interface MapReplayScenarioPreset {
+  id: MapReplayScenarioId;
+  shortName: string;
+  name: string;
+  timeSec: number;
+  tag: string;
+  description: string;
+  clearAssumptionNote: string;
+  recommendedMentality: EnemyMentality;
+  recommendedStance: TurretStance;
+  wavePriority: Record<'EXP' | 'Mid' | 'Gold', WavePriorityState>;
+  clearedCreepIds?: string[];
+  destroyedTurretIds?: string[];
+  /** Relative What-If branches generated dynamically for allySide/enemySide */
+  branches: {
+    team: 'ally' | 'enemy';
+    lane: Lane;
+    waypoints: { timeOffsetSec: number; x: number; y: number }[];
+  }[];
+  possibleOutcomes: LiveScenarioBranchChance[];
+}
+
 export interface InitialStrategySimState {
   mapVariant?: MapVariantId;
   turretStance?: TurretStance;

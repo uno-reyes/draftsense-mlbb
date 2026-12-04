@@ -1,8 +1,12 @@
 import React, { useRef, useState } from 'react';
 import type {
+  ArrowPresentationSettings,
+  ArrowTone,
   ClashSimulationResult,
   CreepCampState,
   CreepIconKind,
+  CustomTacticalArrow,
+  HeroArrowOverride,
   Lane,
   MapBackgroundMode,
   MapCoordinate,
@@ -38,6 +42,26 @@ interface TacticalMapBoardProps {
   pickClashMode: boolean;
   selectedPlacementKey: string | null;
   svgRefExternal?: React.MutableRefObject<SVGSVGElement | null>;
+  // Interactive Map Editor (Move & Kill Creeps/Turrets)
+  editMapLayoutMode?: boolean;
+  onMoveCreep?: (creepId: string, pos: MapCoordinate) => void;
+  onToggleCreepAlive?: (creepId: string, nextAlive: boolean) => void;
+  onMoveTurret?: (turretId: string, pos: MapCoordinate) => void;
+  onToggleTurretStanding?: (turretId: string, nextStanding: boolean) => void;
+  // Controllable & Adjustable Presentation Arrows
+  arrowSettings?: ArrowPresentationSettings;
+  heroArrowOverrides?: Record<string, HeroArrowOverride>;
+  editArrowsMode?: boolean;
+  drawArrowMode?: boolean;
+  drawArrowTone?: ArrowTone;
+  drawArrowDashed?: boolean;
+  drawArrowLabel?: string;
+  customArrows?: CustomTacticalArrow[];
+  onUpdateHeroArrow?: (heroKey: string, patch: HeroArrowOverride) => void;
+  onAddCustomArrow?: (arrow: CustomTacticalArrow) => void;
+  onUpdateCustomArrow?: (id: string, patch: Partial<CustomTacticalArrow>) => void;
+  onDeleteCustomArrow?: (id: string) => void;
+  presentationMode?: boolean;
   onSelectPlacement: (key: string) => void;
   onDragHero: (heroKey: string, pos: MapCoordinate) => void;
   onDragEndHero?: (heroKey: string, pos: MapCoordinate) => void;
@@ -53,27 +77,61 @@ const LANE_SHORT: Record<Lane, string> = {
   Roam: 'ROM',
 };
 
-function computeArrowPath(h: SimHeroState): string | null {
-  const dx = h.to.x - h.from.x;
-  const dy = h.to.y - h.from.y;
+const ARROW_TONE_STYLE: Record<ArrowTone, { stroke: string; marker: string; label: string }> = {
+  ally: { stroke: '#00E5FF', marker: 'url(#arrow-ally)', label: 'Ally Play' },
+  enemy: { stroke: '#FF2A5F', marker: 'url(#arrow-enemy)', label: 'Enemy Threat' },
+  objective: { stroke: '#F5B700', marker: 'url(#arrow-user)', label: 'Objective / Win' },
+  clear: { stroke: '#10B981', marker: 'url(#arrow-clear)', label: 'Wave Clear / Split' },
+};
+
+function computeHeroArrowGeometry(
+  h: SimHeroState,
+  override?: HeroArrowOverride,
+  curved = true
+): {
+  sx: number;
+  sy: number;
+  ex: number;
+  ey: number;
+  cx: number;
+  cy: number;
+  d: string;
+} | null {
+  const from = h.from;
+  const to = override?.to ?? h.to;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
   const dist = Math.hypot(dx, dy);
   if (dist < 24) return null;
 
   const ux = dx / dist;
   const uy = dy / dist;
-  const sx = h.from.x + ux * 16;
-  const sy = h.from.y + uy * 16;
-  const ex = h.to.x - ux * 28;
-  const ey = h.to.y - uy * 28;
+  const sx = from.x + ux * 16;
+  const sy = from.y + uy * 16;
+  const ex = override?.to ? to.x : to.x - ux * 28;
+  const ey = override?.to ? to.y : to.y - uy * 28;
 
-  if (h.waypoint) {
-    return `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${h.waypoint.x.toFixed(1)} ${h.waypoint.y.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
-  }
+  const defaultCtrl = h.waypoint
+    ? h.waypoint
+    : curved
+      ? { x: (sx + ex) / 2 - uy * 18, y: (sy + ey) / 2 + ux * 18 }
+      : { x: (sx + ex) / 2, y: (sy + ey) / 2 };
 
-  const mx = (sx + ex) / 2 - uy * 18;
-  const my = (sy + ey) / 2 + ux * 18;
-  return `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  const ctrl = override?.control ?? defaultCtrl;
+  const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${ctrl.x.toFixed(1)} ${ctrl.y.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  return { sx, sy, ex, ey, cx: ctrl.x, cy: ctrl.y, d };
 }
+
+type MapDragOperation =
+  | { kind: 'hero'; key: string }
+  | { kind: 'creep'; id: string; alive: boolean; startX: number; startY: number; moved: boolean }
+  | { kind: 'turret'; id: string; standing: boolean; startX: number; startY: number; moved: boolean }
+  | { kind: 'hero_arrow_tip'; heroKey: string }
+  | { kind: 'hero_arrow_ctrl'; heroKey: string }
+  | { kind: 'custom_arrow_from'; arrowId: string }
+  | { kind: 'custom_arrow_to'; arrowId: string }
+  | { kind: 'custom_arrow_ctrl'; arrowId: string }
+  | { kind: 'draw_new_arrow'; from: MapCoordinate; current: MapCoordinate };
 
 function pointsToSvgPolyline(pts: MapCoordinate[]): string {
   return pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
@@ -293,6 +351,24 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
   pickClashMode,
   selectedPlacementKey,
   svgRefExternal,
+  editMapLayoutMode = false,
+  onMoveCreep,
+  onToggleCreepAlive,
+  onMoveTurret,
+  onToggleTurretStanding,
+  arrowSettings = { widthScale: 1, opacity: 0.88, curved: true },
+  heroArrowOverrides = {},
+  editArrowsMode = false,
+  drawArrowMode = false,
+  drawArrowTone = 'objective',
+  drawArrowDashed = false,
+  drawArrowLabel = '',
+  customArrows = [],
+  onUpdateHeroArrow,
+  onAddCustomArrow,
+  onUpdateCustomArrow,
+  onDeleteCustomArrow,
+  presentationMode = false,
   onSelectPlacement,
   onDragHero,
   onDragEndHero,
@@ -300,7 +376,8 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
   onPickMapPoint,
 }) => {
   const internalRef = useRef<SVGSVGElement | null>(null);
-  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [dragOp, setDragOp] = useState<MapDragOperation | null>(null);
+  const [selectedBushId, setSelectedBushId] = useState<string | null>(null);
   const lastDragPosRef = useRef<MapCoordinate | null>(null);
 
   const setSvgRef = (el: SVGSVGElement | null) => {
@@ -315,36 +392,99 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const x = Math.max(45, Math.min(955, ((clientX - rect.left) / rect.width) * 1000));
-    const y = Math.max(45, Math.min(955, ((clientY - rect.top) / rect.height) * 1000));
+    const x = Math.max(35, Math.min(965, ((clientX - rect.left) / rect.width) * 1000));
+    const y = Math.max(35, Math.min(965, ((clientY - rect.top) / rect.height) * 1000));
     return { x: Math.round(x), y: Math.round(y) };
   };
 
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!pickClashMode || !onPickMapPoint) return;
     const pt = clientToSvgCoord(e.clientX, e.clientY);
-    if (pt) {
+    if (!pt) return;
+    if (drawArrowMode && onAddCustomArrow) {
+      setDragOp({ kind: 'draw_new_arrow', from: pt, current: pt });
+      return;
+    }
+    if (pickClashMode && onPickMapPoint) {
       onPickMapPoint(pt);
     }
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!draggingKey) return;
+    if (!dragOp) return;
     const pt = clientToSvgCoord(e.clientX, e.clientY);
-    if (pt) {
+    if (!pt) return;
+
+    if (dragOp.kind === 'hero') {
       lastDragPosRef.current = pt;
-      onDragHero(draggingKey, pt);
+      onDragHero(dragOp.key, pt);
+    } else if (dragOp.kind === 'creep') {
+      const movedDist = Math.hypot(e.clientX - dragOp.startX, e.clientY - dragOp.startY);
+      if (movedDist > 5) {
+        if (!dragOp.moved) setDragOp({ ...dragOp, moved: true });
+        onMoveCreep?.(dragOp.id, pt);
+      }
+    } else if (dragOp.kind === 'turret') {
+      const movedDist = Math.hypot(e.clientX - dragOp.startX, e.clientY - dragOp.startY);
+      if (movedDist > 5) {
+        if (!dragOp.moved) setDragOp({ ...dragOp, moved: true });
+        onMoveTurret?.(dragOp.id, pt);
+      }
+    } else if (dragOp.kind === 'hero_arrow_tip') {
+      const prev = heroArrowOverrides[dragOp.heroKey] ?? {};
+      onUpdateHeroArrow?.(dragOp.heroKey, { ...prev, to: pt });
+    } else if (dragOp.kind === 'hero_arrow_ctrl') {
+      const prev = heroArrowOverrides[dragOp.heroKey] ?? {};
+      onUpdateHeroArrow?.(dragOp.heroKey, { ...prev, control: pt });
+    } else if (dragOp.kind === 'custom_arrow_from') {
+      onUpdateCustomArrow?.(dragOp.arrowId, { from: pt });
+    } else if (dragOp.kind === 'custom_arrow_to') {
+      onUpdateCustomArrow?.(dragOp.arrowId, { to: pt });
+    } else if (dragOp.kind === 'custom_arrow_ctrl') {
+      onUpdateCustomArrow?.(dragOp.arrowId, { control: pt });
+    } else if (dragOp.kind === 'draw_new_arrow') {
+      setDragOp({ ...dragOp, current: pt });
     }
   };
 
   const handlePointerUp = () => {
-    if (draggingKey) {
+    if (!dragOp) return;
+    if (dragOp.kind === 'hero') {
       if (lastDragPosRef.current && onDragEndHero) {
-        onDragEndHero(draggingKey, lastDragPosRef.current);
+        onDragEndHero(dragOp.key, lastDragPosRef.current);
       }
-      setDraggingKey(null);
       lastDragPosRef.current = null;
+    } else if (dragOp.kind === 'creep' && !dragOp.moved) {
+      onToggleCreepAlive?.(dragOp.id, !dragOp.alive);
+    } else if (dragOp.kind === 'turret' && !dragOp.moved) {
+      onToggleTurretStanding?.(dragOp.id, !dragOp.standing);
+    } else if (dragOp.kind === 'draw_new_arrow') {
+      const dist = Math.hypot(
+        dragOp.current.x - dragOp.from.x,
+        dragOp.current.y - dragOp.from.y
+      );
+      if (dist >= 32 && onAddCustomArrow) {
+        const dx = dragOp.current.x - dragOp.from.x;
+        const dy = dragOp.current.y - dragOp.from.y;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const bend = arrowSettings.curved ? 26 : 0;
+        const ctrl: MapCoordinate = {
+          x: Math.round((dragOp.from.x + dragOp.current.x) / 2 - uy * bend),
+          y: Math.round((dragOp.from.y + dragOp.current.y) / 2 + ux * bend),
+        };
+        onAddCustomArrow({
+          id: `arr-${Date.now()}-${Math.round(Math.random() * 999)}`,
+          from: dragOp.from,
+          to: dragOp.current,
+          control: ctrl,
+          tone: drawArrowTone,
+          dashed: drawArrowDashed,
+          strokeWidth: Number((4 * arrowSettings.widthScale).toFixed(1)),
+          label: drawArrowLabel.trim() || undefined,
+        });
+      }
     }
+    setDragOp(null);
   };
 
   const frame = snapshot.activeFrame;
@@ -427,12 +567,69 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               Reset Pos
             </button>
           </div>
+        ) : editMapLayoutMode ? (
+          <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B700]/20 border border-[#F5B700]/70 px-2.5 py-1 text-[10px] font-bold text-[#F5B700]">
+            EDIT MAP MODE: Drag any Creep or Turret to reposition · Click any Creep or Turret to Kill / Revive
+          </div>
+        ) : drawArrowMode ? (
+          <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/70 px-2.5 py-1 text-[10px] font-bold text-emerald-200">
+            DRAW ARROW MODE: Click &amp; drag anywhere on map to place a coaching arrow
+          </div>
+        ) : editArrowsMode ? (
+          <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#00E5FF]/18 border border-[#00E5FF]/65 px-2.5 py-1 text-[10px] font-bold text-[#00E5FF]">
+            ADJUST ARROWS: Drag hollow circles to bend curves · Drag diamonds to aim tips
+          </div>
         ) : (
           <div className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0D1424] border border-[#F5B700]/45 px-2.5 py-1 text-[10px] font-semibold text-[#F5B700]">
-            Drag hero or enable What-If to move all 10 heroes · F Fog · C Clash
+            Drag hero · Double-click Creep/Turret to Kill · F Fog · C Clash
           </div>
         )}
       </div>
+
+      {/* Plain-English Selected Bush Trap Explanation Banner (when user clicks a Trap Bush!) */}
+      {showAmbushHeatmap &&
+        selectedBushId &&
+        (() => {
+          const bush = highDangerBushes.find((b) => b.id === selectedBushId);
+          if (!bush) return null;
+          const isHigh = bush.dangerPct >= 60;
+          return (
+            <div className="px-3.5 py-2 bg-[#160C16] border-b border-[#FF2A5F]/45 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="space-y-0.5">
+                <div className="font-bold text-white flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono-num font-extrabold ${
+                      isHigh
+                        ? 'bg-[#FF2A5F]/25 text-rose-200 border border-[#FF2A5F]/60'
+                        : 'bg-amber-500/25 text-amber-200 border border-amber-400/60'
+                    }`}
+                  >
+                    {isHigh ? `HIGH TRAP · ${bush.dangerPct}%` : `CHECK BUSH · ${bush.dangerPct}%`}
+                  </span>
+                  <span>{bush.label}</span>
+                  {bush.likelyAmbushers.length > 0 && (
+                    <span className="text-rose-300 font-semibold">
+                      · Likely hiding: {bush.likelyAmbushers.join(', ')}
+                    </span>
+                  )}
+                </div>
+                <div className="text-slate-300">
+                  <strong className="text-emerald-300">What to do: </strong>
+                  {isHigh
+                    ? 'Do NOT walk into this dark bush alone! Throw a long-range skill first or let your Tank/Roam facecheck while teammates stand ready.'
+                    : 'Medium trap chance — poke the bush with a skill or take the safer long path behind your turret.'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBushId(null)}
+                className="px-2 py-0.5 rounded text-[10px] font-bold text-slate-300 hover:text-white border border-slate-700 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          );
+        })()}
 
       <svg
         ref={setSvgRef}
@@ -442,9 +639,9 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
         className={`w-full h-auto block select-none touch-none ${
-          pickClashMode
+          pickClashMode || drawArrowMode
             ? 'cursor-crosshair'
-            : draggingKey
+            : dragOp
               ? 'cursor-grabbing'
               : 'cursor-default'
         }`}
@@ -577,6 +774,18 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
             orient="auto-start-reverse"
           >
             <path d="M 1 1.5 L 10.5 6 L 1 10.5 L 3.2 6 Z" fill="#F5B700" />
+          </marker>
+
+          <marker
+            id="arrow-clear"
+            viewBox="0 0 12 12"
+            refX="9"
+            refY="6"
+            markerWidth="8.5"
+            markerHeight="8.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M 1 1.5 L 10.5 6 L 1 10.5 L 3.2 6 Z" fill="#10B981" />
           </marker>
 
           {snapshot.heroes.map((h) => (
@@ -729,23 +938,67 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </g>
         )}
 
-        {/* ALL 16 AUTHENTIC SANCTUM ISLAND CREEPS WITH DISTINCT SILHOUETTE ICONS (Bear, Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord) */}
+        {/* ALL 16 AUTHENTIC SANCTUM ISLAND CREEPS — DRAGGABLE & KILLABLE */}
         {showCreeps &&
           snapshot.creeps.map((c) => {
             const vis = creepVisual(c);
             const isEpic = c.kind === 'turtle' || c.kind === 'lord';
-            const isGone = !c.alive && c.respawnInSec === 0;
+            const isGone = !c.alive && c.respawnInSec === 0 && !editMapLayoutMode;
             if (isGone) return null;
 
             return (
-              <g key={c.id} opacity={c.alive ? 0.98 : 0.74}>
+              <g
+                key={c.id}
+                opacity={c.alive ? 0.98 : editMapLayoutMode ? 0.62 : 0.56}
+                onPointerDown={(e) => {
+                  if (!editMapLayoutMode) return;
+                  e.stopPropagation();
+                  (e.currentTarget as SVGGElement).setPointerCapture?.(e.pointerId);
+                  setDragOp({
+                    kind: 'creep',
+                    id: c.id,
+                    alive: c.alive,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    moved: false,
+                  });
+                }}
+                onDoubleClick={(e) => {
+                  if (editMapLayoutMode || drawArrowMode || pickClashMode) return;
+                  e.stopPropagation();
+                  onToggleCreepAlive?.(c.id, !c.alive);
+                }}
+                className={
+                  editMapLayoutMode
+                    ? 'cursor-grab active:cursor-grabbing'
+                    : 'cursor-pointer'
+                }
+              >
                 <title>
                   {`${c.name} — ${
                     c.alive
                       ? `ALIVE (+${c.goldValue}g / +${c.expValue} EXP)`
-                      : `Respawns in ${c.respawnInSec}s (+${c.goldValue}g / +${c.expValue} EXP)`
+                      : `CLEARED / Respawns in ${c.respawnInSec}s`
+                  } · ${
+                    editMapLayoutMode
+                      ? 'Drag to reposition · Click to Kill/Revive'
+                      : 'Double-click to Kill / Revive'
                   }`}
                 </title>
+
+                {/* Golden Dashed Edit Handle Halo in Edit Map Mode */}
+                {editMapLayoutMode && (
+                  <circle
+                    cx={c.x}
+                    cy={c.y}
+                    r={vis.r + 6}
+                    fill="#F5B700"
+                    fillOpacity="0.08"
+                    stroke="#F5B700"
+                    strokeWidth="1.6"
+                    strokeDasharray="4 3"
+                  />
+                )}
 
                 {/* Crisp dark drop halo so camp icons pop clearly over the Land of Dawn artwork */}
                 <circle cx={c.x} cy={c.y + 1.5} r={vis.r + 2.5} fill="#04070F" fillOpacity="0.72" />
@@ -753,16 +1006,40 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                   cx={c.x}
                   cy={c.y}
                   r={vis.r}
-                  fill={vis.fill}
-                  stroke={vis.stroke}
+                  fill={c.alive ? vis.fill : '#111827'}
+                  stroke={c.alive ? vis.stroke : '#64748B'}
                   strokeWidth={isEpic ? '3' : '2.2'}
                   strokeDasharray={c.alive ? undefined : '4 3'}
                 />
 
-                {/* Distinct Custom Creature Silhouette (Always visible, even while respawning!) */}
-                <g transform={`translate(${c.x}, ${c.y})`}>
-                  {renderCreepSilhouette(c.campIcon, vis.stroke)}
+                {/* Distinct Custom Creature Silhouette */}
+                <g transform={`translate(${c.x}, ${c.y})`} opacity={c.alive ? 1 : 0.48}>
+                  {renderCreepSilhouette(c.campIcon, c.alive ? vis.stroke : '#94A3B8')}
                 </g>
+
+                {/* Crisp Kill Cross when Creep is Cleared/Killed */}
+                {!c.alive && (
+                  <g pointerEvents="none">
+                    <line
+                      x1={c.x - vis.r * 0.55}
+                      y1={c.y - vis.r * 0.55}
+                      x2={c.x + vis.r * 0.55}
+                      y2={c.y + vis.r * 0.55}
+                      stroke="#FF2A5F"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1={c.x + vis.r * 0.55}
+                      y1={c.y - vis.r * 0.55}
+                      x2={c.x - vis.r * 0.55}
+                      y2={c.y + vis.r * 0.55}
+                      stroke="#FF2A5F"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                )}
 
                 {/* Compact Respawn Countdown Badge on Top-Right when camp is cleared/pending */}
                 {!c.alive && c.respawnInSec > 0 && (
@@ -891,34 +1168,98 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </text>
         </g>
 
-        {/* Dynamic Standing vs Destroyed Turrets */}
+        {/* Dynamic Standing vs Destroyed Turrets — DRAGGABLE & DESTROYABLE */}
         {snapshot.turrets.map((tr) => {
           const isBlue = tr.side === 'blue';
           const isGolden = mapVariant === 'healing_turtle' && tr.label === 'B1';
           const stroke = isGolden ? '#F5B700' : isBlue ? '#00E5FF' : '#FF2A5F';
           const fill = isBlue ? '#0A1B2E' : '#260D17';
 
+          const handleTurretPointerDown = (e: React.PointerEvent<SVGGElement>) => {
+            if (!editMapLayoutMode) return;
+            e.stopPropagation();
+            (e.currentTarget as SVGGElement).setPointerCapture?.(e.pointerId);
+            setDragOp({
+              kind: 'turret',
+              id: tr.id,
+              standing: tr.standing,
+              startX: e.clientX,
+              startY: e.clientY,
+              moved: false,
+            });
+          };
+
+          const handleTurretDoubleClick = (e: React.MouseEvent<SVGGElement>) => {
+            if (editMapLayoutMode || drawArrowMode || pickClashMode) return;
+            e.stopPropagation();
+            onToggleTurretStanding?.(tr.id, !tr.standing);
+          };
+
           if (!tr.standing) {
             return (
-              <g key={tr.id} opacity="0.38">
+              <g
+                key={tr.id}
+                opacity={editMapLayoutMode ? 0.78 : 0.45}
+                onPointerDown={handleTurretPointerDown}
+                onDoubleClick={handleTurretDoubleClick}
+                className={editMapLayoutMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
+              >
+                <title>
+                  {`${isBlue ? 'Blue' : 'Red'} ${tr.lane} ${tr.label} Turret (DESTROYED) · ${
+                    editMapLayoutMode ? 'Drag to move · Click to Rebuild' : 'Double-click to Rebuild'
+                  }`}
+                </title>
+                {editMapLayoutMode && (
+                  <circle
+                    cx={tr.x}
+                    cy={tr.y}
+                    r="16"
+                    fill="#F5B700"
+                    fillOpacity="0.08"
+                    stroke="#F5B700"
+                    strokeWidth="1.4"
+                    strokeDasharray="3 3"
+                  />
+                )}
                 <circle
                   cx={tr.x}
                   cy={tr.y}
-                  r="10"
+                  r="11"
                   fill="#0B111E"
                   stroke="#64748B"
-                  strokeWidth="1.5"
+                  strokeWidth="1.6"
                   strokeDasharray="3 3"
                 />
-                <line x1={tr.x - 4} y1={tr.y - 4} x2={tr.x + 4} y2={tr.y + 4} stroke="#64748B" strokeWidth="1.8" />
-                <line x1={tr.x + 4} y1={tr.y - 4} x2={tr.x - 4} y2={tr.y + 4} stroke="#64748B" strokeWidth="1.8" />
+                <line x1={tr.x - 5} y1={tr.y - 5} x2={tr.x + 5} y2={tr.y + 5} stroke="#FF2A5F" strokeWidth="2.2" />
+                <line x1={tr.x + 5} y1={tr.y - 5} x2={tr.x - 5} y2={tr.y + 5} stroke="#FF2A5F" strokeWidth="2.2" />
               </g>
             );
           }
 
           return (
-            <g key={tr.id}>
-              <title>{`${isBlue ? 'Blue' : 'Red'} ${tr.lane} ${tr.label} Turret (${tr.hpPct}% HP)`}</title>
+            <g
+              key={tr.id}
+              onPointerDown={handleTurretPointerDown}
+              onDoubleClick={handleTurretDoubleClick}
+              className={editMapLayoutMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
+            >
+              <title>
+                {`${isBlue ? 'Blue' : 'Red'} ${tr.lane} ${tr.label} Turret (${tr.hpPct}% HP) · ${
+                  editMapLayoutMode ? 'Drag to move · Click to Destroy' : 'Double-click to Destroy'
+                }`}
+              </title>
+              {editMapLayoutMode && (
+                <circle
+                  cx={tr.x}
+                  cy={tr.y}
+                  r="17"
+                  fill="#F5B700"
+                  fillOpacity="0.1"
+                  stroke="#F5B700"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 3"
+                />
+              )}
               <circle
                 cx={tr.x}
                 cy={tr.y}
@@ -927,6 +1268,17 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                 stroke={stroke}
                 strokeWidth={isGolden ? '3' : '2.2'}
               />
+              {editMapLayoutMode && (
+                <text
+                  x={tr.x}
+                  y={tr.y + 3.2}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  className="text-[8px] font-mono font-extrabold pointer-events-none"
+                >
+                  {tr.label}
+                </text>
+              )}
               {tr.hpPct < 92 && (
                 <>
                   <rect
@@ -992,12 +1344,27 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           />
         )}
 
-        {/* UNLIT BUSH AMBUSH DANGER HEATMAP */}
+        {/* CRYSTAL-CLEAR UNLIT BUSH TRAP WARNINGS (Clickable for plain-English advice!) */}
         {showAmbushHeatmap &&
           highDangerBushes.map((b) => {
-            const isHigh = b.dangerPct >= 58;
+            const isHigh = b.dangerPct >= 60;
+            const isSel = selectedBushId === b.id;
             return (
-              <g key={`heat-${b.id}`} pointerEvents="none">
+              <g
+                key={`heat-${b.id}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedBushId((prev) => (prev === b.id ? null : b.id));
+                }}
+                className="cursor-pointer"
+              >
+                <title>
+                  {`${b.label} — ${b.dangerPct}% chance an enemy is hiding in this dark bush${
+                    b.likelyAmbushers.length > 0
+                      ? ` (${b.likelyAmbushers.join(', ')})`
+                      : ''
+                  }. Click for what to do!`}
+                </title>
                 <circle
                   cx={b.x}
                   cy={b.y}
@@ -1009,32 +1376,32 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                   cy={b.y}
                   r={b.r * 0.85}
                   fill="none"
-                  stroke={isHigh ? '#FF2A5F' : '#F59E0B'}
-                  strokeWidth="1.8"
+                  stroke={isSel ? '#FFFFFF' : isHigh ? '#FF2A5F' : '#F59E0B'}
+                  strokeWidth={isSel ? '2.6' : '1.9'}
                   strokeDasharray="4 4"
-                  opacity="0.82"
+                  opacity="0.9"
                 />
-                {b.dangerPct >= 50 && (
+                {b.dangerPct >= 42 && (
                   <g>
                     <rect
-                      x={b.x - 24}
+                      x={b.x - 35}
                       y={b.y - 10}
-                      width="48"
-                      height="17"
-                      rx="5"
+                      width="70"
+                      height="18"
+                      rx="6"
                       fill="#0A0E17"
-                      fillOpacity="0.92"
-                      stroke={isHigh ? '#FF2A5F' : '#F59E0B'}
-                      strokeWidth="1.2"
+                      fillOpacity="0.94"
+                      stroke={isSel ? '#FFFFFF' : isHigh ? '#FF2A5F' : '#F59E0B'}
+                      strokeWidth="1.3"
                     />
                     <text
                       x={b.x}
-                      y={b.y + 2}
+                      y={b.y + 2.5}
                       textAnchor="middle"
                       fill={isHigh ? '#FDA4AF' : '#FDE68A'}
-                      className="text-[9.5px] font-mono font-extrabold"
+                      className="text-[9px] font-mono font-extrabold"
                     >
-                      ! {b.dangerPct}%
+                      {isHigh ? `TRAP ${b.dangerPct}%` : `CHECK ${b.dangerPct}%`}
                     </text>
                   </g>
                 )}
@@ -1389,15 +1756,17 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </g>
         )}
 
-        {/* Curved Directional Movement Arrows (including Autonomous Highest-Prob Reactions!) */}
+        {/* Controllable & Adjustable Directional Hero Arrows */}
         {snapshot.heroes.map((h) => {
           const isAlly = h.side === allySide;
+          const ov = heroArrowOverrides[h.key];
+          if (ov?.hidden) return null;
           if (fogOfWar && !isAlly && !h.visibleToAlly) return null;
           if (isAlly && !showAllyArrows && !h.reactionProb) return null;
           if (!isAlly && !showEnemyArrows && !h.reactionProb) return null;
 
-          const d = computeArrowPath(h);
-          if (!d) return null;
+          const geom = computeHeroArrowGeometry(h, ov, arrowSettings.curved);
+          if (!geom) return null;
 
           const stroke =
             h.isUserHero || h.isDragged
@@ -1411,30 +1780,264 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               : isAlly
                 ? 'url(#arrow-ally)'
                 : 'url(#arrow-enemy)';
+          const baseW = h.reactionProb ? 4 : h.isUserHero ? 4 : isAlly ? 3.2 : 2.6;
+          const width = Number((baseW * arrowSettings.widthScale).toFixed(1));
+          const op = Number(
+            Math.min(1, (h.reactionProb ? 0.96 : isAlly ? 0.9 : 0.78) * arrowSettings.opacity).toFixed(2)
+          );
 
           return (
-            <g key={`arrow-${h.key}`} pointerEvents="none">
-              <circle cx={h.from.x} cy={h.from.y} r="6" fill={stroke} fillOpacity="0.3" />
+            <g key={`arrow-${h.key}`}>
+              <circle cx={h.from.x} cy={h.from.y} r="5.5" fill={stroke} fillOpacity="0.32" pointerEvents="none" />
               <path
-                d={d}
+                d={geom.d}
                 fill="none"
                 stroke={stroke}
-                strokeWidth={h.reactionProb ? '4' : h.isUserHero ? '4' : isAlly ? '3.2' : '2.6'}
+                strokeWidth={width}
                 strokeDasharray={isAlly ? undefined : '9 6'}
                 strokeLinecap="round"
                 markerEnd={marker}
-                opacity={h.reactionProb ? '0.96' : isAlly ? '0.86' : '0.74'}
+                opacity={op}
+                pointerEvents="none"
               />
+              {/* Interactive Curve Bend & Arrow Tip Handles when Adjust Arrows Mode is ON */}
+              {editArrowsMode && (
+                <g>
+                  <line
+                    x1={geom.sx}
+                    y1={geom.sy}
+                    x2={geom.cx}
+                    y2={geom.cy}
+                    stroke={stroke}
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                    opacity="0.45"
+                    pointerEvents="none"
+                  />
+                  <circle
+                    cx={geom.cx}
+                    cy={geom.cy}
+                    r="8"
+                    fill="#0A0E17"
+                    stroke={stroke}
+                    strokeWidth="2.2"
+                    className="cursor-grab active:cursor-grabbing"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      (e.currentTarget as SVGCircleElement).setPointerCapture?.(e.pointerId);
+                      setDragOp({ kind: 'hero_arrow_ctrl', heroKey: h.key });
+                    }}
+                  >
+                    <title>{`Drag to bend ${h.hero?.name ?? h.lane}'s arrow curve`}</title>
+                  </circle>
+                  <rect
+                    x={geom.ex - 7}
+                    y={geom.ey - 7}
+                    width="14"
+                    height="14"
+                    rx="3"
+                    transform={`rotate(45 ${geom.ex} ${geom.ey})`}
+                    fill={stroke}
+                    stroke="#0A0E17"
+                    strokeWidth="2"
+                    className="cursor-grab active:cursor-grabbing"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      (e.currentTarget as SVGRectElement).setPointerCapture?.(e.pointerId);
+                      setDragOp({ kind: 'hero_arrow_tip', heroKey: h.key });
+                    }}
+                  >
+                    <title>{`Drag to aim ${h.hero?.name ?? h.lane}'s arrowhead`}</title>
+                  </rect>
+                </g>
+              )}
             </g>
           );
         })}
+
+        {/* Custom Presentation Coaching Arrows (Draggable Start, Curve Bend & Tip + Optional Label!) */}
+        {customArrows.map((arr) => {
+          const style = ARROW_TONE_STYLE[arr.tone];
+          const d = `M ${arr.from.x} ${arr.from.y} Q ${arr.control.x} ${arr.control.y} ${arr.to.x} ${arr.to.y}`;
+          const midX = Math.round(0.25 * arr.from.x + 0.5 * arr.control.x + 0.25 * arr.to.x);
+          const midY = Math.round(0.25 * arr.from.y + 0.5 * arr.control.y + 0.25 * arr.to.y);
+
+          return (
+            <g key={arr.id}>
+              {/* Subtle dark halo for presentation readability */}
+              <path
+                d={d}
+                fill="none"
+                stroke="#04070F"
+                strokeWidth={arr.strokeWidth + 3.2}
+                strokeLinecap="round"
+                opacity="0.65"
+                pointerEvents="none"
+              />
+              <path
+                d={d}
+                fill="none"
+                stroke={style.stroke}
+                strokeWidth={arr.strokeWidth}
+                strokeDasharray={arr.dashed ? '11 7' : undefined}
+                strokeLinecap="round"
+                markerEnd={style.marker}
+                opacity={arrowSettings.opacity}
+                pointerEvents="none"
+              />
+              {arr.label && (
+                <g pointerEvents="none">
+                  <rect
+                    x={midX - Math.max(36, arr.label.length * 3.4 + 12)}
+                    y={midY - 12}
+                    width={Math.max(72, arr.label.length * 6.8 + 24)}
+                    height="20"
+                    rx="6"
+                    fill="#060A14"
+                    fillOpacity="0.93"
+                    stroke={style.stroke}
+                    strokeWidth="1.3"
+                  />
+                  <text
+                    x={midX}
+                    y={midY + 1.5}
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    className="text-[10px] font-bold"
+                  >
+                    {arr.label}
+                  </text>
+                </g>
+              )}
+
+              {(editArrowsMode || drawArrowMode) && (
+                <g>
+                  {/* Start Handle */}
+                  <rect
+                    x={arr.from.x - 6.5}
+                    y={arr.from.y - 6.5}
+                    width="13"
+                    height="13"
+                    rx="3"
+                    fill="#0A0E17"
+                    stroke={style.stroke}
+                    strokeWidth="2.2"
+                    className="cursor-grab active:cursor-grabbing"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      (e.currentTarget as SVGRectElement).setPointerCapture?.(e.pointerId);
+                      setDragOp({ kind: 'custom_arrow_from', arrowId: arr.id });
+                    }}
+                  >
+                    <title>Drag arrow tail</title>
+                  </rect>
+                  {/* Bend Control Handle */}
+                  <circle
+                    cx={arr.control.x}
+                    cy={arr.control.y}
+                    r="8"
+                    fill="#0A0E17"
+                    stroke={style.stroke}
+                    strokeWidth="2.2"
+                    className="cursor-grab active:cursor-grabbing"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      (e.currentTarget as SVGCircleElement).setPointerCapture?.(e.pointerId);
+                      setDragOp({ kind: 'custom_arrow_ctrl', arrowId: arr.id });
+                    }}
+                  >
+                    <title>Drag to curve arrow</title>
+                  </circle>
+                  {/* Tip Handle */}
+                  <rect
+                    x={arr.to.x - 7}
+                    y={arr.to.y - 7}
+                    width="14"
+                    height="14"
+                    rx="3"
+                    transform={`rotate(45 ${arr.to.x} ${arr.to.y})`}
+                    fill={style.stroke}
+                    stroke="#0A0E17"
+                    strokeWidth="2"
+                    className="cursor-grab active:cursor-grabbing"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      (e.currentTarget as SVGRectElement).setPointerCapture?.(e.pointerId);
+                      setDragOp({ kind: 'custom_arrow_to', arrowId: arr.id });
+                    }}
+                  >
+                    <title>Drag arrow tip</title>
+                  </rect>
+                  {/* Delete Button */}
+                  <g
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteCustomArrow?.(arr.id);
+                    }}
+                  >
+                    <title>Delete custom arrow</title>
+                    <circle
+                      cx={arr.control.x + 15}
+                      cy={arr.control.y - 15}
+                      r="8.5"
+                      fill="#7F1D1D"
+                      stroke="#FF2A5F"
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x={arr.control.x + 15}
+                      y={arr.control.y - 11.5}
+                      textAnchor="middle"
+                      fill="#FFFFFF"
+                      className="text-[10px] font-bold"
+                    >
+                      ×
+                    </text>
+                  </g>
+                </g>
+              )}
+            </g>
+          );
+        })}
+
+        {/* Live Preview While Drawing a New Custom Coaching Arrow */}
+        {dragOp?.kind === 'draw_new_arrow' && (() => {
+          const style = ARROW_TONE_STYLE[drawArrowTone];
+          const dx = dragOp.current.x - dragOp.from.x;
+          const dy = dragOp.current.y - dragOp.from.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 10) return null;
+          const ux = dx / dist;
+          const uy = dy / dist;
+          const bend = arrowSettings.curved ? 26 : 0;
+          const cx = (dragOp.from.x + dragOp.current.x) / 2 - uy * bend;
+          const cy = (dragOp.from.y + dragOp.current.y) / 2 + ux * bend;
+          return (
+            <path
+              d={`M ${dragOp.from.x} ${dragOp.from.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${dragOp.current.x} ${dragOp.current.y}`}
+              fill="none"
+              stroke={style.stroke}
+              strokeWidth={4 * arrowSettings.widthScale}
+              strokeDasharray={drawArrowDashed ? '10 6' : undefined}
+              strokeLinecap="round"
+              markerEnd={style.marker}
+              opacity="0.88"
+              pointerEvents="none"
+            />
+          );
+        })()}
 
         {/* Animated & Draggable Hero Balls */}
         {snapshot.heroes.map((h) => {
           const isAlly = h.side === allySide;
           const isHiddenEnemyInFog = fogOfWar && !isAlly && !h.visibleToAlly;
           const isSelected = selectedPlacementKey === h.key;
-          const canDrag = !pickClashMode && (branchModeActive || dragAnyHero || h.isUserHero);
+          const canDrag =
+            !pickClashMode &&
+            !drawArrowMode &&
+            !editMapLayoutMode &&
+            (branchModeActive || dragAnyHero || h.isUserHero);
           const ringColor =
             h.isUserHero || h.isDragged
               ? '#F5B700'
@@ -1447,12 +2050,12 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
               key={`token-${h.key}`}
               opacity={isHiddenEnemyInFog ? 0.4 : 1}
               onPointerDown={(e) => {
-                if (pickClashMode) return;
+                if (pickClashMode || drawArrowMode || editMapLayoutMode) return;
                 e.stopPropagation();
                 onSelectPlacement(h.key);
                 if (canDrag) {
                   (e.currentTarget as SVGGElement).setPointerCapture?.(e.pointerId);
-                  setDraggingKey(h.key);
+                  setDragOp({ kind: 'hero', key: h.key });
                   lastDragPosRef.current = { x: h.x, y: h.y };
                 }
               }}
@@ -1626,45 +2229,47 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
       </svg>
 
       {/* Bottom Legend Bar */}
-      <div className="bg-[#0B111E] border-t border-slate-800 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-300">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full border-2 border-[#00E5FF]" />
-            Ally
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full border-2 border-[#FF2A5F]" />
-            Enemy
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full border-2 border-[#F5B700]" />
-            YOU / Pin
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-purple-400" />
-            P-Buff
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-400" />
-            O-Buff
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-            Bear
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-yellow-400" />
-            Crabs
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-            Turtle / Lord · All 16 Creeps
+      {!presentationMode && (
+        <div className="bg-[#0B111E] border-t border-slate-800 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-300">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full border-2 border-[#00E5FF]" />
+              Ally
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full border-2 border-[#FF2A5F]" />
+              Enemy
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full border-2 border-[#F5B700]" />
+              YOU / Pin
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-purple-400" />
+              P-Buff
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-orange-400" />
+              O-Buff
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+              Bear
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-yellow-400" />
+              Crabs
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+              Turtle / Lord · All 16 Creeps
+            </span>
+          </div>
+          <span className="text-[10px] font-mono-num text-slate-500">
+            Space Play · R Rewind · ←/→ ±5s · F Fog · C Clash
           </span>
         </div>
-        <span className="text-[10px] font-mono-num text-slate-500">
-          Space Play · R Rewind · ←/→ ±5s · F Fog · C Clash
-        </span>
-      </div>
+      )}
     </div>
   );
 };

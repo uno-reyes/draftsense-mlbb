@@ -16,6 +16,7 @@ import type {
   Lane,
   MapCoordinate,
   MapHeroPlacement,
+  MapLayoutOverrides,
   MapVariantId,
   MinionDot,
   RetributionDuelInfo,
@@ -507,7 +508,8 @@ function computeTurretStates(
   blueWinProb: number,
   allySide: TeamSide,
   turretStance: TurretStance,
-  flippedLanes: boolean
+  flippedLanes: boolean,
+  overrides?: MapLayoutOverrides
 ): TurretState[] {
   const blueAdv = (blueWinProb - 50) / 50;
 
@@ -524,9 +526,12 @@ function computeTurretStates(
 
     const fallTime = def.baseFallSec + sideAdv * 185 + stanceShift;
     const damageStart = Math.max(120, fallTime - 210);
-    const pt = flipMapCoord({ x: def.x, y: def.y }, flippedLanes);
+    const baseCoord = overrides?.turretPositions?.[def.id] ?? { x: def.x, y: def.y };
+    const pt = flipMapCoord(baseCoord, flippedLanes);
+    const manualStanding = overrides?.turretStandingOverrides?.[def.id];
+    const isDestroyed = manualStanding !== undefined ? !manualStanding : timeSec >= fallTime;
 
-    if (timeSec >= fallTime) {
+    if (isDestroyed) {
       return {
         id: def.id,
         side: def.side,
@@ -541,13 +546,15 @@ function computeTurretStates(
     }
 
     const hpPct =
-      timeSec <= damageStart
+      manualStanding === true && timeSec >= fallTime
         ? 100
-        : clamp(
-            Math.round(100 - ((timeSec - damageStart) / Math.max(1, fallTime - damageStart)) * 88),
-            12,
-            100
-          );
+        : timeSec <= damageStart
+          ? 100
+          : clamp(
+              Math.round(100 - ((timeSec - damageStart) / Math.max(1, fallTime - damageStart)) * 88),
+              12,
+              100
+            );
 
     return {
       id: def.id,
@@ -566,10 +573,13 @@ function computeTurretStates(
 function computeCreepStates(
   timeSec: number,
   mapVariant: MapVariantId,
-  flippedLanes: boolean
+  flippedLanes: boolean,
+  overrides?: MapLayoutOverrides
 ): CreepCampState[] {
   return CREEP_DEFINITIONS.map((def) => {
-    const pt = flipMapCoord({ x: def.x, y: def.y }, flippedLanes);
+    const baseCoord = overrides?.creepPositions?.[def.id] ?? { x: def.x, y: def.y };
+    const pt = flipMapCoord(baseCoord, flippedLanes);
+    const manualAlive = overrides?.creepAliveOverrides?.[def.id];
     const label =
       def.id === 'turtle' && mapVariant === 'healing_turtle'
         ? 'Heal Turtle'
@@ -580,6 +590,23 @@ function computeCreepStates(
               ? 'Enh. Lord'
               : 'Lord'
           : def.shortLabel;
+
+    if (manualAlive !== undefined) {
+      return {
+        id: def.id,
+        name: def.name,
+        shortLabel: label,
+        kind: def.kind,
+        campIcon: def.campIcon,
+        side: def.side,
+        x: pt.x,
+        y: pt.y,
+        alive: manualAlive,
+        respawnInSec: manualAlive ? 0 : Math.min(60, def.respawnCycle),
+        goldValue: def.goldValue,
+        expValue: def.expValue,
+      };
+    }
 
     if (def.activeUntil !== undefined && timeSec > def.activeUntil) {
       return {
@@ -1304,6 +1331,67 @@ function applyAutonomousWhatIfHappenings(params: {
       }
     }
 
+    // 7B. FAST WAVE-CLEAR & LANE PRIORITY RESET (realistic chance heroes clear crashing/even waves first!)
+    if (myLaneKey) {
+      const enemyLaneMinions = minions.filter((m) => m.side === oppSide && m.lane === myLaneKey);
+      if (enemyLaneMinions.length > 0) {
+        const waveCenter = enemyLaneMinions[Math.floor(enemyLaneMinions.length / 2)];
+        const distWave = Math.hypot(waveCenter.x - agent.x, waveCenter.y - agent.y);
+        if (distWave <= maxReach) {
+          const clearScore =
+            52 +
+            (waveCrashingMyTower ? 24 : 8) +
+            (agent.lane === 'Mid' || agent.lane === 'Gold' ? 8 : 4) +
+            (isEnemyToUser && enemyMentality === 'defensive' ? 12 : 0) +
+            clamp((1 - distWave / 360) * 14, 0, 14);
+          candidates.push({
+            score: clearScore,
+            actionCode: 'CLEAR WAVE',
+            actionLabel: `Fast-Clear ${myLaneKey} Wave`,
+            target: { x: waveCenter.x, y: waveCenter.y },
+            moveSecBudget: 2.3,
+            reason: waveCrashingMyTower
+              ? `${myLaneKey} wave crashing turret — ${agentName} clears minions first to protect tower & gain gold`
+              : `${agentName} clears ${myLaneKey} wave fast for lane priority before rotating`,
+          });
+        }
+      }
+    }
+
+    // 7C. JUNGLE CAMP CLEAR / SAFE FARM (when Jungler or side carry has alive camps nearby)
+    if (agent.lane === 'Jungle' || agent.lane === 'Gold' || agent.lane === 'EXP') {
+      const nearestAliveCamp = creeps
+        .filter(
+          (c) =>
+            c.alive &&
+            c.kind !== 'turtle' &&
+            c.kind !== 'lord' &&
+            (c.side === agent.side || c.side === 'neutral')
+        )
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - agent.x, a.y - agent.y) -
+            Math.hypot(b.x - agent.x, b.y - agent.y)
+        )[0];
+      if (nearestAliveCamp) {
+        const distCamp = Math.hypot(nearestAliveCamp.x - agent.x, nearestAliveCamp.y - agent.y);
+        if (distCamp <= 250) {
+          candidates.push({
+            score:
+              51 +
+              (agent.lane === 'Jungle' ? 14 : 4) +
+              (nearestAliveCamp.kind === 'purple_buff' || nearestAliveCamp.kind === 'orange_buff' ? 10 : 0) +
+              (isEnemyToUser && enemyMentality === 'defensive' ? 10 : 0),
+            actionCode: 'CLEAR CAMP',
+            actionLabel: `Clear ${nearestAliveCamp.shortLabel}`,
+            target: { x: nearestAliveCamp.x, y: nearestAliveCamp.y },
+            moveSecBudget: 2.1,
+            reason: `${nearestAliveCamp.shortLabel} is alive (+${nearestAliveCamp.goldValue}g) — ${agentName} clears camp cleanly before contesting`,
+          });
+        }
+      }
+    }
+
     // 8. TACTICAL DISENGAGE if locally outnumbered or missing Ult/Spell
     const localEnemies = heroes.filter(
       (h) => h.side === oppSide && Math.hypot(h.x - agent.x, h.y - agent.y) <= 210
@@ -1859,6 +1947,7 @@ export function computeSimulationSnapshot(params: {
   wavePriority?: Record<'EXP' | 'Mid' | 'Gold', WavePriorityState>;
   heroBuildsByKey?: Map<string, HeroBuildPlan>;
   heroFlags?: Record<string, HeroScenarioFlags>;
+  mapOverrides?: MapLayoutOverrides;
 }): SimulationSnapshot {
   const {
     timeSec,
@@ -1879,6 +1968,7 @@ export function computeSimulationSnapshot(params: {
     wavePriority = { EXP: 'even', Mid: 'even', Gold: 'even' },
     heroBuildsByKey,
     heroFlags = {},
+    mapOverrides,
   } = params;
 
   const t = clamp(timeSec, 0, MAX_MATCH_TIME_SEC);
@@ -1905,9 +1995,9 @@ export function computeSimulationSnapshot(params: {
     mergedBranches[whatIfHeroKey] = whatIfWaypoints;
   }
 
-  const creeps = computeCreepStates(t, mapVariant, flippedLanes);
+  const creeps = computeCreepStates(t, mapVariant, flippedLanes, mapOverrides);
   const minions = computeMinionWaves(t, allySide, wavePriority, flippedLanes);
-  const turrets = computeTurretStates(t, blueWinProb, allySide, turretStance, flippedLanes);
+  const turrets = computeTurretStates(t, blueWinProb, allySide, turretStance, flippedLanes, mapOverrides);
   const blueAdvantage = (blueWinProb - 50) / 50;
 
   const blueHeavyCC = rawFrame.placements.filter(
