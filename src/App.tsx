@@ -933,16 +933,41 @@ export function App() {
     nextOrder: PickOrder,
     nextLane: Lane | 'ALL'
   ) => {
+    let nextBlue = blueSlots;
+    let nextRed = redSlots;
+
+    if (nextLane !== 'ALL') {
+      const targetSlots = nextSide === 'blue' ? blueSlots : redSlots;
+      const idx = nextOrder - 1;
+      const currentLane = targetSlots[idx]?.lane;
+      const existingIdx = targetSlots.findIndex((s, i) => i !== idx && s.lane === nextLane);
+      const updated = targetSlots.map((slot, i) => {
+        if (i === idx) return { ...slot, lane: nextLane, laneAuto: false };
+        if (i === existingIdx && currentLane) return { ...slot, lane: currentLane };
+        return slot;
+      });
+      if (nextSide === 'blue') {
+        nextBlue = updated;
+        setBlueSlots(updated);
+      } else {
+        nextRed = updated;
+        setRedSlots(updated);
+      }
+    }
+
     setMySide(nextSide);
     setMyPickOrder(nextOrder);
     setMyLane(nextLane);
-    if (nextLane !== 'ALL') {
-      handleChangeSlotLane(nextSide, nextOrder - 1, nextLane);
-    }
-    setSoloTarget(findNextSoloTarget(nextSide, nextOrder, blueSlots, redSlots));
+    setSoloTarget(findNextSoloTarget(nextSide, nextOrder, nextBlue, nextRed));
+    invalidateDeepCoach();
   };
 
   const handleSwapSides = () => {
+    if (appMode === 'soloq') {
+      const nextSide: TeamSide = mySide === 'blue' ? 'red' : 'blue';
+      handleChangeSoloConfig(nextSide, myPickOrder, myLane);
+      return;
+    }
     setBlueSlots(redSlots);
     setRedSlots(blueSlots);
     setBlueBans(redBans);
@@ -1292,6 +1317,9 @@ export function App() {
               }
               onChangeMyLane={(lane) =>
                 handleChangeSoloConfig(mySide, myPickOrder, lane)
+              }
+              onQuickSetRedLastPick={() =>
+                handleChangeSoloConfig('red', 5, myLane)
               }
               onSelectSoloTarget={setSoloTarget}
               onAssignHeroToTarget={handleSoloAssignHero}

@@ -68,6 +68,7 @@ interface SoloQueueAssistantProps {
   onChangeMySide: (side: TeamSide) => void;
   onChangeMyPickOrder: (order: PickOrder) => void;
   onChangeMyLane: (lane: Lane | 'ALL') => void;
+  onQuickSetRedLastPick?: () => void;
   onSelectSoloTarget: (target: ActiveTarget) => void;
   onAssignHeroToTarget: (heroId: string, overrideTarget?: ActiveTarget) => void;
   onClearPick: (side: TeamSide, index: number) => void;
@@ -110,6 +111,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   onChangeMySide,
   onChangeMyPickOrder,
   onChangeMyLane,
+  onQuickSetRedLastPick,
   onSelectSoloTarget,
   onAssignHeroToTarget,
   onClearPick,
@@ -305,7 +307,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
     const accentBorder = isMine
       ? 'border-[#F5B700] bg-[#F5B700]/[0.09] hud-glow-gold'
       : isSelected
-        ? isMyTeam
+        ? slotSide === 'blue'
           ? 'border-[#00E5FF] bg-[#00E5FF]/12 hud-glow-blue'
           : 'border-[#FF2A5F] bg-[#FF2A5F]/12 hud-glow-red'
         : hero
@@ -535,8 +537,17 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
           {/* 1. Side */}
           <div className="rounded-xl bg-[#0B101D] border border-slate-800 p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
-              1. My Team Side
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                1. My Team Side
+              </span>
+              <span
+                className={`text-[10px] font-mono-num font-bold ${
+                  mySide === 'blue' ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
+                }`}
+              >
+                {mySide === 'blue' ? 'Blue (Left · 1st)' : 'Red (Right · 2nd)'}
+              </span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -562,6 +573,15 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                 Red · Last Pick
               </button>
             </div>
+            {!(mySide === 'red' && myPickOrder === 5) && onQuickSetRedLastPick && (
+              <button
+                type="button"
+                onClick={onQuickSetRedLastPick}
+                className="mt-1.5 w-full py-1 px-2 rounded-md text-[10px] font-bold bg-[#FF2A5F]/12 text-rose-200 border border-[#FF2A5F]/35 hover:bg-[#FF2A5F]/22 transition-colors cursor-pointer"
+              >
+                Quick Set: Red Side · S5 Last Pick (Turn #10/10)
+              </button>
+            )}
           </div>
 
           {/* 2. Pick Order (1st..5th) */}
@@ -702,27 +722,44 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         onQuickCommit={onQuickCommit}
       />
 
-      {/* Main 3-Column Solo-Q Workspace: My Team | Smart Recommendations | Enemy Team */}
+      {/* Main 3-Column Solo-Q Workspace: Blue Side (Left) | Smart Recommendations | Red Side (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-[295px_minmax(0,1fr)_295px] xl:grid-cols-[320px_minmax(0,1fr)_320px] gap-4 items-start">
-        {/* Left: My Team Slots */}
-        <section className="hud-panel rounded-xl p-3 space-y-2">
-          <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
+        {/* Left: Blue Side (Always Left like MLBB Lobby — Your Team when Blue, Enemy when Red!) */}
+        <section
+          className={`hud-panel rounded-xl p-3 space-y-2 ${
+            mySide === 'blue' ? 'border border-[#00E5FF]/45' : 'border border-slate-800'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-slate-800">
             <h3 className="font-display text-base font-bold uppercase tracking-wider text-[#00E5FF] flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#00E5FF]" />
-              My Team ({mySide === 'blue' ? 'Blue' : 'Red'})
+              {mySide === 'blue' ? 'My Team (Blue)' : 'Enemy (Blue)'}
             </h3>
-            <span className="text-[10px] font-mono-num text-slate-400">
-              {allySlots.filter((s) => s.heroId).length}/5 picked
-            </span>
+            <div className="flex items-center gap-1.5">
+              {mySide === 'red' && (
+                <button
+                  type="button"
+                  onClick={onAutoSolveEnemyLanes}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/18 border border-violet-400/45 text-[9.5px] font-bold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
+                  title="Re-solve Enemy Blue lanes automatically with AI"
+                >
+                  <Sparkles className="w-2.5 h-2.5" />
+                  Auto Lanes
+                </button>
+              )}
+              <span className="text-[10px] font-mono-num text-slate-400">
+                {blueSlots.filter((s) => s.heroId).length}/5
+              </span>
+            </div>
           </div>
 
           <div className="space-y-2">
-            {allySlots.map((slot, idx) =>
-              renderSlotCard(slot, idx, mySide, idx === mySlotIndex)
+            {blueSlots.map((slot, idx) =>
+              renderSlotCard(slot, idx, 'blue', mySide === 'blue' && idx === mySlotIndex)
             )}
           </div>
 
-          {myWarnings.length > 0 && (
+          {mySide === 'blue' && myWarnings.length > 0 && (
             <div className="pt-2 space-y-1.5">
               {myWarnings.slice(0, 3).map((w) => (
                 <div
@@ -1071,34 +1108,57 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
           </div>
         </section>
 
-        {/* Right: Enemy Team Slots (Auto-Lane Unknown Enemy Support!) */}
-        <section className="hud-panel rounded-xl p-3 space-y-2">
+        {/* Right: Red Side (Always Right like MLBB Lobby — Your Team when Red, Enemy when Blue!) */}
+        <section
+          className={`hud-panel rounded-xl p-3 space-y-2 ${
+            mySide === 'red' ? 'border border-[#FF2A5F]/50' : 'border border-slate-800'
+          }`}
+        >
           <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-slate-800">
             <h3 className="font-display text-base font-bold uppercase tracking-wider text-[#FF2A5F] flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#FF2A5F]" />
-              Enemy ({enemySide === 'blue' ? 'Blue' : 'Red'})
+              {mySide === 'red' ? 'My Team (Red)' : 'Enemy (Red)'}
             </h3>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onAutoSolveEnemyLanes}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/18 border border-violet-400/45 text-[9.5px] font-bold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
-                title="Reset all enemy slots to AI Auto-Lane and re-solve their most likely lanes live"
-              >
-                <Sparkles className="w-2.5 h-2.5" />
-                Auto Lanes
-              </button>
+              {mySide === 'blue' && (
+                <button
+                  type="button"
+                  onClick={onAutoSolveEnemyLanes}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/18 border border-violet-400/45 text-[9.5px] font-bold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
+                  title="Reset all enemy slots to AI Auto-Lane and re-solve their most likely lanes live"
+                >
+                  <Sparkles className="w-2.5 h-2.5" />
+                  Auto Lanes
+                </button>
+              )}
               <span className="text-[10px] font-mono-num text-slate-400">
-                {enemySlots.filter((s) => s.heroId).length}/5
+                {redSlots.filter((s) => s.heroId).length}/5
               </span>
             </div>
           </div>
 
           <div className="space-y-2">
-            {enemySlots.map((slot, idx) =>
-              renderSlotCard(slot, idx, enemySide, false)
+            {redSlots.map((slot, idx) =>
+              renderSlotCard(slot, idx, 'red', mySide === 'red' && idx === mySlotIndex)
             )}
           </div>
+
+          {mySide === 'red' && myWarnings.length > 0 && (
+            <div className="pt-2 space-y-1.5">
+              {myWarnings.slice(0, 3).map((w) => (
+                <div
+                  key={w.id}
+                  className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 px-2.5 py-1.5 text-[10.5px] text-rose-200 flex items-start gap-1.5"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5 text-[#FF2A5F] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">{w.title}: </span>
+                    <span className="opacity-85">{w.detail}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 
