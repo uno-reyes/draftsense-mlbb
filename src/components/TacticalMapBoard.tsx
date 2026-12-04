@@ -14,7 +14,6 @@ import type {
 import {
   flipMapCoord,
   formatMatchClock,
-  LORD_PIT_BASE,
   TURTLE_PIT_BASE,
 } from '../utils/matchSimulator';
 
@@ -362,7 +361,6 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
   const isTerrainMode = mapBgMode === 'terrain';
   const showMapPhoto = isTerrainMode || showCustomImage;
   const turtlePit = flipMapCoord(TURTLE_PIT_BASE, snapshot.flippedLanes);
-  const lordPit = flipMapCoord(LORD_PIT_BASE, snapshot.flippedLanes);
 
   const highDangerBushes = snapshot.ambushZones.filter(
     (b) => !b.isVisibleToAlly && b.dangerPct >= 38
@@ -627,95 +625,20 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </g>
         )}
 
-        {/* MINIMAL VECTOR SCHEMATIC LAYER (when user switches to Vector mode) */}
+        {/* AUTHENTIC MLBB SANCTUM ISLAND VECTOR MAP LAYER (when user switches to Vector mode; mirrors cleanly on Flip!) */}
         {!showMapPhoto && (
-          <>
-            {/* Subtle Tactical Grid */}
-            {Array.from({ length: 9 }).map((_, i) => {
-              const pos = (i + 1) * 100;
-              return (
-                <g key={`grid-${pos}`} opacity="0.075">
-                  <line x1={pos} y1="0" x2={pos} y2="1000" stroke="#94A3B8" strokeWidth="1" />
-                  <line x1="0" y1={pos} x2="1000" y2={pos} stroke="#94A3B8" strokeWidth="1" />
-                </g>
-              );
-            })}
-
-            {/* Jungle Quadrants */}
-            <g fill="#0E1728" stroke="#1E2D45" strokeWidth="2.5">
-              <polygon points="155,190 420,190 420,375 270,530 155,530" />
-              <polygon points="195,840 430,840 570,700 430,560 195,740" />
-              <polygon points="570,160 805,160 805,260 570,440 430,300" />
-              <polygon points="580,625 730,470 845,470 845,810 580,810" />
+          <g>
+            <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
+              <image
+                href="/maps/sanctum-vector.png?v=1"
+                x="0"
+                y="0"
+                width="1000"
+                height="1000"
+                preserveAspectRatio="xMidYMid slice"
+              />
             </g>
-
-            {/* Recessed Turtle & Lord Pit Markers */}
-            <circle
-              cx={turtlePit.x}
-              cy={turtlePit.y}
-              r="58"
-              fill="url(#turtleOasisGrad)"
-              stroke="#10B981"
-              strokeOpacity="0.38"
-              strokeWidth="2"
-            />
-            <circle
-              cx={lordPit.x}
-              cy={lordPit.y}
-              r="60"
-              fill="url(#lordCraterGrad)"
-              stroke="#A855F7"
-              strokeOpacity="0.38"
-              strokeWidth="2"
-            />
-
-            {/* 3 Stone Lane Corridors */}
-            <g stroke="#243451" strokeLinecap="round" strokeLinejoin="round" fill="none">
-              <polyline points="68,840 68,68 840,68" strokeWidth="54" opacity="0.76" />
-              <polyline points="160,932 932,932 932,160" strokeWidth="54" opacity="0.76" />
-              <line x1="150" y1="850" x2="850" y2="150" strokeWidth="52" opacity="0.76" />
-            </g>
-
-            {/* Lane Center Guidelines */}
-            <g stroke="#475D82" strokeWidth="2" strokeDasharray="8 8" fill="none" opacity="0.42">
-              <polyline points="68,840 68,68 840,68" />
-              <polyline points="160,932 932,932 932,160" />
-              <line x1="150" y1="850" x2="850" y2="150" />
-            </g>
-
-            {/* Diagonal River */}
-            <line
-              x1="190"
-              y1="200"
-              x2="810"
-              y2="800"
-              stroke="url(#riverGrad)"
-              strokeWidth={mapVariant === 'expanding_rivers' ? '104' : '64'}
-              strokeLinecap="round"
-            />
-          </>
-        )}
-
-        {/* Standard River & Sidelane Bushes (drawn only in Vector mode; mirrors cleanly on Flip!) */}
-        {!showMapPhoto && (
-          <g
-            transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}
-            fill="#15803D"
-            fillOpacity="0.28"
-            stroke="#22C55E"
-            strokeWidth="1.3"
-            strokeOpacity="0.52"
-          >
-            <ellipse cx="420" cy="310" rx="28" ry="15" transform="rotate(-35 420 310)" />
-            <ellipse cx="580" cy="690" rx="28" ry="15" transform="rotate(-35 580 690)" />
-            <ellipse cx="410" cy="485" rx="24" ry="13" transform="rotate(45 410 485)" />
-            <ellipse cx="590" cy="515" rx="24" ry="13" transform="rotate(45 590 515)" />
-            <ellipse cx="145" cy="270" rx="16" ry="26" />
-            <ellipse cx="855" cy="730" rx="16" ry="26" />
-            <ellipse cx="290" cy="145" rx="26" ry="14" />
-            <ellipse cx="710" cy="855" rx="26" ry="14" />
-            <ellipse cx="695" cy="545" rx="26" ry="15" transform="rotate(-35 695 545)" />
-            <ellipse cx="305" cy="455" rx="26" ry="15" transform="rotate(-35 305 455)" />
+            <rect x="0" y="0" width="1000" height="1000" fill="#060A14" fillOpacity="0.14" />
           </g>
         )}
 

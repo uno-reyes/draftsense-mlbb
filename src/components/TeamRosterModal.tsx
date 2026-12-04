@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Award,
   Check,
   Copy,
   Flame,
@@ -7,6 +8,7 @@ import {
   Sparkles,
   Star,
   Trash2,
+  TrendingUp,
   Upload,
   Users,
   X,
@@ -15,6 +17,8 @@ import type {
   Hero,
   Lane,
   PlayerConfidenceLevel,
+  PlayerMasteryTier,
+  PlayerRecentForm,
   TournamentTeamRoster,
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
@@ -25,6 +29,8 @@ import {
   createEmptyTeamRoster,
   createSampleProTeamRoster,
   importTeamRosterJson,
+  MASTERY_TIER_META,
+  RECENT_FORM_META,
   removeTeamPlayerHero,
   saveTeamRoster,
   upsertTeamPlayerHero,
@@ -39,6 +45,9 @@ interface TeamRosterModalProps {
   onChangeRoster: (next: TournamentTeamRoster) => void;
 }
 
+const MASTERY_ORDER: PlayerMasteryTier[] = ['global', 'local', 'expert', 'learning'];
+const FORM_ORDER: PlayerRecentForm[] = ['hot', 'steady', 'rusty'];
+
 export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
   open,
   onClose,
@@ -49,9 +58,10 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
   const [activeLane, setActiveLane] = useState<Lane>('EXP');
   const [heroQuery, setHeroQuery] = useState('');
   const [selectedHeroId, setSelectedHeroId] = useState('');
-  const [winRate, setWinRate] = useState(62);
-  const [pickRate, setPickRate] = useState(28);
-  const [matches, setMatches] = useState(60);
+  const [winRate, setWinRate] = useState(64);
+  const [matches, setMatches] = useState(65);
+  const [masteryTier, setMasteryTier] = useState<PlayerMasteryTier>('local');
+  const [recentForm, setRecentForm] = useState<PlayerRecentForm>('hot');
   const [confidence, setConfidence] = useState<PlayerConfidenceLevel>(4);
   const [isSignature, setIsSignature] = useState(true);
 
@@ -86,8 +96,9 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
     const next = upsertTeamPlayerHero(roster, activeLane, {
       heroId: resolvedId,
       winRate: Math.max(0, Math.min(100, Number(winRate) || 50)),
-      pickRate: Math.max(0, Math.min(100, Number(pickRate) || 20)),
       matches: Math.max(1, Math.round(Number(matches) || 20)),
+      masteryTier,
+      recentForm,
       confidence,
       isSignature,
     });
@@ -115,6 +126,11 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
     } else {
       setJsonFeedback({ ok: false, msg: res.error });
     }
+  };
+
+  const cycleForm = (cur: PlayerRecentForm): PlayerRecentForm => {
+    const idx = FORM_ORDER.indexOf(cur);
+    return FORM_ORDER[(idx + 1) % FORM_ORDER.length];
   };
 
   return (
@@ -145,7 +161,7 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
                 Tournament 5-Player Team Info Drop
               </h2>
               <p className="text-xs text-slate-400">
-                Enter each teammate&apos;s best picks, WR%, Pick%, Games, &amp; live Match-Day Confidence (1–5) to weight draft picks &amp; lane timing.
+                Copy straight from each teammate&apos;s MLBB profile: <strong>Win Rate %</strong>, <strong>Matches</strong>, <strong>MMR Title</strong>, <strong>Recent Form</strong> &amp; <strong>Match-Day Confidence (1–5)</strong>.
               </p>
             </div>
           </div>
@@ -228,7 +244,7 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
                 setJsonInput(e.target.value);
                 setJsonFeedback(null);
               }}
-              placeholder='{"teamName":"My Squad","players":{"EXP":{"playerName":"...","heroPool":[{"heroId":"minotaur","winRate":70,"pickRate":35,"matches":60,"confidence":5,"isSignature":true}]}}}'
+              placeholder='{"teamName":"My Squad","players":{"EXP":{"playerName":"...","heroPool":[{"heroId":"minotaur","winRate":70,"matches":65,"masteryTier":"global","recentForm":"hot","confidence":5,"isSignature":true}]}}}'
               className="w-full rounded-lg bg-[#121826] border border-slate-700 p-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-[#00E5FF]"
             />
             <div className="flex items-center justify-between gap-2">
@@ -303,12 +319,12 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
               />
             </div>
             <span className="text-[10.5px] text-slate-400 font-mono-num">
-              Formula: Bayesian WR (K=25) + PickRate + Match-Day Confidence (1–5)
+              Formula v2: Bayesian WR (K=25) + Log Matches + MMR Title + Form + Confidence
             </span>
           </div>
 
-          {/* Add Hero Form */}
-          <form onSubmit={handleAddHero} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+          {/* Add Hero Form — Clean MLBB Profile Fields (No confusing Pick %) */}
+          <form onSubmit={handleAddHero} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
             <div className="sm:col-span-4 relative">
               <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
                 Hero (Shorthand OK)
@@ -344,8 +360,8 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                WR %
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1" title="Hero Win Rate % from your MLBB profile">
+                Win Rate %
               </label>
               <input
                 type="number"
@@ -358,22 +374,8 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                Pick %
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                value={pickRate}
-                onChange={(e) => setPickRate(Number(e.target.value))}
-                className="w-full px-2 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700 text-xs font-mono-num text-white focus:outline-none focus:border-[#00E5FF]"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                Games
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1" title="Total matches played on this hero">
+                Matches
               </label>
               <input
                 type="number"
@@ -383,6 +385,23 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
                 onChange={(e) => setMatches(Number(e.target.value))}
                 className="w-full px-2 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700 text-xs font-mono-num text-white focus:outline-none focus:border-[#00E5FF]"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1" title="In-game MMR / Hero Power title">
+                MMR Title
+              </label>
+              <select
+                value={masteryTier}
+                onChange={(e) => setMasteryTier(e.target.value as PlayerMasteryTier)}
+                className="w-full px-2 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700 text-xs text-white focus:outline-none focus:border-[#00E5FF] cursor-pointer"
+              >
+                {MASTERY_ORDER.map((tier) => (
+                  <option key={tier} value={tier}>
+                    {MASTERY_TIER_META[tier].short}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="sm:col-span-2">
@@ -396,25 +415,25 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
               </button>
             </div>
 
-            {/* Confidence + Signature Row */}
-            <div className="sm:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-1">
+            {/* Recent Form + Signature Row */}
+            <div className="sm:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-300">
-                  <Flame className="w-3.5 h-3.5 text-amber-400" />
-                  Match-Day Confidence:
+                  <TrendingUp className="w-3.5 h-3.5 text-[#00E5FF]" />
+                  Recent Form (Last 5–10g):
                 </span>
-                {([1, 2, 3, 4, 5] as PlayerConfidenceLevel[]).map((lvl) => (
+                {FORM_ORDER.map((f) => (
                   <button
-                    key={lvl}
+                    key={f}
                     type="button"
-                    onClick={() => setConfidence(lvl)}
+                    onClick={() => setRecentForm(f)}
                     className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
-                      confidence === lvl
-                        ? CONFIDENCE_LABELS[lvl].colorClass
+                      recentForm === f
+                        ? RECENT_FORM_META[f].colorClass
                         : 'bg-[#0A0E17] text-slate-500 border-slate-800 hover:text-slate-200'
                     }`}
                   >
-                    {CONFIDENCE_LABELS[lvl].emoji} {lvl} {CONFIDENCE_LABELS[lvl].short}
+                    {RECENT_FORM_META[f].emoji} {RECENT_FORM_META[f].short}
                   </button>
                 ))}
               </div>
@@ -429,12 +448,47 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
                 }`}
               >
                 <Star className="w-3 h-3 fill-current" />
-                {isSignature ? 'Signature Hero' : 'Comfort Hero'}
+                {isSignature ? 'Signature Pocket ★' : 'Standard Pool'}
               </button>
+            </div>
+
+            {/* Match-Day Confidence Row */}
+            <div className="sm:col-span-12 flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-300">
+                <Flame className="w-3.5 h-3.5 text-amber-400" />
+                Match-Day Confidence Right Now:
+              </span>
+              {([1, 2, 3, 4, 5] as PlayerConfidenceLevel[]).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setConfidence(lvl)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
+                    confidence === lvl
+                      ? CONFIDENCE_LABELS[lvl].colorClass
+                      : 'bg-[#0A0E17] text-slate-500 border-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  {CONFIDENCE_LABELS[lvl].emoji} {lvl} {CONFIDENCE_LABELS[lvl].short}
+                </button>
+              ))}
             </div>
           </form>
 
-          {/* Saved Hero Pool List for This Player (with 1-Click Live Confidence Adjustment!) */}
+          {/* Concise Formula Legend */}
+          <div className="rounded-lg bg-[#0A0E17]/80 border border-slate-800/80 px-3 py-1.5 text-[10.5px] text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span className="inline-flex items-center gap-1 text-[#00E5FF] font-semibold">
+              <Award className="w-3 h-3" /> How it works:
+            </span>
+            <span>
+              <strong>Matches</strong> automatically replaces Pick % (prevents 3-game 100% WR bait &amp; rewards 50–100g+ mastery).
+            </span>
+            <span>
+              <strong>Cold 1–2/5</strong> dampens historical WR so you never force a tilted pick.
+            </span>
+          </div>
+
+          {/* Saved Hero Pool List for This Player (with 1-Click Live Confidence & Recent Form Toggle!) */}
           <div className="space-y-1.5 pt-2 border-t border-slate-800">
             {activePlayer.heroPool.length === 0 ? (
               <div className="text-center py-5 text-xs text-slate-400">
@@ -445,12 +499,16 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
               activePlayer.heroPool.map((entry) => {
                 const hero = heroMap.get(entry.heroId);
                 const readiness = computePlayerHeroReadiness(roster, activeLane, entry.heroId);
+                const tier = entry.masteryTier ?? 'expert';
+                const form = entry.recentForm ?? 'steady';
+                const tierMeta = MASTERY_TIER_META[tier];
+                const formMeta = RECENT_FORM_META[form];
                 return (
                   <div
                     key={`${activeLane}-${entry.heroId}`}
                     className="rounded-lg bg-[#0A0E17] border border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       <span className="font-display font-bold text-sm text-white">
                         {hero?.name ?? entry.heroId}
                       </span>
@@ -463,8 +521,26 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
                         {entry.winRate}% WR
                       </span>
                       <span className="font-mono-num text-[10.5px] text-slate-400">
-                        {entry.pickRate}% PR · {entry.matches}g
+                        · {entry.matches}g
                       </span>
+                      <span className={`text-[9.5px] font-bold px-1.5 py-0.2 rounded border ${tierMeta.colorClass}`}>
+                        {tierMeta.short}
+                      </span>
+                      <button
+                        type="button"
+                        title="Click to toggle Recent Form (Hot / Steady / Rusty)"
+                        onClick={() =>
+                          onChangeRoster(
+                            upsertTeamPlayerHero(roster, activeLane, {
+                              ...entry,
+                              recentForm: cycleForm(form),
+                            })
+                          )
+                        }
+                        className={`text-[9.5px] font-bold px-1.5 py-0.2 rounded border cursor-pointer ${formMeta.colorClass}`}
+                      >
+                        {formMeta.emoji} {formMeta.short}
+                      </button>
                       {readiness && (
                         <span
                           className={`font-mono-num text-[10px] font-bold px-1.5 py-0.5 rounded border ${

@@ -367,19 +367,15 @@ async function fetchJsonSafe(label, url, retries = 3) {
 const dataset = JSON.parse(fs.readFileSync(META_PATH, 'utf8'));
 const heroIdSet = new Set(dataset.heroes.map((h) => h.id));
 
-console.log('Fetching multi-source live MLBB APIs (Moonton GMS + 4 MPL Tournament Regions)...');
+console.log('Fetching multi-source live MLBB APIs (Moonton GMS Mythical Glory+ ONLY + 4 MPL Tournament Regions)...');
 const [
   gmsGlory7dCounters,
   gmsGlory7dSynergies,
   gmsGlory1d,
-  gmsMythic7d,
-  gmsLegend7d,
 ] = await Promise.all([
-  fetchGmsRank(GMS_7D_URL, 9, 0), // camp_type=0 -> enemy matchups (counters)
-  fetchGmsRank(GMS_7D_URL, 9, 1), // camp_type=1 -> teammate matchups (synergies)
-  fetchGmsRank(GMS_1D_URL, 9, 0), // 1-day post-patch Mythical Glory+
-  fetchGmsRank(GMS_7D_URL, 8, 0), // Mythic
-  fetchGmsRank(GMS_7D_URL, 7, 0), // Legend
+  fetchGmsRank(GMS_7D_URL, 9, 0), // Mythical Glory+ (bigrank=9) 7d enemy counters (zero Legend/Mythic noise!)
+  fetchGmsRank(GMS_7D_URL, 9, 1), // Mythical Glory+ (bigrank=9) 7d teammate synergies
+  fetchGmsRank(GMS_1D_URL, 9, 0), // Mythical Glory+ (bigrank=9) 1d post-patch freshness
 ]);
 
 // Fetch Rone Arena MPL endpoints sequentially with polite spacing so Cloudflare Worker never throttles!
@@ -492,8 +488,6 @@ for (const hero of dataset.heroes) {
   const g7 = keys.map((k) => gmsGlory7dCounters.map.get(k)).find(Boolean);
   const g7Syn = keys.map((k) => gmsGlory7dSynergies.map.get(k)).find(Boolean);
   const g1 = keys.map((k) => gmsGlory1d.map.get(k)).find(Boolean);
-  const m7 = keys.map((k) => gmsMythic7d.map.get(k)).find(Boolean);
-  const l7 = keys.map((k) => gmsLegend7d.map.get(k)).find(Boolean);
 
   // Attach official Season 42 · Patch 2.2.23 / 2.2.16a / 2.2.16 balance & revamp tags first
   const pInfo = PATCH_2_2_23_NOTES[hero.id];
@@ -600,11 +594,11 @@ for (const hero of dataset.heroes) {
     if (g7.avatarUrl && !hero.avatarUrl) hero.avatarUrl = g7.avatarUrl;
   }
 
-  // Update Legend / Mythic bracket directly from live GMS Mythic (8) + Legend (7) + MPL authority
-  if (m7 || l7) {
-    const wr = m7 && l7 ? Number((m7.winRate * 0.55 + l7.winRate * 0.45).toFixed(2)) : (m7 ?? l7).winRate;
-    const pr = m7 && l7 ? Number((m7.pickRate * 0.55 + l7.pickRate * 0.45).toFixed(2)) : (m7 ?? l7).pickRate;
-    const br = m7 && l7 ? Number((m7.banRate * 0.55 + l7.banRate * 0.45).toFixed(2)) : (m7 ?? l7).banRate;
+  // Pure High-Rank 7-Day Mythical Glory+ Stable bracket (zero unreliable Legend/low-Mythic noise!)
+  if (g7) {
+    const wr = g7.winRate;
+    const pr = g7.pickRate;
+    const br = g7.banRate;
     const lmEval = evaluateUnifiedHeroRating({
       heroId: hero.id,
       winRate: wr,
@@ -727,7 +721,7 @@ const regionSummary = regionGames.map((r) => `MPL ${r.label} (${r.games}g)`).joi
 dataset.schemaVersion = '1.5.0';
 dataset.patchVersion = 'Season 42 · Patch 2.2.23 · All 133 Heroes';
 dataset.lastUpdated = syncDate;
-dataset.source = `Multi-API Live Sync (${syncDate}): Moonton GMS (1d + 7d Glory/Mythic/Legend) + Rone Arena ${totalMplGames} Pro Games [${regionSummary}] + ID/KH Pro Role Pools + Patch 2.2.23`;
+dataset.source = `Multi-API Live Sync (${syncDate}): Moonton GMS Mythical Glory+ ONLY (1d + 7d High-Rank) + Rone Arena ${totalMplGames} Pro Games [${regionSummary}] + ID/KH Pro Role Pools + Patch 2.2.23`;
 
 fs.writeFileSync(META_PATH, JSON.stringify(dataset, null, 2) + '\n', 'utf8');
 

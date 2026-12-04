@@ -150,13 +150,20 @@ export interface SlotRoleRule {
 
 export type PlayerConfidenceLevel = 1 | 2 | 3 | 4 | 5;
 
+export type PlayerMasteryTier = 'global' | 'local' | 'expert' | 'learning';
+
+export type PlayerRecentForm = 'hot' | 'steady' | 'rusty';
+
 export interface TeamPlayerHeroStat {
   heroId: string;
-  winRate: number; // 0-100 personal WR
-  pickRate: number; // 0-100 player's pick share / frequency
-  matches: number; // total games played (Bayesian confidence volume)
+  winRate: number; // 0-100 personal WR from MLBB profile
+  matches: number; // total games played (Bayesian confidence + log experience volume)
+  masteryTier?: PlayerMasteryTier; // Global/Supreme, Local Title, Expert, Learning
+  recentForm?: PlayerRecentForm; // Last 5-10 ranked/scrim games: Hot / Steady / Rusty
   confidence: PlayerConfidenceLevel; // Match-day confidence (1=Cold .. 5=Peak)
   isSignature?: boolean;
+  /** @deprecated Kept optional only for backwards-compatible JSON imports */
+  pickRate?: number;
 }
 
 export interface TeamRosterPlayer {
@@ -175,12 +182,15 @@ export interface PlayerHeroReadiness {
   lane: Lane;
   playerName: string;
   heroId: string;
-  scoreDelta: number; // -14 .. +22
-  readinessScore: number; // 0-100
+  scoreDelta: number; // -16 .. +24
+  readinessScore: number; // 10-99
   confidence: PlayerConfidenceLevel;
   winRate: number;
-  pickRate: number;
   matches: number;
+  masteryTier: PlayerMasteryTier;
+  recentForm: PlayerRecentForm;
+  /** @deprecated Optional legacy field */
+  pickRate?: number;
   badgeText: string;
 }
 

@@ -2,6 +2,8 @@ import type {
   Lane,
   PlayerConfidenceLevel,
   PlayerHeroReadiness,
+  PlayerMasteryTier,
+  PlayerRecentForm,
   TeamPlayerHeroStat,
   TeamRosterPlayer,
   TournamentTeamRoster,
@@ -21,8 +23,91 @@ export const CONFIDENCE_LABELS: Record<
   5: { short: 'Peak', label: '5/5 Peak / Locked-In', emoji: '🔥', colorClass: 'text-emerald-300 border-emerald-400/50 bg-emerald-500/18' },
 };
 
+export const MASTERY_TIER_META: Record<
+  PlayerMasteryTier,
+  { short: string; label: string; bonus: number; colorClass: string }
+> = {
+  global: {
+    short: 'Supreme',
+    label: 'Global / Supreme Title',
+    bonus: 3.5,
+    colorClass: 'text-[#F5B700] border-[#F5B700]/45 bg-[#F5B700]/15',
+  },
+  local: {
+    short: 'Local Title',
+    label: 'Local / Senior Title',
+    bonus: 2.0,
+    colorClass: 'text-[#00E5FF] border-[#00E5FF]/40 bg-[#00E5FF]/12',
+  },
+  expert: {
+    short: 'Expert',
+    label: 'Expert (Max Mastery)',
+    bonus: 1.0,
+    colorClass: 'text-slate-200 border-slate-600 bg-slate-800',
+  },
+  learning: {
+    short: 'Learning',
+    label: 'Learning / Practiced',
+    bonus: -2.0,
+    colorClass: 'text-amber-300 border-amber-500/40 bg-amber-500/12',
+  },
+};
+
+export const RECENT_FORM_META: Record<
+  PlayerRecentForm,
+  { short: string; label: string; emoji: string; bonus: number; colorClass: string }
+> = {
+  hot: {
+    short: 'Hot',
+    label: 'Hot Streak (Last 5–10g)',
+    emoji: '🔥',
+    bonus: 2.5,
+    colorClass: 'text-emerald-300 border-emerald-400/45 bg-emerald-500/15',
+  },
+  steady: {
+    short: 'Steady',
+    label: 'Steady Form',
+    emoji: '⚖️',
+    bonus: 0,
+    colorClass: 'text-slate-300 border-slate-600 bg-slate-800/80',
+  },
+  rusty: {
+    short: 'Rusty',
+    label: 'Rusty / Cold Lately',
+    emoji: '❄️',
+    bonus: -2.5,
+    colorClass: 'text-rose-300 border-rose-500/40 bg-rose-500/12',
+  },
+};
+
 function clampVal(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+function sanitizeMasteryTier(raw: unknown): PlayerMasteryTier {
+  if (raw === 'global' || raw === 'local' || raw === 'expert' || raw === 'learning') {
+    return raw;
+  }
+  return 'expert';
+}
+
+function sanitizeRecentForm(raw: unknown): PlayerRecentForm {
+  if (raw === 'hot' || raw === 'steady' || raw === 'rusty') {
+    return raw;
+  }
+  return 'steady';
+}
+
+function sanitizeHeroStat(x: Partial<TeamPlayerHeroStat> & { heroId: string }): TeamPlayerHeroStat {
+  return {
+    heroId: x.heroId.toLowerCase().trim(),
+    winRate: clampVal(Number(x.winRate) || 50, 0, 100),
+    matches: Math.max(1, Math.round(Number(x.matches) || 20)),
+    masteryTier: sanitizeMasteryTier(x.masteryTier),
+    recentForm: sanitizeRecentForm(x.recentForm),
+    confidence: clampVal(Math.round(Number(x.confidence) || 3), 1, 5) as PlayerConfidenceLevel,
+    isSignature: Boolean(x.isSignature),
+  };
 }
 
 export function createEmptyTeamRoster(): TournamentTeamRoster {
@@ -50,50 +135,50 @@ export function createSampleProTeamRoster(): TournamentTeamRoster {
         lane: 'EXP',
         playerName: 'EXP Captain',
         heroPool: [
-          { heroId: 'minotaur', winRate: 71, pickRate: 34, matches: 65, confidence: 5, isSignature: true },
-          { heroId: 'lukas', winRate: 64, pickRate: 28, matches: 52, confidence: 4, isSignature: true },
-          { heroId: 'phoveus', winRate: 62, pickRate: 18, matches: 40, confidence: 4 },
-          { heroId: 'cici', winRate: 56, pickRate: 14, matches: 30, confidence: 3 },
+          { heroId: 'minotaur', winRate: 71, matches: 65, masteryTier: 'global', recentForm: 'hot', confidence: 5, isSignature: true },
+          { heroId: 'lukas', winRate: 64, matches: 52, masteryTier: 'local', recentForm: 'hot', confidence: 4, isSignature: true },
+          { heroId: 'phoveus', winRate: 62, matches: 40, masteryTier: 'expert', recentForm: 'steady', confidence: 4 },
+          { heroId: 'cici', winRate: 56, matches: 30, masteryTier: 'expert', recentForm: 'steady', confidence: 3 },
         ],
       },
       Jungle: {
         lane: 'Jungle',
         playerName: 'Jungler Carry',
         heroPool: [
-          { heroId: 'nolan', winRate: 67, pickRate: 36, matches: 110, confidence: 5, isSignature: true },
-          { heroId: 'freya', winRate: 65, pickRate: 26, matches: 74, confidence: 5, isSignature: true },
-          { heroId: 'hirara', winRate: 60, pickRate: 22, matches: 45, confidence: 4 },
-          { heroId: 'fanny', winRate: 54, pickRate: 12, matches: 90, confidence: 2 },
+          { heroId: 'nolan', winRate: 67, matches: 110, masteryTier: 'global', recentForm: 'hot', confidence: 5, isSignature: true },
+          { heroId: 'freya', winRate: 65, matches: 74, masteryTier: 'local', recentForm: 'hot', confidence: 5, isSignature: true },
+          { heroId: 'hirara', winRate: 60, matches: 45, masteryTier: 'local', recentForm: 'steady', confidence: 4 },
+          { heroId: 'fanny', winRate: 54, matches: 90, masteryTier: 'expert', recentForm: 'rusty', confidence: 2 },
         ],
       },
       Mid: {
         lane: 'Mid',
         playerName: 'Mid Shotcaller',
         heroPool: [
-          { heroId: 'zhuxin', winRate: 66, pickRate: 32, matches: 84, confidence: 5, isSignature: true },
-          { heroId: 'valentina', winRate: 61, pickRate: 25, matches: 76, confidence: 4 },
-          { heroId: 'xavier', winRate: 64, pickRate: 22, matches: 58, confidence: 5, isSignature: true },
-          { heroId: 'pharsa', winRate: 59, pickRate: 18, matches: 62, confidence: 4 },
+          { heroId: 'zhuxin', winRate: 66, matches: 84, masteryTier: 'global', recentForm: 'hot', confidence: 5, isSignature: true },
+          { heroId: 'valentina', winRate: 61, matches: 76, masteryTier: 'local', recentForm: 'steady', confidence: 4 },
+          { heroId: 'xavier', winRate: 64, matches: 58, masteryTier: 'local', recentForm: 'hot', confidence: 5, isSignature: true },
+          { heroId: 'pharsa', winRate: 59, matches: 62, masteryTier: 'expert', recentForm: 'steady', confidence: 4 },
         ],
       },
       Gold: {
         lane: 'Gold',
         playerName: 'Gold Hypercarry',
         heroPool: [
-          { heroId: 'obsidia', winRate: 69, pickRate: 38, matches: 88, confidence: 5, isSignature: true },
-          { heroId: 'harith', winRate: 63, pickRate: 26, matches: 70, confidence: 4, isSignature: true },
-          { heroId: 'claude', winRate: 60, pickRate: 20, matches: 95, confidence: 4 },
-          { heroId: 'lunox', winRate: 62, pickRate: 14, matches: 44, confidence: 4 },
+          { heroId: 'obsidia', winRate: 69, matches: 88, masteryTier: 'global', recentForm: 'hot', confidence: 5, isSignature: true },
+          { heroId: 'harith', winRate: 63, matches: 70, masteryTier: 'local', recentForm: 'steady', confidence: 4, isSignature: true },
+          { heroId: 'claude', winRate: 60, matches: 95, masteryTier: 'local', recentForm: 'steady', confidence: 4 },
+          { heroId: 'lunox', winRate: 62, matches: 44, masteryTier: 'expert', recentForm: 'steady', confidence: 4 },
         ],
       },
       Roam: {
         lane: 'Roam',
         playerName: 'Roam Playmaker',
         heroPool: [
-          { heroId: 'kalea', winRate: 68, pickRate: 32, matches: 68, confidence: 5, isSignature: true },
-          { heroId: 'carmilla', winRate: 64, pickRate: 26, matches: 55, confidence: 4, isSignature: true },
-          { heroId: 'chou', winRate: 63, pickRate: 24, matches: 140, confidence: 5, isSignature: true },
-          { heroId: 'diggie', winRate: 66, pickRate: 14, matches: 48, confidence: 4 },
+          { heroId: 'kalea', winRate: 68, matches: 68, masteryTier: 'global', recentForm: 'hot', confidence: 5, isSignature: true },
+          { heroId: 'carmilla', winRate: 64, matches: 55, masteryTier: 'local', recentForm: 'steady', confidence: 4, isSignature: true },
+          { heroId: 'chou', winRate: 63, matches: 140, masteryTier: 'global', recentForm: 'hot', confidence: 5, isSignature: true },
+          { heroId: 'diggie', winRate: 66, matches: 48, masteryTier: 'local', recentForm: 'steady', confidence: 4 },
         ],
       },
     },
@@ -116,14 +201,7 @@ export function loadTeamRoster(): TournamentTeamRoster {
           heroPool: Array.isArray(p.heroPool)
             ? p.heroPool
                 .filter((x): x is TeamPlayerHeroStat => Boolean(x && typeof x.heroId === 'string'))
-                .map((x) => ({
-                  heroId: x.heroId,
-                  winRate: clampVal(Number(x.winRate) || 50, 0, 100),
-                  pickRate: clampVal(Number(x.pickRate) || 15, 0, 100),
-                  matches: Math.max(1, Math.round(Number(x.matches) || 20)),
-                  confidence: clampVal(Math.round(Number(x.confidence) || 3), 1, 5) as PlayerConfidenceLevel,
-                  isSignature: Boolean(x.isSignature),
-                }))
+                .map((x) => sanitizeHeroStat(x))
             : [],
         };
       }
@@ -156,11 +234,12 @@ export function upsertTeamPlayerHero(
   lane: Lane,
   stat: TeamPlayerHeroStat
 ): TournamentTeamRoster {
+  const cleanStat = sanitizeHeroStat(stat);
   const player = roster.players[lane];
-  const exists = player.heroPool.some((h) => h.heroId === stat.heroId);
+  const exists = player.heroPool.some((h) => h.heroId === cleanStat.heroId);
   const nextPool = exists
-    ? player.heroPool.map((h) => (h.heroId === stat.heroId ? stat : h))
-    : [stat, ...player.heroPool];
+    ? player.heroPool.map((h) => (h.heroId === cleanStat.heroId ? cleanStat : h))
+    : [cleanStat, ...player.heroPool];
   const next: TournamentTeamRoster = {
     ...roster,
     players: {
@@ -196,9 +275,13 @@ export function removeTeamPlayerHero(
 }
 
 /**
- * Bayesian Player-Hero Match-Day Readiness Formula:
- * Combines a teammate's personal WR (shrunk by games played so 3-game 100% WR never fools the model),
- * practice pick rate, signature comfort, AND live match-day confidence (1=Cold .. 5=Peak)!
+ * Bayesian Player-Hero Match-Day Readiness Formula v2 (Zero Confusing Pick %!):
+ * Uses real in-game MLBB profile stats + live match-day form:
+ * 1. Empirical Bayes Win Rate (prior K = 25 games toward 50% WR so 3g 100% WR never fools the model)
+ * 2. Log-Scaled Experience Volume (log2(1 + matches) * 0.72, capped at +4.8)
+ * 3. MMR / Mastery Title (Global/Supreme +3.5, Local Title +2.0, Expert +1.0, Learning -2.0)
+ * 4. Recent Form (Last 5–10 games: Hot Streak +2.5, Steady 0, Rusty -2.5)
+ * 5. Match-Day Confidence (1=Cold .. 5=Peak) with confidence dampening so cold/tilted picks drop below 0!
  */
 export function computePlayerHeroReadiness(
   roster: TournamentTeamRoster | null | undefined,
@@ -211,26 +294,45 @@ export function computePlayerHeroReadiness(
   const entry = player.heroPool.find((h) => h.heroId === heroId);
   if (!entry) return null;
 
-  // Empirical Bayes shrinkage: prior K = 25 games toward 50% WR
+  const masteryTier = sanitizeMasteryTier(entry.masteryTier);
+  const recentForm = sanitizeRecentForm(entry.recentForm);
+  const masteryMeta = MASTERY_TIER_META[masteryTier];
+  const formMeta = RECENT_FORM_META[recentForm];
+
+  // 1. Empirical Bayes shrinkage: prior K = 25 games toward 50% WR
   const volWeight = entry.matches / (entry.matches + 25);
   const bayesianWr = 50 + (entry.winRate - 50) * volWeight;
-  // Cold/shaky match-day confidence dampens positive historical WR/signature bonuses so coaches don't force tilted picks!
+
+  // Cold/shaky match-day confidence dampens positive historical bonuses so coaches never force tilted picks
   const confScale = entry.confidence === 1 ? 0.25 : entry.confidence === 2 ? 0.6 : 1.0;
+
   const wrDelta = (bayesianWr - 50) * 0.55 * (bayesianWr > 50 ? confScale : 1.0);
-  const pickRateBonus = Math.min(5.0, entry.pickRate * 0.12) * confScale;
-  const confidenceDelta = (entry.confidence - 3) * 3.8; // -7.6 (1/5 Cold) to +7.6 (5/5 Peak)
-  const signatureBonus = (entry.isSignature ? 4.5 : 1.5) * confScale;
+  // 2. Log-scaled experience from Matches Played (10g -> +2.5, 50g -> +4.1, 100g+ -> +4.8)
+  const expBonus = Math.min(4.8, Math.log2(1 + entry.matches) * 0.72) * confScale;
+  // 3. MMR / Mastery Title
+  const masteryBonus = masteryMeta.bonus * (masteryMeta.bonus > 0 ? confScale : 1.0);
+  // 4. Recent Form (Hot / Steady / Rusty)
+  const formDelta = formMeta.bonus * (formMeta.bonus > 0 ? confScale : 1.0);
+  // 5. Match-Day Confidence (-7.6 at 1/5 Cold .. +7.6 at 5/5 Peak)
+  const confidenceDelta = (entry.confidence - 3) * 3.8;
+  // 6. Signature Comfort
+  const signatureBonus = (entry.isSignature ? 4.0 : 1.0) * confScale;
 
   const scoreDelta = Number(
-    clampVal(wrDelta + pickRateBonus + confidenceDelta + signatureBonus, -14, 22).toFixed(1)
+    clampVal(
+      wrDelta + expBonus + masteryBonus + formDelta + confidenceDelta + signatureBonus,
+      -16,
+      24
+    ).toFixed(1)
   );
-  const readinessScore = clampVal(Math.round(55 + scoreDelta * 2.1), 12, 99);
+  const readinessScore = clampVal(Math.round(54 + scoreDelta * 2.0), 10, 99);
   const confMeta = CONFIDENCE_LABELS[entry.confidence];
 
+  const formSuffix = recentForm !== 'steady' ? ` · ${formMeta.short}` : '';
   const badgeText =
     entry.confidence <= 2
-      ? `${player.playerName}: ${confMeta.short} ${entry.confidence}/5 (${entry.winRate}% WR)`
-      : `${player.playerName}: ${confMeta.short} ${entry.confidence}/5 · ${entry.winRate}% WR (${entry.matches}g)`;
+      ? `${player.playerName}: ${confMeta.short} ${entry.confidence}/5 (${entry.winRate}% WR${formSuffix})`
+      : `${player.playerName}: ${confMeta.short} ${entry.confidence}/5 · ${entry.winRate}% WR (${entry.matches}g · ${masteryMeta.short})`;
 
   return {
     lane,
@@ -240,14 +342,15 @@ export function computePlayerHeroReadiness(
     readinessScore,
     confidence: entry.confidence,
     winRate: entry.winRate,
-    pickRate: entry.pickRate,
     matches: entry.matches,
+    masteryTier,
+    recentForm,
     badgeText,
   };
 }
 
 /**
- * Parses a pasted JSON team sheet cleanly (supports full TournamentTeamRoster export).
+ * Parses a pasted JSON team sheet cleanly (supports both v2 and legacy v1 exports).
  */
 export function importTeamRosterJson(rawJson: string): {
   ok: true;
@@ -268,14 +371,7 @@ export function importTeamRosterJson(rawJson: string): {
         heroPool: Array.isArray(p.heroPool)
           ? p.heroPool
               .filter((x): x is TeamPlayerHeroStat => Boolean(x && typeof x.heroId === 'string'))
-              .map((x) => ({
-                heroId: x.heroId.toLowerCase().trim(),
-                winRate: clampVal(Number(x.winRate) || 50, 0, 100),
-                pickRate: clampVal(Number(x.pickRate) || 15, 0, 100),
-                matches: Math.max(1, Math.round(Number(x.matches) || 20)),
-                confidence: clampVal(Math.round(Number(x.confidence) || 3), 1, 5) as PlayerConfidenceLevel,
-                isSignature: Boolean(x.isSignature),
-              }))
+              .map((x) => sanitizeHeroStat(x))
           : [],
       };
     }

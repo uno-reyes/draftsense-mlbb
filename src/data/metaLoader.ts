@@ -17,21 +17,21 @@ export const BRACKET_OPTIONS: {
 }[] = [
   {
     id: 'mythical_glory',
-    label: 'Mythical Glory+',
-    shortLabel: 'Glory+',
-    description: 'High-ELO ranked telemetry (50+ Stars) — mechanical assassins & macro roams dominate.',
+    label: 'Mythical Glory+ (Live)',
+    shortLabel: 'Glory+ Live',
+    description: 'Pure Mythical Glory+ (50+ Stars) live 1d+7d telemetry fused with 698-game MPL tournament meta.',
   },
   {
     id: 'legend_mythic',
-    label: 'Legend / Mythic',
-    shortLabel: 'Legend–Mythic',
-    description: 'Mid-to-high ladder meta — reliable teamfight tanks, sustain fighters & burst mages shine.',
+    label: 'Glory+ (7d Stable)',
+    shortLabel: 'Glory+ 7d',
+    description: 'Pure 7-day Mythical Glory+ stability (zero Legend/low-Mythic noise) — emphasizes consistent win rate.',
   },
   {
     id: 'pro_meta',
     label: 'Pro / Tournament',
     shortLabel: 'Pro Meta',
-    description: 'MPL / M-Series coordinated 5-man meta — global rotations, flex picks & draft counters.',
+    description: '698-game 4-region MPL (ID/PH/MY/KH) coordinated 5-man meta + Glory+ high-rank data.',
   },
 ];
 
