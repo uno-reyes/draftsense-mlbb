@@ -12,6 +12,7 @@ import type {
   AppMode,
   BanMode,
   DeepCoachResponse,
+  DesiredCompSelection,
   DraftSequenceMode,
   DraftSlot,
   Hero,
@@ -197,6 +198,7 @@ export function App() {
   const [teamRoster, setTeamRoster] = useState<TournamentTeamRoster>(() =>
     loadTeamRoster()
   );
+  const [desiredComp, setDesiredComp] = useState<DesiredCompSelection>('auto');
   const teamRosterHeroCount = useMemo(() => countRosterHeroes(teamRoster), [teamRoster]);
   const [serverKeyConfigured, setServerKeyConfigured] = useState(false);
   const [hasGeminiKey, setHasGeminiKey] = useState(() =>
@@ -380,6 +382,7 @@ export function App() {
         redBans: redBans.slice(0, activeBanCountPerSide),
         activeTarget,
         teamRoster,
+        selectedCompMode: desiredComp,
       }),
     [
       blueSlots,
@@ -392,6 +395,7 @@ export function App() {
       activeBanCountPerSide,
       activeTarget,
       teamRoster,
+      desiredComp,
     ]
   );
 
@@ -433,7 +437,8 @@ export function App() {
       bracket,
       5,
       playerProfile,
-      activeTarget.side === mySide ? teamRoster : null
+      activeTarget.side === mySide ? teamRoster : null,
+      activeTarget.side === mySide ? desiredComp : 'auto'
     );
   }, [
     activeTarget,
@@ -446,6 +451,7 @@ export function App() {
     playerProfile,
     mySide,
     teamRoster,
+    desiredComp,
   ]);
 
   // Smart Priority Bans (Live GMS Ban/WR + Protects Locked Allies & Personal Mains + Blue FP Open Logic)
@@ -545,15 +551,26 @@ export function App() {
         setRedBans(nextRedBans);
       }
     } else {
+      const isEnemyPick = activeTarget.side !== mySide;
       if (activeTarget.side === 'blue') {
-        nextBlueSlots = blueSlots.map((slot, i) =>
-          i === activeTarget.index ? { ...slot, heroId } : slot
+        const rawBlue = blueSlots.map((slot, i) =>
+          i === activeTarget.index
+            ? { ...slot, heroId, laneAuto: isEnemyPick ? slot.laneAuto !== false : false }
+            : slot
         );
+        nextBlueSlots = isEnemyPick
+          ? resolveAutoSlotLanes(rawBlue, heroMap, redSlots, bracket)
+          : rawBlue;
         setBlueSlots(nextBlueSlots);
       } else {
-        nextRedSlots = redSlots.map((slot, i) =>
-          i === activeTarget.index ? { ...slot, heroId } : slot
+        const rawRed = redSlots.map((slot, i) =>
+          i === activeTarget.index
+            ? { ...slot, heroId, laneAuto: isEnemyPick ? slot.laneAuto !== false : false }
+            : slot
         );
+        nextRedSlots = isEnemyPick
+          ? resolveAutoSlotLanes(rawRed, heroMap, blueSlots, bracket)
+          : rawRed;
         setRedSlots(nextRedSlots);
       }
     }
@@ -781,6 +798,45 @@ export function App() {
     }
     setActivePresetLabel(null);
     invalidateDeepCoach();
+  };
+
+  // Auto-adjust YOUR active empty pick slot to the Guaranteed Lane-Win Formula's #1 recommended lane
+  // whenever you haven't manually locked/overridden that slot's lane (`laneAuto !== false`)!
+  const recommendedNextLane = analysis.proFramework?.biasedCoach.recommendedNextLane ?? null;
+  useEffect(() => {
+    if (appMode !== 'arena' || !recommendedNextLane) return;
+    if (!activeTarget || activeTarget.type !== 'pick' || activeTarget.side !== mySide) return;
+
+    const slots = mySide === 'blue' ? blueSlots : redSlots;
+    const current = slots[activeTarget.index];
+    if (!current || current.heroId || current.laneAuto === false) return;
+    if (current.lane === recommendedNextLane) return;
+
+    // Only swap with another EMPTY slot holding `recommendedNextLane` so locked lanes are never touched
+    const swapIdx = slots.findIndex(
+      (s, i) => i !== activeTarget.index && !s.heroId && s.lane === recommendedNextLane
+    );
+    if (swapIdx === -1) return;
+
+    const oldLane = current.lane;
+    const adjusted = slots.map((s, i) => {
+      if (i === activeTarget.index) return { ...s, lane: recommendedNextLane, laneAuto: true };
+      if (i === swapIdx) return { ...s, lane: oldLane };
+      return s;
+    });
+    if (mySide === 'blue') setBlueSlots(adjusted);
+    else setRedSlots(adjusted);
+  }, [appMode, activeTarget, mySide, recommendedNextLane, blueSlots, redSlots]);
+
+  const handleChooseRecommendedLane = (lane: Lane) => {
+    const slots = mySide === 'blue' ? blueSlots : redSlots;
+    const targetIdx =
+      activeTarget && activeTarget.type === 'pick' && activeTarget.side === mySide && !slots[activeTarget.index]?.heroId
+        ? activeTarget.index
+        : slots.findIndex((s) => !s.heroId);
+    if (targetIdx === -1) return;
+    handleChangeSlotLane(mySide, targetIdx, lane);
+    setActiveTarget({ type: 'pick', side: mySide, index: targetIdx });
   };
 
   const handleSelectSlot = (target: ActiveTarget) => {
@@ -1323,6 +1379,7 @@ export function App() {
               <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
                 <TeamColumn
                   side="blue"
+                  isUserSide={mySide === 'blue'}
                   slots={blueSlots}
                   bans={blueBans}
                   banMode={banMode}
@@ -1351,6 +1408,7 @@ export function App() {
               <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
                 <TeamColumn
                   side="red"
+                  isUserSide={mySide === 'red'}
                   slots={redSlots}
                   bans={redBans}
                   banMode={banMode}
@@ -1395,6 +1453,8 @@ export function App() {
                   onChangeUserSide={setMySide}
                   teamRosterHeroCount={teamRosterHeroCount}
                   onOpenTeamRoster={() => setTeamRosterModalOpen(true)}
+                  onChangeDesiredComp={setDesiredComp}
+                  onSelectRecommendedLane={handleChooseRecommendedLane}
                 />
               </div>
             )}

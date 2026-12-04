@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import type {
   CompArchetype5Id,
+  DesiredCompSelection,
+  Lane,
   LaneTimingRecommendation,
   ProDraftFrameworkAnalysis,
   ProPickCategory,
@@ -34,6 +36,8 @@ interface ProDraftWarRoomProps {
   onChangeUserSide?: (side: TeamSide) => void;
   teamRosterHeroCount?: number;
   onOpenTeamRoster?: () => void;
+  onChangeDesiredComp?: (comp: DesiredCompSelection) => void;
+  onSelectRecommendedLane?: (lane: Lane) => void;
 }
 
 const CATEGORY_STYLE: Record<ProPickCategory, string> = {
@@ -262,6 +266,8 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
   onChangeUserSide,
   teamRosterHeroCount = 0,
   onOpenTeamRoster,
+  onChangeDesiredComp,
+  onSelectRecommendedLane,
 }) => {
   const [selectedSlotCode, setSelectedSlotCode] = useState<string | null>(null);
   const {
@@ -270,6 +276,11 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
     laneTimingPlan,
     enemyPositionForecasts,
     predictedNextEnemyPicks,
+    selectedCompMode,
+    activeTargetComp,
+    compOptions,
+    compBestPicks,
+    biasedCoach,
     allSlotRules,
     activeSlotRule,
     userSide,
@@ -369,6 +380,167 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
                 ? `RED COMP EDGE (${compMatrix.edgePts.toFixed(1)})`
                 : 'EVEN COMP MATRIX'}
           </span>
+        </div>
+      </div>
+
+      {/* ROW 0: 100% YOUR-SIDE BIASED HEAD COACH PLAYBOOK + INTERACTIVE 5-COMP DECIDER */}
+      <div className="rounded-xl bg-gradient-to-br from-[#0E1728] via-[#0B1220] to-[#111528] border border-[#00E5FF]/40 p-3.5 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-mono-num font-bold uppercase tracking-widest text-[#00E5FF]">
+              <Sparkles className="w-3.5 h-3.5" />
+              Head Coach Playbook (Biased For {biasedCoach.yourSideLabel})
+            </div>
+            <div className="font-display font-bold text-base text-white leading-snug mt-0.5">
+              {biasedCoach.headline}
+            </div>
+          </div>
+          {biasedCoach.recommendedNextLane && (
+            <button
+              type="button"
+              onClick={() => onSelectRecommendedLane?.(biasedCoach.recommendedNextLane!)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/18 border border-emerald-400/50 text-[10.5px] font-mono-num font-bold text-emerald-300 hover:bg-emerald-500/28 transition-colors cursor-pointer"
+              title={biasedCoach.recommendedNextLaneReason}
+            >
+              <Target className="w-3.5 h-3.5" />
+              Next Recommended Lane: {biasedCoach.recommendedNextLane}
+            </button>
+          )}
+        </div>
+
+        {/* Both Win Conditions + How YOU Defeat the Enemy */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+          <div className="rounded-lg bg-[#00E5FF]/[0.06] border border-[#00E5FF]/30 p-2.5">
+            <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#00E5FF] mb-0.5">
+              Your Win Condition ({biasedCoach.yourSideLabel})
+            </div>
+            <p className="text-slate-200 leading-snug">{biasedCoach.yourWinCondition}</p>
+          </div>
+          <div className="rounded-lg bg-[#FF2A5F]/[0.06] border border-[#FF2A5F]/30 p-2.5">
+            <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#FF2A5F] mb-0.5">
+              Enemy Win Condition ({biasedCoach.enemySideLabel})
+            </div>
+            <p className="text-slate-200 leading-snug">{biasedCoach.enemyWinCondition}</p>
+          </div>
+          <div className="rounded-lg bg-emerald-500/[0.06] border border-emerald-500/30 p-2.5">
+            <div className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-300 mb-0.5">
+              How YOU Defeat Them
+            </div>
+            <p className="text-slate-200 leading-snug">{biasedCoach.howToDefeatEnemy}</p>
+          </div>
+        </div>
+
+        {/* Interactive 5-Comp Decider (Choose Comp to Build + Live Suitability % vs Enemy & Team Drop) */}
+        <div className="space-y-2 pt-2 border-t border-slate-800/80">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#F5B700]">
+              Comp Decider — Choose Your Target Comp (Suitability % vs Enemy &amp; 5P Team Drop)
+            </span>
+            {onChangeDesiredComp && (
+              <button
+                type="button"
+                onClick={() => onChangeDesiredComp('auto')}
+                className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
+                  selectedCompMode === 'auto'
+                    ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/55'
+                    : 'bg-[#0A0E17] text-slate-400 border-slate-700 hover:text-white'
+                }`}
+              >
+                Auto Best ({COMP5_SHORT[activeTargetComp]})
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            {compOptions.map((opt) => {
+              const isSelected = activeTargetComp === opt.compId;
+              const isManual = selectedCompMode === opt.compId;
+              return (
+                <button
+                  key={`decider-${opt.compId}`}
+                  type="button"
+                  onClick={() => onChangeDesiredComp?.(opt.compId)}
+                  title={`${opt.label}: ${opt.reason} (Team Drop Fit ${opt.rosterDropFitPct}%)`}
+                  className={`rounded-lg p-2 border text-left transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#F5B700]/15 border-[#F5B700]/65 shadow-[0_0_12px_rgba(245,183,0,0.16)]'
+                      : 'bg-[#0A0E17] border-slate-800 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className={`font-display font-bold text-xs ${COMP5_COLOR[opt.compId]}`}>
+                      {COMP5_SHORT[opt.compId]}
+                      {isManual ? ' ★' : ''}
+                    </span>
+                    <span className="font-mono-num text-xs font-extrabold text-white">
+                      {opt.suitabilityPct}%
+                    </span>
+                  </div>
+                  <div className="h-1 rounded-full bg-slate-800 overflow-hidden mt-1">
+                    <div
+                      className={`h-full ${COMP5_BAR[opt.compId]}`}
+                      style={{ width: `${opt.suitabilityPct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-1 mt-1 text-[9px]">
+                    <span
+                      className={
+                        opt.verdict === 'Best Counter'
+                          ? 'text-emerald-300 font-bold'
+                          : opt.verdict === 'Countered Risk'
+                            ? 'text-rose-300 font-bold'
+                            : 'text-slate-400'
+                      }
+                    >
+                      {opt.verdict}
+                    </span>
+                    <span className="font-mono-num text-slate-400">
+                      Drop {opt.rosterDropFitPct}%
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Best Recommended Picks Suited To Your Chosen Comp + Team Drop Compatibility */}
+          {compBestPicks.length > 0 && (
+            <div className="space-y-1 pt-1">
+              <div className="text-[9.5px] font-bold uppercase tracking-widest text-slate-400">
+                Best Open Picks Suited For {COMP5_SHORT[activeTargetComp]} Comp &amp; Team Drop Compatibility
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-1.5">
+                {compBestPicks.map((p) => (
+                  <div
+                    key={`cpick-${p.heroId}`}
+                    title={p.reason}
+                    className="rounded-lg bg-[#0A0E17] border border-slate-800 px-2.5 py-2 space-y-1 text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-display font-bold text-xs text-white truncate">
+                        {p.heroName}
+                      </span>
+                      <span className="font-mono-num text-[10px] font-bold text-[#00E5FF]">
+                        {p.compFitPct}%
+                      </span>
+                    </div>
+                    <div className="text-[9.5px] text-slate-400">
+                      {p.lane} · Score {p.totalScore}
+                    </div>
+                    {p.playerDropBadge ? (
+                      <div className="text-[9px] font-bold text-emerald-300 truncate">
+                        ✓ {p.playerDropBadge}
+                      </div>
+                    ) : (
+                      <div className="text-[9px] text-slate-500">
+                        Not in 5P Team Drop
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -637,10 +809,26 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
           {laneTimingPlan.map((item, idx) => {
             const st = LANE_STATUS_STYLE[item.status];
+            const canClick = item.status !== 'LOCKED' && Boolean(onSelectRecommendedLane);
             return (
               <div
                 key={`timing-${item.lane}`}
-                className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 ${st.border}`}
+                onClick={canClick ? () => onSelectRecommendedLane?.(item.lane) : undefined}
+                role={canClick ? 'button' : undefined}
+                tabIndex={canClick ? 0 : undefined}
+                onKeyDown={
+                  canClick
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectRecommendedLane?.(item.lane);
+                        }
+                      }
+                    : undefined
+                }
+                className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 transition-all ${st.border} ${
+                  canClick ? 'cursor-pointer hover:border-[#00E5FF]/70 hover:-translate-y-0.5' : ''
+                }`}
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-1">

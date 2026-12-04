@@ -1,5 +1,6 @@
 import type {
   ActiveTarget,
+  DesiredCompSelection,
   DraftAnalysisResult,
   DraftSlot,
   Hero,
@@ -30,6 +31,7 @@ import {
   evaluateProDraftFramework,
   getHeroCompCounterFit,
   predictEnemyComp,
+  scoreHeroComp5Affinities,
 } from './proDraftFrameworks';
 
 const TIER_BASE_SCORE: Record<Tier, number> = {
@@ -743,6 +745,7 @@ export function calculateDraftAnalysis(
     redBans?: (string | null)[];
     activeTarget?: ActiveTarget;
     teamRoster?: TournamentTeamRoster | null;
+    selectedCompMode?: DesiredCompSelection;
   }
 ): DraftAnalysisResult {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
@@ -828,6 +831,7 @@ export function calculateDraftAnalysis(
     redBans: options?.redBans ?? [],
     activeTarget: options?.activeTarget ?? null,
     teamRoster: options?.teamRoster ?? null,
+    selectedCompMode: options?.selectedCompMode ?? 'auto',
   });
 
   // Compute weighted component deltas (Blue - Red)
@@ -949,7 +953,8 @@ export function getTopRecommendations(
   bracket: RankBracket,
   limit = 5,
   playerProfile?: PlayerProfile | null,
-  teamRoster?: TournamentTeamRoster | null
+  teamRoster?: TournamentTeamRoster | null,
+  desiredComp?: DesiredCompSelection
 ): PickRecommendation[] {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
 
@@ -1188,14 +1193,24 @@ export function getTopRecommendations(
           ? 0.5
           : -(84 - laneCompat.compatibilityPct) * 0.38;
 
-    // Lav 5-Comp Counter Matrix lift: reward picks that directly counter the predicted enemy comp!
+    // Lav 5-Comp Counter Matrix OR User-Selected Desired Comp lift!
     const compFit = enemyCompPred
       ? getHeroCompCounterFit(candidate, enemyCompPred.counterComps)
       : null;
+    const explicitCompAff =
+      desiredComp && desiredComp !== 'auto'
+        ? scoreHeroComp5Affinities(candidate)[desiredComp]
+        : null;
     const compCounterLift =
-      compFit && compFit.score >= 66 && enemyCompPred && enemyCompPred.confidencePct >= 28
-        ? clamp(Math.round((compFit.score - 58) * 0.16), 2, 6)
-        : 0;
+      explicitCompAff !== null
+        ? explicitCompAff >= 62
+          ? clamp(Math.round((explicitCompAff - 54) * 0.22), 2, 9)
+          : explicitCompAff < 42
+            ? -3
+            : 0
+        : compFit && compFit.score >= 66 && enemyCompPred && enemyCompPred.confidencePct >= 28
+          ? clamp(Math.round((compFit.score - 58) * 0.16), 2, 6)
+          : 0;
 
     const totalScore = clamp(
       Math.round(
@@ -1229,7 +1244,9 @@ export function getTopRecommendations(
     if (countersMatched.length > 0) {
       reasons.push(`Counters ${countersMatched.slice(0, 2).join(', ')}`);
     }
-    if (compCounterLift >= 3 && compFit && enemyCompPred) {
+    if (explicitCompAff !== null && explicitCompAff >= 64 && desiredComp && desiredComp !== 'auto') {
+      reasons.push(`Suited: ${COMP5_SHORT[desiredComp]} (${explicitCompAff}%)`);
+    } else if (compCounterLift >= 3 && compFit && enemyCompPred) {
       reasons.push(
         `Counters ${COMP5_SHORT[enemyCompPred.predictedComp]} (${COMP5_SHORT[compFit.bestStyle]})`
       );

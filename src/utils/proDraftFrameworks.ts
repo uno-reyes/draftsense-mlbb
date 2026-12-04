@@ -1,8 +1,12 @@
 import type {
   ActiveTarget,
+  BiasedCoachPlaybook,
   ClassifiedHeroPick,
   CompArchetype5Id,
   CompMatrixMatchup,
+  CompOptionSuitability,
+  CompRecommendedPick,
+  DesiredCompSelection,
   DraftChecklistBox,
   DraftPatternId,
   DraftSlot,
@@ -1451,6 +1455,276 @@ function computeLaneTimingPlan(params: {
  *  - Complete B1–R5 Every-Slot Ban & Pick Rulebook
  *  - Guaranteed Lane-Win Pick-Order Formula (when to PICK NOW vs WAIT FOR ENEMY)
  */
+/**
+ * Evaluates all 5 Team Compositions (Poke | Engage | Split | Catch | Protect) for YOUR side
+ * with an exact Suitability % combining:
+ *   1. Counter Matchup vs Enemy's Current Picks & Ban Confessions (5-Comp Counter Matrix)
+ *   2. Compatibility with YOUR 5-Player Team Info Drop (signature/confident heroes!)
+ *   3. Fit with YOUR Already-Locked Picks
+ * Also produces the Top 5 Best Recommended Picks suited to your chosen/auto comp with
+ * explicit Team-Drop compatibility flags!
+ */
+function evaluateCompDeciderAndPicks(params: {
+  selectedCompMode: DesiredCompSelection;
+  yourSlots: DraftSlot[];
+  enemyCompPrediction: EnemyCompPrediction;
+  yourBlueprint: TeamProBlueprint;
+  allTakenIds: Set<string>;
+  heroMap: Map<string, Hero>;
+  bracket: RankBracket;
+  teamRoster?: TournamentTeamRoster | null;
+}): {
+  activeTargetComp: CompArchetype5Id;
+  compOptions: CompOptionSuitability[];
+  compBestPicks: CompRecommendedPick[];
+} {
+  const {
+    selectedCompMode,
+    yourSlots,
+    enemyCompPrediction,
+    yourBlueprint,
+    allTakenIds,
+    heroMap,
+    bracket,
+    teamRoster,
+  } = params;
+
+  const yourLockedCount = yourSlots.filter((s) => s.heroId).length;
+  const hasEnemySignals =
+    enemyCompPrediction.clues.length > 0 || enemyCompPrediction.confidencePct > 22;
+
+  const openYourLanes = LANES.filter((l) => !yourSlots.some((s) => s.lane === l && s.heroId));
+  const targetLanes = openYourLanes.length > 0 ? openYourLanes : LANES;
+
+  // Evaluate suitability % for each of the 5 comps
+  const compOptions: CompOptionSuitability[] = COMP5_IDS.map((cid) => {
+    // 1. Expected counter score against the enemy's FULL 5-comp probability distribution!
+    let expectedMatrixEdge = 0;
+    for (const enemyCid of COMP5_IDS) {
+      const p = (enemyCompPrediction.probabilities[enemyCid] ?? 20) / 100;
+      if (comp5Beats(cid, enemyCid)) expectedMatrixEdge += 28 * p;
+      else if (comp5Beats(enemyCid, cid)) expectedMatrixEdge -= 24 * p;
+    }
+    const enemyCounterScore = hasEnemySignals ? Math.round(expectedMatrixEdge) : 0;
+
+    // 2. Compatibility with YOUR 5-Player Team Info Drop (if enabled & populated!)
+    let rosterDropFitPct = 62;
+    let rosterMatchedCount = 0;
+    if (teamRoster && teamRoster.enabled) {
+      let fitSum = 0;
+      let lanesWithPool = 0;
+      for (const lane of LANES) {
+        const pool = teamRoster.players[lane]?.heroPool ?? [];
+        if (pool.length === 0) continue;
+        lanesWithPool++;
+        let bestLaneFit = 40;
+        for (const entry of pool) {
+          if (allTakenIds.has(entry.heroId) && !yourSlots.some((s) => s.heroId === entry.heroId)) {
+            continue;
+          }
+          const h = heroMap.get(entry.heroId);
+          if (!h) continue;
+          const aff = scoreHeroComp5Affinities(h)[cid];
+          const confWeight = entry.confidence >= 4 ? 1.08 : entry.confidence <= 2 ? 0.72 : 1.0;
+          const eff = clampVal(Math.round(aff * confWeight), 20, 99);
+          if (eff > bestLaneFit) bestLaneFit = eff;
+        }
+        fitSum += bestLaneFit;
+        if (bestLaneFit >= 65) rosterMatchedCount++;
+      }
+      if (lanesWithPool > 0) {
+        rosterDropFitPct = clampVal(Math.round(fitSum / lanesWithPool), 30, 98);
+      }
+    }
+
+    // 3. Compatibility with YOUR already-locked picks
+    const lockedPicksFitPct =
+      yourLockedCount > 0 ? yourBlueprint.comp5Scores[cid] : 65;
+
+    // Combined Suitability % (0-99%)
+    const base = 54 + enemyCounterScore * 1.05;
+    const rosterAdj = (rosterDropFitPct - 62) * 0.34;
+    const lockedAdj = yourLockedCount > 0 ? (lockedPicksFitPct - 55) * 0.36 : 0;
+    const suitabilityPct = clampVal(Math.round(base + rosterAdj + lockedAdj), 18, 98);
+
+    const beatsEnemyTop = comp5Beats(cid, enemyCompPrediction.predictedComp);
+    const losesEnemyTop = comp5Beats(enemyCompPrediction.predictedComp, cid);
+
+    let verdict: CompOptionSuitability['verdict'];
+    if (hasEnemySignals && beatsEnemyTop && suitabilityPct >= 68) {
+      verdict = 'Best Counter';
+    } else if (suitabilityPct >= 66) {
+      verdict = 'Strong Fit';
+    } else if (hasEnemySignals && losesEnemyTop && suitabilityPct < 52) {
+      verdict = 'Countered Risk';
+    } else {
+      verdict = 'Playable';
+    }
+
+    const reasonParts: string[] = [];
+    if (hasEnemySignals && beatsEnemyTop) {
+      reasonParts.push(`Counters Enemy ${COMP5_SHORT[enemyCompPrediction.predictedComp]}`);
+    } else if (hasEnemySignals && losesEnemyTop) {
+      reasonParts.push(`Countered by Enemy ${COMP5_SHORT[enemyCompPrediction.predictedComp]}`);
+    }
+    if (rosterMatchedCount > 0) {
+      reasonParts.push(`Fits ${rosterMatchedCount}/5 Team Drop players`);
+    }
+    if (yourLockedCount > 0 && lockedPicksFitPct >= 66) {
+      reasonParts.push(`Matches your locked picks (${lockedPicksFitPct}%)`);
+    }
+    if (reasonParts.length === 0) {
+      reasonParts.push(`Balanced ${COMP5_SHORT[cid]} gameplan`);
+    }
+
+    return {
+      compId: cid,
+      label: COMP5_LABELS[cid],
+      suitabilityPct,
+      enemyCounterScore,
+      rosterDropFitPct,
+      lockedPicksFitPct,
+      verdict,
+      reason: reasonParts.join(' · '),
+    };
+  });
+
+  const sortedBySuitability = [...compOptions].sort((a, b) => b.suitabilityPct - a.suitabilityPct);
+  const activeTargetComp: CompArchetype5Id =
+    selectedCompMode === 'auto' ? sortedBySuitability[0].compId : selectedCompMode;
+
+  // Build Top 5 Best Recommended Picks specifically suited to `activeTargetComp` + Team Drop!
+  const available = [...heroMap.values()].filter(
+    (h) => !allTakenIds.has(h.id) && h.stats[bracket].tier !== 'Trap'
+  );
+
+  const pickCands: CompRecommendedPick[] = [];
+  for (const h of available) {
+    const compFitPct = scoreHeroComp5Affinities(h)[activeTargetComp];
+    if (compFitPct < 56) continue;
+
+    // Choose best open lane for this hero
+    let bestLane: Lane = targetLanes[0];
+    let bestLaneScore = -Infinity;
+    let bestReadiness: PlayerHeroReadiness | null = null;
+
+    for (const lane of targetLanes) {
+      const compat = getHeroLaneCompatibility(h, lane, bracket);
+      if (compat.compatibilityPct < 78) continue;
+      const readiness = computePlayerHeroReadiness(teamRoster, lane, h.id);
+      const lScore = compat.compatibilityPct + (readiness ? readiness.scoreDelta * 1.4 : 0);
+      if (lScore > bestLaneScore) {
+        bestLaneScore = lScore;
+        bestLane = lane;
+        bestReadiness = readiness;
+      }
+    }
+
+    if (bestLaneScore === -Infinity) continue;
+
+    const mpi = h.stats[bracket].powerIndex ?? 58;
+    const readinessDelta = bestReadiness ? bestReadiness.scoreDelta : 0;
+    const totalScore = clampVal(
+      Math.round(compFitPct * 0.46 + mpi * 0.36 + Math.min(95, bestLaneScore) * 0.14 + readinessDelta * 0.65),
+      20,
+      99
+    );
+
+    pickCands.push({
+      heroId: h.id,
+      heroName: h.name,
+      lane: bestLane,
+      compFitPct,
+      matchesTeamDrop: Boolean(bestReadiness && bestReadiness.confidence >= 3),
+      playerDropBadge: bestReadiness ? bestReadiness.badgeText : null,
+      totalScore,
+      reason: bestReadiness
+        ? `${COMP5_SHORT[activeTargetComp]} (${compFitPct}%) · ${bestReadiness.badgeText}`
+        : `${COMP5_SHORT[activeTargetComp]} (${compFitPct}%) · MPI ${Math.round(mpi)}`,
+    });
+  }
+
+  const compBestPicks = pickCands
+    .sort((a, b) => b.totalScore - a.totalScore)
+    .slice(0, 5);
+
+  return {
+    activeTargetComp,
+    compOptions: sortedBySuitability,
+    compBestPicks,
+  };
+}
+
+/**
+ * Generates a 100% YOUR-SIDE BIASED Head Coach Playbook (never neutral, never coaches the enemy!).
+ * Automatically flips when you switch Blue (1st Pick) <-> Red (2nd Pick).
+ */
+function buildBiasedCoachPlaybook(params: {
+  userSide: TeamSide;
+  yourBlueprint: TeamProBlueprint;
+  enemyBlueprint: TeamProBlueprint;
+  enemyCompPrediction: EnemyCompPrediction;
+  activeTargetComp: CompArchetype5Id;
+  laneTimingPlan: LaneTimingRecommendation[];
+}): BiasedCoachPlaybook {
+  const {
+    userSide,
+    yourBlueprint,
+    enemyBlueprint,
+    enemyCompPrediction,
+    activeTargetComp,
+    laneTimingPlan,
+  } = params;
+
+  const yourSideLabel = userSide === 'blue' ? 'Blue Side (1st Pick)' : 'Red Side (2nd Pick)';
+  const enemySideLabel = userSide === 'blue' ? 'Enemy Red (2nd Pick)' : 'Enemy Blue (1st Pick)';
+  const enemyComp = enemyCompPrediction.predictedComp;
+  const beatsEnemy = comp5Beats(activeTargetComp, enemyComp);
+  const losesEnemy = comp5Beats(enemyComp, activeTargetComp);
+
+  const nextLaneRec = laneTimingPlan.find((l) => l.status !== 'LOCKED') ?? null;
+
+  const headline = beatsEnemy
+    ? `YOUR ADVANTAGE: Build ${COMP5_SHORT[activeTargetComp]} to dismantle ${enemySideLabel}’s predicted ${COMP5_SHORT[enemyComp]} (${enemyCompPrediction.confidencePct}%).`
+    : losesEnemy
+      ? `PIVOT ALERT: Your ${COMP5_SHORT[activeTargetComp]} is weak into ${enemySideLabel}’s ${COMP5_SHORT[enemyComp]} — pivot to ${COMP5_SHORT[enemyCompPrediction.counterComps[0]]} or ${COMP5_SHORT[enemyCompPrediction.counterComps[1]]}!`
+      : `GAMEPLAN FOR ${yourSideLabel.toUpperCase()}: Execute ${COMP5_SHORT[activeTargetComp]} cleanly and punish ${enemySideLabel}’s open gaps.`;
+
+  const yourMissingBoxes = yourBlueprint.checklist
+    .filter((b) => !b.passed)
+    .map((b) => b.label)
+    .slice(0, 2);
+
+  const yourWinCondition = `${yourBlueprint.winConditionClock}${
+    yourMissingBoxes.length > 0
+      ? ` Still needed before draft ends: ${yourMissingBoxes.join(' + ')}.`
+      : ' All 5 pro draft boxes covered!'
+  }`;
+
+  const enemyWinCondition =
+    enemyBlueprint.classifiedPicks.length > 0
+      ? `Enemy wants ${COMP5_LABELS[enemyComp]} — ${enemyBlueprint.winConditionClock}`
+      : `Enemy hasn't locked picks yet (leaning ${COMP5_SHORT[enemyComp]} from bans).`;
+
+  const howToDefeatEnemy = `${getComp5MatchupExplanation(
+    enemyCompPrediction.counterComps[0],
+    enemyComp
+  )} Focus on denying their ${COMP5_SHORT[enemyComp]} win window and counter-picking revealed enemy lanes.`;
+
+  return {
+    yourSideLabel,
+    enemySideLabel,
+    headline,
+    yourWinCondition,
+    enemyWinCondition,
+    howToDefeatEnemy,
+    recommendedNextLane: nextLaneRec ? nextLaneRec.lane : null,
+    recommendedNextLaneReason: nextLaneRec
+      ? `${nextLaneRec.lane} (${nextLaneRec.pickNowScore} pts): ${nextLaneRec.verdictText}`
+      : 'All 5 of your lanes are locked — execute your win-condition clock!',
+  };
+}
+
 export function evaluateProDraftFramework(params: {
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
@@ -1461,6 +1735,7 @@ export function evaluateProDraftFramework(params: {
   redBans?: (string | null)[];
   activeTarget?: ActiveTarget;
   teamRoster?: TournamentTeamRoster | null;
+  selectedCompMode?: DesiredCompSelection;
 }): ProDraftFrameworkAnalysis {
   const {
     blueSlots,
@@ -1472,6 +1747,7 @@ export function evaluateProDraftFramework(params: {
     redBans = [],
     activeTarget = null,
     teamRoster = null,
+    selectedCompMode = 'auto',
   } = params;
 
   const blue = buildTeamBlueprint({
@@ -1638,6 +1914,28 @@ export function evaluateProDraftFramework(params: {
     teamRoster,
   });
 
+  const enemyBlueprint = userSide === 'blue' ? red : blue;
+
+  const { activeTargetComp, compOptions, compBestPicks } = evaluateCompDeciderAndPicks({
+    selectedCompMode,
+    yourSlots,
+    enemyCompPrediction,
+    yourBlueprint,
+    allTakenIds,
+    heroMap,
+    bracket,
+    teamRoster,
+  });
+
+  const biasedCoach = buildBiasedCoachPlaybook({
+    userSide,
+    yourBlueprint,
+    enemyBlueprint,
+    enemyCompPrediction,
+    activeTargetComp,
+    laneTimingPlan,
+  });
+
   // Live B1–R5 Phase-Specific Pro Coach Guidance
   const phaseCoachStep = `${activeSlotRule.code} · ${activeSlotRule.title}`;
   const phaseCoachAdvice = `${activeSlotRule.objective} DO: ${activeSlotRule.doRule}`;
@@ -1689,6 +1987,11 @@ export function evaluateProDraftFramework(params: {
     laneTimingPlan,
     enemyPositionForecasts,
     predictedNextEnemyPicks,
+    selectedCompMode,
+    activeTargetComp,
+    compOptions,
+    compBestPicks,
+    biasedCoach,
     phaseCoachStep,
     phaseCoachAdvice,
     recommendedCounterStyle,

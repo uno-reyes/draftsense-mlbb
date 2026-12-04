@@ -25,6 +25,7 @@ import {
 
 interface TeamColumnProps {
   side: TeamSide;
+  isUserSide?: boolean;
   slots: DraftSlot[];
   bans: (string | null)[];
   banMode: BanMode;
@@ -43,6 +44,7 @@ interface TeamColumnProps {
 
 export const TeamColumn: React.FC<TeamColumnProps> = ({
   side,
+  isUserSide,
   slots,
   bans,
   banMode,
@@ -59,6 +61,7 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
   onChangeSlotLane,
 }) => {
   const isBlue = side === 'blue';
+  const effectiveIsUserSide = isUserSide ?? isBlue;
   const accentHex = isBlue ? '#00E5FF' : '#FF2A5F';
   const visibleBans = bans.slice(0, banMode / 2);
 
@@ -101,7 +104,13 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
                 }}
               />
               <h2 className="font-display text-lg font-bold tracking-wider uppercase text-white">
-                {isBlue ? 'Allied Team · Blue' : 'Enemy Team · Red'}
+                {effectiveIsUserSide
+                  ? isBlue
+                    ? 'Your Team · Blue (1st)'
+                    : 'Your Team · Red (2nd)'
+                  : isBlue
+                    ? 'Enemy · Blue (AI Lanes)'
+                    : 'Enemy · Red (AI Lanes)'}
               </h2>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">

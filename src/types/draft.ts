@@ -73,6 +73,41 @@ export type StrategyTriangleId = 'group_up' | 'pick_off' | 'split_push';
 
 export type CompArchetype5Id = 'poke' | 'engage' | 'split' | 'catch' | 'protect';
 
+export type DesiredCompSelection = CompArchetype5Id | 'auto';
+
+export interface CompOptionSuitability {
+  compId: CompArchetype5Id;
+  label: string;
+  suitabilityPct: number;
+  enemyCounterScore: number;
+  rosterDropFitPct: number;
+  lockedPicksFitPct: number;
+  verdict: 'Best Counter' | 'Strong Fit' | 'Playable' | 'Countered Risk';
+  reason: string;
+}
+
+export interface CompRecommendedPick {
+  heroId: string;
+  heroName: string;
+  lane: Lane;
+  compFitPct: number;
+  matchesTeamDrop: boolean;
+  playerDropBadge: string | null;
+  totalScore: number;
+  reason: string;
+}
+
+export interface BiasedCoachPlaybook {
+  yourSideLabel: string;
+  enemySideLabel: string;
+  headline: string;
+  yourWinCondition: string;
+  enemyWinCondition: string;
+  howToDefeatEnemy: string;
+  recommendedNextLane: Lane | null;
+  recommendedNextLaneReason: string;
+}
+
 export interface EnemyCompPrediction {
   enemySide: TeamSide;
   predictedComp: CompArchetype5Id;
@@ -250,6 +285,11 @@ export interface ProDraftFrameworkAnalysis {
   laneTimingPlan: LaneTimingRecommendation[];
   enemyPositionForecasts: EnemyPositionForecast[];
   predictedNextEnemyPicks: PredictedNextEnemyThreat[];
+  selectedCompMode: DesiredCompSelection;
+  activeTargetComp: CompArchetype5Id;
+  compOptions: CompOptionSuitability[];
+  compBestPicks: CompRecommendedPick[];
+  biasedCoach: BiasedCoachPlaybook;
   phaseCoachStep: string;
   phaseCoachAdvice: string;
   recommendedCounterStyle: string;
