@@ -79,11 +79,26 @@ export interface CompOptionSuitability {
   compId: CompArchetype5Id;
   label: string;
   suitabilityPct: number;
+  counterVsEnemyPct: number; // 0-99% pure counter matchup rating against predicted enemy comp
   enemyCounterScore: number;
   rosterDropFitPct: number;
   lockedPicksFitPct: number;
   verdict: 'Best Counter' | 'Strong Fit' | 'Playable' | 'Countered Risk';
   reason: string;
+}
+
+export interface HeroCompContribution {
+  heroId: string;
+  heroName: string;
+  lane: Lane;
+  side: TeamSide | 'open';
+  affinities: Record<CompArchetype5Id, number>; // 0-100 across Poke, Engage, Split, Catch, Defend/Protect
+  bestComp: CompArchetype5Id;
+  bestCompPct: number;
+  targetCompFitPct: number;
+  contributionTitle: string;
+  contributionDetail: string;
+  targetContribution: string;
 }
 
 export interface CompRecommendedPick {
@@ -94,6 +109,8 @@ export interface CompRecommendedPick {
   matchesTeamDrop: boolean;
   playerDropBadge: string | null;
   totalScore: number;
+  contributionTitle: string;
+  contributionDetail: string;
   reason: string;
 }
 
@@ -299,6 +316,9 @@ export interface ProDraftFrameworkAnalysis {
   activeTargetComp: CompArchetype5Id;
   compOptions: CompOptionSuitability[];
   compBestPicks: CompRecommendedPick[];
+  yourHeroContributions: HeroCompContribution[];
+  enemyHeroContributions: HeroCompContribution[];
+  topOpenCompHeroes: HeroCompContribution[];
   biasedCoach: BiasedCoachPlaybook;
   phaseCoachStep: string;
   phaseCoachAdvice: string;

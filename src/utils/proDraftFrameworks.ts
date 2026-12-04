@@ -13,6 +13,7 @@ import type {
   EnemyCompPrediction,
   EnemyPositionForecast,
   Hero,
+  HeroCompContribution,
   Lane,
   LaneTimingRecommendation,
   PlayerHeroReadiness,
@@ -48,7 +49,7 @@ export const COMP5_LABELS: Record<CompArchetype5Id, string> = {
   engage: 'Engage (5v5 Initiation)',
   split: 'Split (1-3-1 Macro)',
   catch: 'Catch (Pick-Off & Burst)',
-  protect: 'Protect (Carry Peel & Sustain)',
+  protect: 'Defend / Protect (Peel & Sustain)',
 };
 
 export const COMP5_SHORT: Record<CompArchetype5Id, string> = {
@@ -56,7 +57,7 @@ export const COMP5_SHORT: Record<CompArchetype5Id, string> = {
   engage: 'Engage',
   split: 'Split',
   catch: 'Catch',
-  protect: 'Protect',
+  protect: 'Defend',
 };
 
 /**
@@ -175,6 +176,183 @@ export function scoreHeroComp5Affinities(hero: Hero): Record<CompArchetype5Id, n
     split: clampVal(Math.round(split), 10, 99),
     catch: clampVal(Math.round(catchScore), 10, 99),
     protect: clampVal(Math.round(protect), 10, 99),
+  };
+}
+
+/**
+ * Generates a concrete, gameplay-specific description of WHAT a hero contributes to a given 5-Comp archetype.
+ */
+function describeHeroCompContribution(
+  hero: Hero,
+  comp: CompArchetype5Id
+): { title: string; detail: string } {
+  const combat = getHeroCombatProfile(hero, { level: 8 });
+  const tags = new Set(hero.tags);
+  const roles = new Set(hero.roles);
+
+  switch (comp) {
+    case 'poke': {
+      if (combat.comboRoles.includes('Poke-Artillery') || combat.pokeRangeUnits >= 650) {
+        return {
+          title: 'Long-Range Artillery & Siege',
+          detail: `Chips enemy HP from ${combat.pokeRangeUnits}u range before fights start and forces recalls on objectives.`,
+        };
+      }
+      if (tags.has('Poke-Zone') || roles.has('Mage')) {
+        return {
+          title: 'Zone Control & Wave Siege',
+          detail: 'Controls river chokes with poke spells and clears waves fast to keep turrets under pressure.',
+        };
+      }
+      if (hero.attributes.frontline >= 70) {
+        return {
+          title: 'Poke Frontline & Disengage Wall',
+          detail: 'Anchors vision and peels enemy divers off your artillery carries while they chip from range.',
+        };
+      }
+      return {
+        title: 'Safe Chip & Objective Deterrent',
+        detail: 'Adds ranged harass and follow-up damage without overcommitting into enemy engage range.',
+      };
+    }
+    case 'engage': {
+      if (combat.comboRoles.includes('AoE-Setter') || (tags.has('Hard-Engage') && hero.attributes.cc >= 75)) {
+        return {
+          title: 'Primary AoE Initiator & Setter',
+          detail: 'Starts 5v5 brawls with multi-target CC lockdown and forces enemy Flickers/Purifies.',
+        };
+      }
+      if (tags.has('Wombo-Combo') || combat.comboRoles.includes('AoE-Followup')) {
+        return {
+          title: 'AoE Wombo Follow-Up Burst',
+          detail: 'Layers massive AoE damage onto your setter’s CC chain to wipe clumped enemies in 2 seconds.',
+        };
+      }
+      if (hero.attributes.frontline >= 75) {
+        return {
+          title: 'Frontline Dive & Space Maker',
+          detail: 'Absorbs enemy cooldowns, disrupts the backline, and creates free-hit space for carries.',
+        };
+      }
+      return {
+        title: 'Dive Follow-Up & Cleanup DPS',
+        detail: 'Follows hard engage immediately to secure kills and snowball Turtle/Lord teamfights.',
+      };
+    }
+    case 'split': {
+      if (tags.has('Split-Push') && (tags.has('Global-Macro') || combat.comboRoles.includes('Global-Drop'))) {
+        return {
+          title: 'Global 1-3-1 Split Threat',
+          detail: 'Pressures opposite side-lanes and joins objective fights instantly with global map presence.',
+        };
+      }
+      if (tags.has('Split-Push') || hero.attributes.objective >= 82) {
+        return {
+          title: 'Side-Lane 1v1 Duelist & Turret Melt',
+          detail: 'Forces 2+ enemies to answer side waves or lose inner turrets, opening free Lord/Turtle windows.',
+        };
+      }
+      if (tags.has('High-Mobility') || hero.attributes.mobility >= 78) {
+        return {
+          title: 'Fast Rotator & Flank Stretcher',
+          detail: 'Out-rotates slower enemy formations, cuts waves safely, and escapes collapses.',
+        };
+      }
+      return {
+        title: 'Mid-Wave Anchor & Stall Support',
+        detail: 'Holds mid priority and stalls 4v5 safely while your side-laner takes towers.',
+      };
+    }
+    case 'catch': {
+      if (combat.ccType === 'Suppress' || combat.comboRoles.includes('Pickoff-Hook')) {
+        return {
+          title: 'Unpurifiable Suppress / Hook Catch',
+          detail: 'Deletes an isolated target from Fog with lockdown that Purify/Diggie cannot easily shrug off.',
+        };
+      }
+      if (tags.has('Pick-Off') || (tags.has('Backline-Dive') && hero.attributes.burst >= 80)) {
+        return {
+          title: 'Fog Bush Assassin & Burst Closer',
+          detail: 'Explodes isolated carries or rotating junglers before the enemy team can group for 5v5.',
+        };
+      }
+      if (hero.attributes.cc >= 72) {
+        return {
+          title: 'Single-Target Lockdown Chain',
+          detail: 'Traps overextended enemies in jungle corridors so your burst carry gets a clean 5v4.',
+        };
+      }
+      return {
+        title: 'Pick-Off Burst Follow-Up',
+        detail: 'Converts every bush trap into an instant kill to snowball vision and objective control.',
+      };
+    }
+    case 'protect':
+    default: {
+      if (tags.has('Cleanse') || tags.has('Healer')) {
+        return {
+          title: 'Anti-Engage Cleanse / Heal Anchor',
+          detail: 'Negates enemy hard engage & catch burst, keeping your hyper-carry alive to wipe the counter-fight.',
+        };
+      }
+      if (tags.has('Shield-Sustain') || roles.has('Support')) {
+        return {
+          title: 'Peel, Shield & Disengage Bodyguard',
+          detail: 'Absorbs dive pressure and resets HP bars so your team out-sustains every extended brawl.',
+        };
+      }
+      if (tags.has('Hypercarry') || (roles.has('Marksman') && hero.powerSpikes.late >= 84)) {
+        return {
+          title: 'Protected Late-Game Hyper-Carry',
+          detail: 'Primary win-condition DPS — melts the entire enemy frontline once peeled through initial dive.',
+        };
+      }
+      if (tags.has('Anti-Projectile') || hero.attributes.frontline >= 75) {
+        return {
+          title: 'Frontline Peel Wall & Counter-Engage',
+          detail: 'Blocks enemy dive angles and punishes assassins who jump onto your backline carry.',
+        };
+      }
+      return {
+        title: 'Defensive Zone & Counter-Punch DPS',
+        detail: 'Holds choke points safely and punishes enemy teams that overcommit into your defensive shell.',
+      };
+    }
+  }
+}
+
+/**
+ * Full 5-Comp Suitability & Contribution Analyzer for ANY MLBB Hero:
+ * Returns exact 0-100% affinity across Poke / Engage / Split / Catch / Defend (Protect),
+ * identifies the hero's best comp, and explains their exact contribution.
+ */
+export function analyzeHeroCompContribution(
+  hero: Hero,
+  lane: Lane,
+  targetComp: CompArchetype5Id,
+  side: TeamSide | 'open' = 'open'
+): HeroCompContribution {
+  const affinities = scoreHeroComp5Affinities(hero);
+  const ranked = [...COMP5_IDS].sort((a, b) => affinities[b] - affinities[a]);
+  const bestComp = ranked[0];
+  const bestCompPct = affinities[bestComp];
+  const targetCompFitPct = affinities[targetComp];
+
+  const primaryDesc = describeHeroCompContribution(hero, bestComp);
+  const targetDesc = describeHeroCompContribution(hero, targetComp);
+
+  return {
+    heroId: hero.id,
+    heroName: hero.name,
+    lane,
+    side,
+    affinities,
+    bestComp,
+    bestCompPct,
+    targetCompFitPct,
+    contributionTitle: primaryDesc.title,
+    contributionDetail: primaryDesc.detail,
+    targetContribution: `${targetDesc.title} — ${targetDesc.detail}`,
   };
 }
 
@@ -1541,7 +1719,10 @@ function evaluateCompDeciderAndPicks(params: {
     const lockedPicksFitPct =
       yourLockedCount > 0 ? yourBlueprint.comp5Scores[cid] : 65;
 
-    // Combined Suitability % (0-99%)
+    // Combined Suitability % (0-99%) + pure Counter-vs-Enemy % (0-99%)
+    const counterVsEnemyPct = hasEnemySignals
+      ? clampVal(Math.round(52 + expectedMatrixEdge * 1.45), 14, 96)
+      : 55;
     const base = 54 + enemyCounterScore * 1.05;
     const rosterAdj = (rosterDropFitPct - 62) * 0.34;
     const lockedAdj = yourLockedCount > 0 ? (lockedPicksFitPct - 55) * 0.36 : 0;
@@ -1581,6 +1762,7 @@ function evaluateCompDeciderAndPicks(params: {
       compId: cid,
       label: COMP5_LABELS[cid],
       suitabilityPct,
+      counterVsEnemyPct,
       enemyCounterScore,
       rosterDropFitPct,
       lockedPicksFitPct,
@@ -1630,6 +1812,7 @@ function evaluateCompDeciderAndPicks(params: {
       99
     );
 
+    const contrib = describeHeroCompContribution(h, activeTargetComp);
     pickCands.push({
       heroId: h.id,
       heroName: h.name,
@@ -1638,6 +1821,8 @@ function evaluateCompDeciderAndPicks(params: {
       matchesTeamDrop: Boolean(bestReadiness && bestReadiness.confidence >= 3),
       playerDropBadge: bestReadiness ? bestReadiness.badgeText : null,
       totalScore,
+      contributionTitle: contrib.title,
+      contributionDetail: contrib.detail,
       reason: bestReadiness
         ? `${COMP5_SHORT[activeTargetComp]} (${compFitPct}%) · ${bestReadiness.badgeText}`
         : `${COMP5_SHORT[activeTargetComp]} (${compFitPct}%) · MPI ${Math.round(mpi)}`,
@@ -1927,6 +2112,31 @@ export function evaluateProDraftFramework(params: {
     teamRoster,
   });
 
+  // Hero-by-Hero 5-Comp Suitability & Contribution Breakdown (Your Picks, Enemy Picks with AI Lanes, & Top Open Heroes for Target Comp)
+  const yourHeroContributions: HeroCompContribution[] = yourSlots
+    .map((s) => {
+      const h = s.heroId ? heroMap.get(s.heroId) ?? null : null;
+      return h ? analyzeHeroCompContribution(h, s.lane, activeTargetComp, userSide) : null;
+    })
+    .filter((x): x is HeroCompContribution => x !== null);
+
+  const enemyForecastMap = new Map(enemyPositionForecasts.map((f) => [f.heroId, f.predictedLane]));
+  const enemyHeroContributions: HeroCompContribution[] = enemySlots
+    .map((s) => {
+      const h = s.heroId ? heroMap.get(s.heroId) ?? null : null;
+      if (!h) return null;
+      const aiLane = enemyForecastMap.get(h.id) ?? s.lane;
+      return analyzeHeroCompContribution(h, aiLane, enemyCompPrediction.predictedComp, enemySide);
+    })
+    .filter((x): x is HeroCompContribution => x !== null);
+
+  const topOpenCompHeroes: HeroCompContribution[] = compBestPicks
+    .map((p) => {
+      const h = heroMap.get(p.heroId);
+      return h ? analyzeHeroCompContribution(h, p.lane, activeTargetComp, 'open') : null;
+    })
+    .filter((x): x is HeroCompContribution => x !== null);
+
   const biasedCoach = buildBiasedCoachPlaybook({
     userSide,
     yourBlueprint,
@@ -1991,6 +2201,9 @@ export function evaluateProDraftFramework(params: {
     activeTargetComp,
     compOptions,
     compBestPicks,
+    yourHeroContributions,
+    enemyHeroContributions,
+    topOpenCompHeroes,
     biasedCoach,
     phaseCoachStep,
     phaseCoachAdvice,

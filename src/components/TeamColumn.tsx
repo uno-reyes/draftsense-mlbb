@@ -4,6 +4,7 @@ import type {
   ActiveTarget,
   BanMode,
   DraftSlot,
+  EnemyPositionForecast,
   Hero,
   Lane,
   LineupArchetype,
@@ -36,6 +37,7 @@ interface TeamColumnProps {
   warnings: TeamWarning[];
   damageMix: { physical: number; magic: number; trueDmg: number };
   winProb: number;
+  enemyPositionForecasts?: EnemyPositionForecast[];
   onSelectSlot: (target: ActiveTarget) => void;
   onClearPick: (side: TeamSide, index: number) => void;
   onClearBan: (side: TeamSide, index: number) => void;
@@ -55,6 +57,7 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
   warnings,
   damageMix,
   winProb,
+  enemyPositionForecasts = [],
   onSelectSlot,
   onClearPick,
   onClearBan,
@@ -252,8 +255,13 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
             activeTarget.index === idx;
           const heroStats = hero ? hero.stats[bracket] : null;
           const trap = hero ? isTrapPick(hero, bracket) : false;
+          const enemyForecast =
+            !effectiveIsUserSide && hero
+              ? enemyPositionForecasts.find((f) => f.heroId === hero.id) ?? null
+              : null;
+          const displayLane: Lane = enemyForecast?.predictedLane ?? slot.lane;
           const laneCompat = hero
-            ? getHeroLaneCompatibility(hero, slot.lane, bracket)
+            ? getHeroLaneCompatibility(hero, displayLane, bracket)
             : null;
 
           return (
@@ -281,38 +289,80 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
               }`}
             >
               <div className="flex items-center gap-2.5">
-                {/* Lane Selector Pill */}
-                <div
-                  className="shrink-0"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <label className="sr-only" htmlFor={`lane-${side}-${idx}`}>
-                    Select Lane
-                  </label>
+                {/* Lane Selector (Your Team ONLY) vs AI-Predicted / Unknown Lane Badge (Enemy Side ALWAYS) */}
+                {effectiveIsUserSide ? (
                   <div
-                    className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 ${LANE_COLORS[slot.lane]}`}
+                    className="shrink-0"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <LaneIcon lane={slot.lane} className="w-3.5 h-3.5 shrink-0" />
-                    <select
-                      id={`lane-${side}-${idx}`}
-                      value={slot.lane}
-                      onChange={(e) =>
-                        onChangeSlotLane(side, idx, e.target.value as Lane)
-                      }
-                      className="bg-transparent text-[10px] font-bold uppercase tracking-wider focus:outline-none cursor-pointer pr-0.5"
+                    <label className="sr-only" htmlFor={`lane-${side}-${idx}`}>
+                      Select Lane
+                    </label>
+                    <div
+                      className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 ${LANE_COLORS[slot.lane]}`}
                     >
-                      {LANES.map((lane) => (
-                        <option
-                          key={lane}
-                          value={lane}
-                          className="bg-[#121826] text-slate-100"
-                        >
-                          {lane}
-                        </option>
-                      ))}
-                    </select>
+                      <LaneIcon lane={slot.lane} className="w-3.5 h-3.5 shrink-0" />
+                      <select
+                        id={`lane-${side}-${idx}`}
+                        value={slot.lane}
+                        onChange={(e) =>
+                          onChangeSlotLane(side, idx, e.target.value as Lane)
+                        }
+                        className="bg-transparent text-[10px] font-bold uppercase tracking-wider focus:outline-none cursor-pointer pr-0.5"
+                      >
+                        {LANES.map((lane) => (
+                          <option
+                            key={lane}
+                            value={lane}
+                            className="bg-[#121826] text-slate-100"
+                          >
+                            {lane}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                </div>
+                ) : hero ? (
+                  <div
+                    className="shrink-0"
+                    title={
+                      enemyForecast
+                        ? `Enemy lane is hidden in draft — AI predicts ${enemyForecast.predictedLane} (${enemyForecast.laneConfidencePct}%)${
+                            enemyForecast.altLane
+                              ? `, alt flex ${enemyForecast.altLane} (${enemyForecast.altConfidencePct}%)`
+                              : ''
+                          }`
+                        : `AI-predicted enemy lane: ${displayLane}`
+                    }
+                  >
+                    <div
+                      className={`flex flex-col items-start gap-0.5 rounded-lg border px-1.5 py-1 ${LANE_COLORS[displayLane]}`}
+                    >
+                      <div className="flex items-center gap-1">
+                        <LaneIcon lane={displayLane} className="w-3 h-3 shrink-0" />
+                        <span className="text-[9.5px] font-mono-num font-bold uppercase tracking-wider">
+                          AI:{displayLane}
+                        </span>
+                      </div>
+                      <span className="text-[8.5px] font-mono-num opacity-85 leading-none">
+                        {enemyForecast ? `${enemyForecast.laneConfidencePct}%` : 'Auto'}
+                        {enemyForecast?.altLane ? ` · ${enemyForecast.altLane}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className="shrink-0 rounded-lg border border-slate-700/80 bg-[#0A0E17] px-2 py-1 text-center"
+                    title="Enemy lane is unknown until picked — AI will automatically predict their lane"
+                  >
+                    <div className="text-[9.5px] font-mono-num font-bold uppercase text-slate-300">
+                      ? P{idx + 1}
+                    </div>
+                    <div className="text-[8px] font-mono-num text-slate-500 leading-none mt-0.5">
+                      AI Lane
+                    </div>
+                  </div>
+                )}
 
                 {hero && heroStats ? (
                   <>
@@ -395,14 +445,20 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
                             : 'text-slate-400'
                         }`}
                       >
-                        {isSelected
-                          ? `Selecting ${slot.lane} Hero...`
-                          : `Pick ${idx + 1} · Open ${slot.lane}`}
+                        {effectiveIsUserSide
+                          ? isSelected
+                            ? `Selecting ${slot.lane} Hero...`
+                            : `Pick ${idx + 1} · Open ${slot.lane}`
+                          : isSelected
+                            ? `Inputting Enemy Pick ${idx + 1} (Lane Unknown)...`
+                            : `Enemy Pick ${idx + 1} · Lane Unknown`}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        {isSelected
-                          ? 'Top 5 Smart Picks highlighted below'
-                          : 'Click to see smart recommendations'}
+                        {effectiveIsUserSide
+                          ? isSelected
+                            ? 'Top 5 Smart Picks highlighted below'
+                            : 'Click to see smart recommendations'
+                          : 'Just input enemy hero — AI predicts lane & comp'}
                       </div>
                     </div>
                     <div

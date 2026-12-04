@@ -22,6 +22,8 @@ import {
 import type {
   CompArchetype5Id,
   DesiredCompSelection,
+  Hero,
+  HeroCompContribution,
   Lane,
   LaneTimingRecommendation,
   ProDraftFrameworkAnalysis,
@@ -29,10 +31,17 @@ import type {
   TeamProBlueprint,
   TeamSide,
 } from '../types/draft';
-import { COMP5_BEATS, COMP5_IDS, COMP5_SHORT } from '../utils/proDraftFrameworks';
+import {
+  analyzeHeroCompContribution,
+  COMP5_BEATS,
+  COMP5_IDS,
+  COMP5_SHORT,
+} from '../utils/proDraftFrameworks';
+import { searchQuickHeroes } from '../utils/quickHeroParser';
 
 interface ProDraftWarRoomProps {
   framework: ProDraftFrameworkAnalysis;
+  heroes?: Hero[];
   onChangeUserSide?: (side: TeamSide) => void;
   teamRosterHeroCount?: number;
   onOpenTeamRoster?: () => void;
@@ -263,6 +272,7 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint; isUserSide: boolean 
 
 export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
   framework,
+  heroes = [],
   onChangeUserSide,
   teamRosterHeroCount = 0,
   onOpenTeamRoster,
@@ -270,6 +280,8 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
   onSelectRecommendedLane,
 }) => {
   const [selectedSlotCode, setSelectedSlotCode] = useState<string | null>(null);
+  const [contribTab, setContribTab] = useState<'yours' | 'enemy' | 'open' | 'search'>('yours');
+  const [heroInspectQuery, setHeroInspectQuery] = useState('');
   const {
     enemyCompPrediction,
     compMatrix,
@@ -280,11 +292,33 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
     activeTargetComp,
     compOptions,
     compBestPicks,
+    yourHeroContributions,
+    enemyHeroContributions,
+    topOpenCompHeroes,
     biasedCoach,
     allSlotRules,
     activeSlotRule,
     userSide,
   } = framework;
+
+  const searchedHeroContributions: HeroCompContribution[] = React.useMemo(() => {
+    if (heroes.length === 0) return [];
+    const pool = heroInspectQuery.trim()
+      ? searchQuickHeroes(heroes, heroInspectQuery, new Set(), 8)
+      : heroes.slice(0, 8);
+    return pool.map((h) =>
+      analyzeHeroCompContribution(h, h.lanes[0] ?? 'Mid', activeTargetComp, 'open')
+    );
+  }, [heroes, heroInspectQuery, activeTargetComp]);
+
+  const activeContribList: HeroCompContribution[] =
+    contribTab === 'yours'
+      ? yourHeroContributions
+      : contribTab === 'enemy'
+        ? enemyHeroContributions
+        : contribTab === 'open'
+          ? topOpenCompHeroes
+          : searchedHeroContributions;
 
   const displayedSlotRule =
     (selectedSlotCode ? allSlotRules.find((r) => r.code === selectedSlotCode) : null) ??
@@ -307,7 +341,7 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
                 MPL Tournament Draft War Room — Lav 5-Comp Blueprint
               </h2>
               <span className="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/40 text-[9.5px] font-mono-num font-bold uppercase text-violet-200">
-                Poke · Engage · Split · Catch · Protect
+                Poke · Engage · Split · Catch · Defend
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
@@ -494,26 +528,32 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
                     >
                       {opt.verdict}
                     </span>
-                    <span className="font-mono-num text-slate-400">
-                      Drop {opt.rosterDropFitPct}%
+                    <span
+                      className="font-mono-num text-[#00E5FF]"
+                      title="Pure counter matchup percentage against predicted enemy comp"
+                    >
+                      Ctr {opt.counterVsEnemyPct}%
                     </span>
+                  </div>
+                  <div className="text-[8.5px] font-mono-num text-slate-500 mt-0.5 truncate">
+                    5P Drop {opt.rosterDropFitPct}% · {opt.reason}
                   </div>
                 </button>
               );
             })}
           </div>
 
-          {/* Best Recommended Picks Suited To Your Chosen Comp + Team Drop Compatibility */}
+          {/* Best Recommended Picks Suited To Your Chosen Comp + Exact Contribution + Team Drop Fit */}
           {compBestPicks.length > 0 && (
             <div className="space-y-1 pt-1">
               <div className="text-[9.5px] font-bold uppercase tracking-widest text-slate-400">
-                Best Open Picks Suited For {COMP5_SHORT[activeTargetComp]} Comp &amp; Team Drop Compatibility
+                Best Open Picks Suited For {COMP5_SHORT[activeTargetComp]} Comp · Contribution &amp; Team Drop Fit
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-1.5">
                 {compBestPicks.map((p) => (
                   <div
                     key={`cpick-${p.heroId}`}
-                    title={p.reason}
+                    title={`${p.contributionTitle}: ${p.contributionDetail}`}
                     className="rounded-lg bg-[#0A0E17] border border-slate-800 px-2.5 py-2 space-y-1 text-[10px]"
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -526,6 +566,9 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
                     </div>
                     <div className="text-[9.5px] text-slate-400">
                       {p.lane} · Score {p.totalScore}
+                    </div>
+                    <div className="text-[9.5px] font-semibold text-violet-200 leading-tight line-clamp-2">
+                      {p.contributionTitle}
                     </div>
                     {p.playerDropBadge ? (
                       <div className="text-[9px] font-bold text-emerald-300 truncate">
@@ -541,6 +584,121 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
               </div>
             </div>
           )}
+
+          {/* Hero-by-Hero 5-Comp Suitability & Contribution Analyzer */}
+          <div className="space-y-2 pt-2.5 border-t border-slate-800/80">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-[#00E5FF]">
+                  Hero Comp-Suitability &amp; Contribution Analyzer (All 5 Comps)
+                </div>
+                <p className="text-[10.5px] text-slate-400">
+                  Inspect which comp each hero fits best (Poke · Engage · Split · Catch · Defend) and what exact job they contribute.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    { id: 'yours', label: `Your Draft (${yourHeroContributions.length})` },
+                    { id: 'enemy', label: `Enemy AI (${enemyHeroContributions.length})` },
+                    { id: 'open', label: `Best Open (${topOpenCompHeroes.length})` },
+                    { id: 'search', label: 'Inspect Any Hero' },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setContribTab(t.id)}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                      contribTab === t.id
+                        ? 'bg-[#00E5FF]/18 text-[#00E5FF] border-[#00E5FF]/50'
+                        : 'bg-[#0A0E17] text-slate-400 border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {contribTab === 'search' && (
+              <input
+                type="text"
+                value={heroInspectQuery}
+                onChange={(e) => setHeroInspectQuery(e.target.value)}
+                placeholder='Search any hero (e.g. "mino", "diggie", "xavier", "fanny", "atlas") to see their 5-comp fit & contribution...'
+                className="w-full px-3 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700 text-xs text-white focus:outline-none focus:border-[#00E5FF]"
+              />
+            )}
+
+            {activeContribList.length === 0 ? (
+              <div className="rounded-lg bg-[#0A0E17] border border-dashed border-slate-800 px-3 py-3 text-center text-[11px] text-slate-400">
+                {contribTab === 'yours'
+                  ? 'Pick a hero on your team to inspect their 5-comp suitability & contribution — or switch to "Best Open" / "Inspect Any Hero".'
+                  : contribTab === 'enemy'
+                    ? 'Input an enemy pick (AI predicts their lane automatically) to see their comp contribution.'
+                    : 'No matching heroes found.'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {activeContribList.map((hc) => (
+                  <div
+                    key={`hc-${hc.side}-${hc.heroId}`}
+                    className="rounded-lg bg-[#0A0E17] border border-slate-800 p-2.5 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-display font-bold text-sm text-white truncate">
+                          {hc.heroName}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[9.5px] font-mono-num text-slate-300">
+                          {hc.side !== 'open' && hc.side !== userSide ? `AI:${hc.lane}` : hc.lane}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[9.5px] font-mono-num font-bold">
+                        <span className={`px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 ${COMP5_COLOR[hc.bestComp]}`}>
+                          Best: {COMP5_SHORT[hc.bestComp]} {hc.bestCompPct}%
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/15 border border-[#F5B700]/40 text-[#F5B700]">
+                          {COMP5_SHORT[activeTargetComp]} {hc.targetCompFitPct}%
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 5-Comp Suitability Mini Bars */}
+                    <div className="grid grid-cols-5 gap-1">
+                      {COMP5_IDS.map((cid) => {
+                        const val = hc.affinities[cid];
+                        const isBest = hc.bestComp === cid;
+                        return (
+                          <div key={`hc-${hc.heroId}-${cid}`} className="text-[9px]">
+                            <div className="flex items-center justify-between">
+                              <span className={isBest ? 'text-white font-bold' : 'text-slate-500'}>
+                                {COMP5_SHORT[cid]}
+                              </span>
+                              <span className={`font-mono-num ${isBest ? COMP5_COLOR[cid] : 'text-slate-400'}`}>
+                                {val}
+                              </span>
+                            </div>
+                            <div className="h-1 rounded-full bg-slate-800 overflow-hidden mt-0.5">
+                              <div className={`h-full ${COMP5_BAR[cid]}`} style={{ width: `${val}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Exact Hero Contribution */}
+                    <div className="rounded bg-[#111827] border border-slate-800/90 px-2 py-1.5 text-[10.5px] leading-snug">
+                      <span className="font-bold text-emerald-300">Contribution: </span>
+                      <span className="font-semibold text-white">{hc.contributionTitle}</span>
+                      <span className="text-slate-300"> — {hc.contributionDetail}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

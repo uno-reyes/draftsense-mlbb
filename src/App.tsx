@@ -54,6 +54,7 @@ import {
   getGlobalTurn,
 } from './utils/soloQueueEngine';
 import { resolveAutoSlotLanes } from './utils/predictionEngine';
+import { COMP5_SHORT } from './utils/proDraftFrameworks';
 import type { QuickInputAction } from './utils/quickHeroParser';
 import { Header } from './components/Header';
 import { DraftPhaseBanner } from './components/DraftPhaseBanner';
@@ -185,8 +186,9 @@ export function App() {
     index: 0,
   });
 
-  // Mobile tab navigation (5v5 Arena)
+  // Mobile tab navigation & Desktop 5v5 Arena sub-tab (Live Draft vs Comp Decider & Hero Contributions)
   const [mobileTab, setMobileTab] = useState<MobileTab>('draft');
+  const [arenaSubTab, setArenaSubTab] = useState<'draft' | 'comp_studio'>('draft');
 
   // Deep AI Coach, Personal Hero Pool & 5-Player Tournament Team Sheet state
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -555,7 +557,7 @@ export function App() {
       if (activeTarget.side === 'blue') {
         const rawBlue = blueSlots.map((slot, i) =>
           i === activeTarget.index
-            ? { ...slot, heroId, laneAuto: isEnemyPick ? slot.laneAuto !== false : false }
+            ? { ...slot, heroId, laneAuto: isEnemyPick ? true : false }
             : slot
         );
         nextBlueSlots = isEnemyPick
@@ -565,7 +567,7 @@ export function App() {
       } else {
         const rawRed = redSlots.map((slot, i) =>
           i === activeTarget.index
-            ? { ...slot, heroId, laneAuto: isEnemyPick ? slot.laneAuto !== false : false }
+            ? { ...slot, heroId, laneAuto: isEnemyPick ? true : false }
             : slot
         );
         nextRedSlots = isEnemyPick
@@ -1363,115 +1365,199 @@ export function App() {
               onSelectStep={handleSelectSlot}
             />
 
-            {/* Blazing-Fast On-Site Draft Omnibox (Batch Shorthand + 1-Tap Patch 2.2.23 Hot Meta + Undo) */}
-            <QuickDraftOmnibox
-              mode="arena"
-              heroes={heroes}
-              bracket={bracket}
-              unavailableIds={new Set([...pickedHeroIds, ...bannedHeroIds])}
-              canUndo={draftHistory.length > 0}
-              onUndo={handleUndoDraft}
-              onQuickCommit={handleQuickCommit}
-            />
-
-            {/* Desktop 3-Column Esports Draft Arena (Blue | Center Analytics | Red) */}
-            <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_300px] xl:grid-cols-[350px_minmax(0,1fr)_350px] gap-4 items-start">
-              <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
-                <TeamColumn
-                  side="blue"
-                  isUserSide={mySide === 'blue'}
-                  slots={blueSlots}
-                  bans={blueBans}
-                  banMode={banMode}
-                  heroMap={heroMap}
-                  bracket={bracket}
-                  activeTarget={activeTarget}
-                  archetype={tacticalReport.blueArchetype}
-                  warnings={analysis.blueWarnings}
-                  damageMix={analysis.blueDamageMix}
-                  winProb={analysis.blueWinProb}
-                  onSelectSlot={handleSelectSlot}
-                  onClearPick={handleClearPick}
-                  onClearBan={handleClearBan}
-                  onChangeSlotLane={handleChangeSlotLane}
-                />
-              </div>
-
-              <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
-                <CenterAnalytics
-                  analysis={analysis}
-                  report={tacticalReport}
-                  powerCurve={powerCurve}
-                />
-              </div>
-
-              <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
-                <TeamColumn
-                  side="red"
-                  isUserSide={mySide === 'red'}
-                  slots={redSlots}
-                  bans={redBans}
-                  banMode={banMode}
-                  heroMap={heroMap}
-                  bracket={bracket}
-                  activeTarget={activeTarget}
-                  archetype={tacticalReport.redArchetype}
-                  warnings={analysis.redWarnings}
-                  damageMix={analysis.redDamageMix}
-                  winProb={analysis.redWinProb}
-                  onSelectSlot={handleSelectSlot}
-                  onClearPick={handleClearPick}
-                  onClearBan={handleClearBan}
-                  onChangeSlotLane={handleChangeSlotLane}
-                />
-              </div>
-            </div>
-
-            {/* Searchable, Role-Filterable Hero Pool + Top 5 Smart Picks */}
-            <div className={mobileTab === 'pool' ? 'block' : 'hidden lg:block'}>
-              <HeroPool
-                heroes={heroes}
-                bracket={bracket}
-                activeTarget={activeTarget}
-                activeLane={activeLane}
-                pickedHeroIds={pickedHeroIds}
-                bannedHeroIds={bannedHeroIds}
-                recommendations={recommendations}
-                banRecommendations={banRecommendations}
-                smartBans={smartBanResult.bans}
-                blueFirstPickTip={smartBanResult.blueFirstPickTip}
-                disableSpeedDraft={profileModalOpen || aiModalOpen || teamRosterModalOpen}
-                onSelectHero={handleSelectHero}
-              />
-            </div>
-
-            {/* MPL Pro Draft War Room (Lav 5-Comp Matrix · Enemy Predictor · B1-R5 Rules · Lane Timing Formula) */}
+            {/* 5v5 Arena Workspace Switcher + Always-Visible Live Comp Predictor & 5-Comp Decider Strip */}
             {analysis.proFramework && (
-              <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
+              <div className="hud-panel rounded-xl px-3 py-2.5 border border-violet-500/35 flex flex-wrap items-center justify-between gap-2.5">
+                {/* Arena Sub-Tab Switcher */}
+                <div
+                  className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
+                  role="tablist"
+                  aria-label="5v5 Arena Workspace Views"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={arenaSubTab === 'draft'}
+                    onClick={() => setArenaSubTab('draft')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      arenaSubTab === 'draft'
+                        ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                        : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    Live Draft Board
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={arenaSubTab === 'comp_studio'}
+                    onClick={() => setArenaSubTab('comp_studio')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      arenaSubTab === 'comp_studio'
+                        ? 'bg-violet-500/22 text-violet-200 border border-violet-400/55'
+                        : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    Comp Decider, Predictor &amp; Hero Contributions
+                  </button>
+                </div>
+
+                {/* Live Enemy Predicted Comp + 1-Click 5-Comp Decider Bar */}
+                <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-end">
+                  <span className="px-2 py-1 rounded-md bg-[#FF2A5F]/14 border border-[#FF2A5F]/40 text-[10.5px] font-mono-num font-bold text-rose-200">
+                    Enemy: {COMP5_SHORT[analysis.proFramework.enemyCompPrediction.predictedComp]}{' '}
+                    {analysis.proFramework.enemyCompPrediction.confidencePct}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDesiredComp('auto')}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                      desiredComp === 'auto'
+                        ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/55'
+                        : 'bg-[#0A0E17] text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    Auto ({COMP5_SHORT[analysis.proFramework.activeTargetComp]})
+                  </button>
+                  {analysis.proFramework.compOptions.map((opt) => {
+                    const active = analysis.proFramework!.activeTargetComp === opt.compId;
+                    return (
+                      <button
+                        key={`strip-comp-${opt.compId}`}
+                        type="button"
+                        onClick={() => setDesiredComp(opt.compId)}
+                        title={`${opt.label} — Suitability ${opt.suitabilityPct}% · Counter vs Enemy ${opt.counterVsEnemyPct}%`}
+                        className={`px-2 py-1 rounded-md text-[10px] font-mono-num font-bold border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/55'
+                            : 'bg-[#0A0E17] text-slate-300 border-slate-800 hover:border-slate-600'
+                        }`}
+                      >
+                        {COMP5_SHORT[opt.compId]} {opt.counterVsEnemyPct}%
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {arenaSubTab === 'draft' ? (
+              <>
+                {/* Blazing-Fast On-Site Draft Omnibox (Batch Shorthand + 1-Tap Patch 2.2.23 Hot Meta + Undo) */}
+                <QuickDraftOmnibox
+                  mode="arena"
+                  heroes={heroes}
+                  bracket={bracket}
+                  unavailableIds={new Set([...pickedHeroIds, ...bannedHeroIds])}
+                  canUndo={draftHistory.length > 0}
+                  onUndo={handleUndoDraft}
+                  onQuickCommit={handleQuickCommit}
+                />
+
+                {/* Desktop 3-Column Esports Draft Arena (Blue | Center Analytics | Red) */}
+                <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_300px] xl:grid-cols-[350px_minmax(0,1fr)_350px] gap-4 items-start">
+                  <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
+                    <TeamColumn
+                      side="blue"
+                      isUserSide={mySide === 'blue'}
+                      slots={blueSlots}
+                      bans={blueBans}
+                      banMode={banMode}
+                      heroMap={heroMap}
+                      bracket={bracket}
+                      activeTarget={activeTarget}
+                      archetype={tacticalReport.blueArchetype}
+                      warnings={analysis.blueWarnings}
+                      damageMix={analysis.blueDamageMix}
+                      winProb={analysis.blueWinProb}
+                      enemyPositionForecasts={analysis.proFramework?.enemyPositionForecasts}
+                      onSelectSlot={handleSelectSlot}
+                      onClearPick={handleClearPick}
+                      onClearBan={handleClearBan}
+                      onChangeSlotLane={handleChangeSlotLane}
+                    />
+                  </div>
+
+                  <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
+                    <CenterAnalytics
+                      analysis={analysis}
+                      report={tacticalReport}
+                      powerCurve={powerCurve}
+                    />
+                  </div>
+
+                  <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
+                    <TeamColumn
+                      side="red"
+                      isUserSide={mySide === 'red'}
+                      slots={redSlots}
+                      bans={redBans}
+                      banMode={banMode}
+                      heroMap={heroMap}
+                      bracket={bracket}
+                      activeTarget={activeTarget}
+                      archetype={tacticalReport.redArchetype}
+                      warnings={analysis.redWarnings}
+                      damageMix={analysis.redDamageMix}
+                      winProb={analysis.redWinProb}
+                      enemyPositionForecasts={analysis.proFramework?.enemyPositionForecasts}
+                      onSelectSlot={handleSelectSlot}
+                      onClearPick={handleClearPick}
+                      onClearBan={handleClearBan}
+                      onChangeSlotLane={handleChangeSlotLane}
+                    />
+                  </div>
+                </div>
+
+                {/* Searchable, Role-Filterable Hero Pool + Top 5 Smart Picks */}
+                <div className={mobileTab === 'pool' ? 'block' : 'hidden lg:block'}>
+                  <HeroPool
+                    heroes={heroes}
+                    bracket={bracket}
+                    activeTarget={activeTarget}
+                    activeLane={activeLane}
+                    pickedHeroIds={pickedHeroIds}
+                    bannedHeroIds={bannedHeroIds}
+                    recommendations={recommendations}
+                    banRecommendations={banRecommendations}
+                    smartBans={smartBanResult.bans}
+                    blueFirstPickTip={smartBanResult.blueFirstPickTip}
+                    disableSpeedDraft={profileModalOpen || aiModalOpen || teamRosterModalOpen}
+                    onSelectHero={handleSelectHero}
+                  />
+                </div>
+
+                {/* "Why They Are Winning" Tactical Breakdown & Deep AI Coach */}
+                <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
+                  <TacticalReport
+                    report={tacticalReport}
+                    deepCoach={deepCoach}
+                    deepCoachLoading={deepCoachLoading}
+                    deepCoachNotice={deepCoachNotice}
+                    hasAnyPicks={hasAnyPicks}
+                    hasGeminiKey={hasGeminiKey}
+                    onGenerateDeepCoach={handleGenerateDeepCoach}
+                    onOpenAISettings={() => setAiModalOpen(true)}
+                  />
+                </div>
+              </>
+            ) : (
+              /* Dedicated Comp Decider, Enemy Comp Predictor & Hero Contribution Studio Tab */
+              analysis.proFramework && (
                 <ProDraftWarRoom
                   framework={analysis.proFramework}
+                  heroes={heroes}
                   onChangeUserSide={setMySide}
                   teamRosterHeroCount={teamRosterHeroCount}
                   onOpenTeamRoster={() => setTeamRosterModalOpen(true)}
                   onChangeDesiredComp={setDesiredComp}
-                  onSelectRecommendedLane={handleChooseRecommendedLane}
+                  onSelectRecommendedLane={(lane) => {
+                    handleChooseRecommendedLane(lane);
+                    setArenaSubTab('draft');
+                  }}
                 />
-              </div>
+              )
             )}
-
-            {/* "Why They Are Winning" Tactical Breakdown & Deep AI Coach */}
-            <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
-              <TacticalReport
-                report={tacticalReport}
-                deepCoach={deepCoach}
-                deepCoachLoading={deepCoachLoading}
-                deepCoachNotice={deepCoachNotice}
-                hasAnyPicks={hasAnyPicks}
-                hasGeminiKey={hasGeminiKey}
-                onGenerateDeepCoach={handleGenerateDeepCoach}
-                onOpenAISettings={() => setAiModalOpen(true)}
-              />
-            </div>
           </>
         )}
       </main>
