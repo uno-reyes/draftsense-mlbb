@@ -113,16 +113,73 @@ export interface SlotRoleRule {
   isYourTurn: boolean;
 }
 
+export type PlayerConfidenceLevel = 1 | 2 | 3 | 4 | 5;
+
+export interface TeamPlayerHeroStat {
+  heroId: string;
+  winRate: number; // 0-100 personal WR
+  pickRate: number; // 0-100 player's pick share / frequency
+  matches: number; // total games played (Bayesian confidence volume)
+  confidence: PlayerConfidenceLevel; // Match-day confidence (1=Cold .. 5=Peak)
+  isSignature?: boolean;
+}
+
+export interface TeamRosterPlayer {
+  lane: Lane;
+  playerName: string;
+  heroPool: TeamPlayerHeroStat[];
+}
+
+export interface TournamentTeamRoster {
+  teamName: string;
+  enabled: boolean;
+  players: Record<Lane, TeamRosterPlayer>;
+}
+
+export interface PlayerHeroReadiness {
+  lane: Lane;
+  playerName: string;
+  heroId: string;
+  scoreDelta: number; // -14 .. +22
+  readinessScore: number; // 0-100
+  confidence: PlayerConfidenceLevel;
+  winRate: number;
+  pickRate: number;
+  matches: number;
+  badgeText: string;
+}
+
+export interface EnemyPositionForecast {
+  heroId: string;
+  heroName: string;
+  predictedLane: Lane;
+  laneConfidencePct: number;
+  altLane: Lane | null;
+  altConfidencePct: number;
+}
+
+export interface PredictedNextEnemyThreat {
+  heroId: string;
+  heroName: string;
+  predictedLane: Lane;
+  probabilityPct: number;
+  compStyle: CompArchetype5Id;
+  reason: string;
+}
+
 export interface LaneTimingRecommendation {
   lane: Lane;
   status: 'LOCKED' | 'PICK_NOW_COUNTER' | 'PICK_NOW_SAFE' | 'FLEX_BAIT' | 'WAIT_FOR_ENEMY';
   pickNowScore: number;
   enemyRevealedHero: string | null;
   enemyRevealedHeroId: string | null;
+  enemyLaneProbPct: number; // 0 if open, 40-98% if enemy hero is predicted for this lane
   poolScarcityCount: number;
   blindVulnerability: 'Low' | 'Medium' | 'High';
   predictedWinProbIfPickedNow: number;
   topHeroSuggestion: { heroId: string; heroName: string; reason: string } | null;
+  playerReadiness?: PlayerHeroReadiness | null;
+  predictedThreatNote?: string | null;
   formulaBreakdown: string;
   verdictText: string;
 }
@@ -191,6 +248,8 @@ export interface ProDraftFrameworkAnalysis {
   activeSlotRule: SlotRoleRule;
   allSlotRules: SlotRoleRule[];
   laneTimingPlan: LaneTimingRecommendation[];
+  enemyPositionForecasts: EnemyPositionForecast[];
+  predictedNextEnemyPicks: PredictedNextEnemyThreat[];
   phaseCoachStep: string;
   phaseCoachAdvice: string;
   recommendedCounterStyle: string;

@@ -22,6 +22,7 @@ import type {
   PlayerProfile,
   RankBracket,
   TeamSide,
+  TournamentTeamRoster,
 } from './types/draft';
 import {
   buildPlaybookShareUrl,
@@ -40,6 +41,7 @@ import {
   getTopRecommendations,
 } from './utils/draftCalculator';
 import { loadPlayerProfile } from './utils/playerProfile';
+import { countRosterHeroes, loadTeamRoster } from './utils/teamRoster';
 import { generateTacticalReport } from './utils/tacticalEngine';
 import {
   checkServerCoachStatus,
@@ -63,6 +65,7 @@ import { HeroPool } from './components/HeroPool';
 import { SoloQueueAssistant } from './components/SoloQueueAssistant';
 import { AISettingsModal } from './components/AISettingsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
+import { TeamRosterModal } from './components/TeamRosterModal';
 
 const BuildsAndLaningHub = lazy(() =>
   import('./components/BuildsAndLaningHub').then((m) => ({
@@ -184,12 +187,17 @@ export function App() {
   // Mobile tab navigation (5v5 Arena)
   const [mobileTab, setMobileTab] = useState<MobileTab>('draft');
 
-  // Deep AI Coach & Personal Hero Pool Profile state
+  // Deep AI Coach, Personal Hero Pool & 5-Player Tournament Team Sheet state
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [teamRosterModalOpen, setTeamRosterModalOpen] = useState(false);
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(() =>
     loadPlayerProfile()
   );
+  const [teamRoster, setTeamRoster] = useState<TournamentTeamRoster>(() =>
+    loadTeamRoster()
+  );
+  const teamRosterHeroCount = useMemo(() => countRosterHeroes(teamRoster), [teamRoster]);
   const [serverKeyConfigured, setServerKeyConfigured] = useState(false);
   const [hasGeminiKey, setHasGeminiKey] = useState(() =>
     Boolean(getSavedGeminiConfig().apiKey)
@@ -371,8 +379,20 @@ export function App() {
         blueBans: blueBans.slice(0, activeBanCountPerSide),
         redBans: redBans.slice(0, activeBanCountPerSide),
         activeTarget,
+        teamRoster,
       }),
-    [blueSlots, redSlots, heroes, bracket, mySide, blueBans, redBans, activeBanCountPerSide, activeTarget]
+    [
+      blueSlots,
+      redSlots,
+      heroes,
+      bracket,
+      mySide,
+      blueBans,
+      redBans,
+      activeBanCountPerSide,
+      activeTarget,
+      teamRoster,
+    ]
   );
 
   // "Why They Are Winning" Tactical Breakdown Engine
@@ -412,7 +432,8 @@ export function App() {
       heroes,
       bracket,
       5,
-      playerProfile
+      playerProfile,
+      activeTarget.side === mySide ? teamRoster : null
     );
   }, [
     activeTarget,
@@ -423,6 +444,8 @@ export function App() {
     heroes,
     bracket,
     playerProfile,
+    mySide,
+    teamRoster,
   ]);
 
   // Smart Priority Bans (Live GMS Ban/WR + Protects Locked Allies & Personal Mains + Blue FP Open Logic)
@@ -1270,6 +1293,8 @@ export function App() {
               }}
               userSide={mySide}
               onChangeUserSide={setMySide}
+              teamRosterHeroCount={teamRosterHeroCount}
+              onOpenTeamRoster={() => setTeamRosterModalOpen(true)}
               completedSteps={completedSteps}
               totalSteps={draftSequence.length}
               blueSlots={blueSlots}
@@ -1357,7 +1382,7 @@ export function App() {
                 banRecommendations={banRecommendations}
                 smartBans={smartBanResult.bans}
                 blueFirstPickTip={smartBanResult.blueFirstPickTip}
-                disableSpeedDraft={profileModalOpen || aiModalOpen}
+                disableSpeedDraft={profileModalOpen || aiModalOpen || teamRosterModalOpen}
                 onSelectHero={handleSelectHero}
               />
             </div>
@@ -1368,6 +1393,8 @@ export function App() {
                 <ProDraftWarRoom
                   framework={analysis.proFramework}
                   onChangeUserSide={setMySide}
+                  teamRosterHeroCount={teamRosterHeroCount}
+                  onOpenTeamRoster={() => setTeamRosterModalOpen(true)}
                 />
               </div>
             )}
@@ -1431,6 +1458,15 @@ export function App() {
         mySide={mySide}
         myLane={myLane}
         blueWinProb={analysis.blueWinProb}
+      />
+
+      {/* Full 5-Player Tournament Team Info Drop Modal */}
+      <TeamRosterModal
+        open={teamRosterModalOpen}
+        onClose={() => setTeamRosterModalOpen(false)}
+        heroes={heroes}
+        roster={teamRoster}
+        onChangeRoster={setTeamRoster}
       />
     </div>
   );

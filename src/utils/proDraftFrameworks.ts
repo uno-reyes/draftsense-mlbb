@@ -7,9 +7,12 @@ import type {
   DraftPatternId,
   DraftSlot,
   EnemyCompPrediction,
+  EnemyPositionForecast,
   Hero,
   Lane,
   LaneTimingRecommendation,
+  PlayerHeroReadiness,
+  PredictedNextEnemyThreat,
   ProDraftFrameworkAnalysis,
   ProPickCategory,
   RankBracket,
@@ -17,10 +20,12 @@ import type {
   StrategyTriangleId,
   TeamProBlueprint,
   TeamSide,
+  TournamentTeamRoster,
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
 import { getHeroCombatProfile } from './combatMechanics';
 import { getHeroLaneCompatibility, TOURNAMENT_FLEX_META } from './laneCompatibility';
+import { computePlayerHeroReadiness } from './teamRoster';
 
 function clampVal(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -940,13 +945,207 @@ function buildTournamentSlotRules(params: {
 }
 
 /**
- * Guaranteed Lane-Win Pick-Order Formula:
- * Computes PickNow(L) for every lane on `userSide` to tell the drafter EXACTLY:
- *   - WHICH lane to pick RIGHT NOW (because enemy revealed it -> guaranteed counter, or pool is pinched, or blind-safe anchor!)
- *   - WHICH lanes to WAIT / HOLD until the enemy reveals their pick first!
- *
- * Formula:
- *   PickNow(L) = 42 + R_opp(L) + S_blind(L) + P_scarcity(L) + C_comp(L) - V_counter(L)
+ * Probabilistic Enemy Position Forecaster:
+ * Because in live tournament drafting we NEVER know with 100% certainty which lane an enemy
+ * flex pick (e.g. Minotaur, Kalea, Harith, Lukas) will actually play until the match loads,
+ * this infers each locked enemy hero's predicted lane probability % + alternate flex lane %.
+ */
+export function forecastEnemyPositions(
+  enemySlots: DraftSlot[],
+  heroMap: Map<string, Hero>,
+  bracket: RankBracket
+): EnemyPositionForecast[] {
+  const locked = enemySlots
+    .map((s) => ({ slot: s, hero: s.heroId ? heroMap.get(s.heroId) ?? null : null }))
+    .filter((x): x is { slot: DraftSlot; hero: Hero } => x.hero !== null);
+
+  if (locked.length === 0) return [];
+
+  // Score each locked enemy across all 5 lanes using live MPL role pools + lane compatibility
+  const rawProbs = locked.map(({ hero }) => {
+    const scores = LANES.map((lane) => {
+      const compat = getHeroLaneCompatibility(hero, lane, bracket);
+      const mplPicks = hero.proTournament?.mplLanes?.[lane]?.picks ?? 0;
+      const primaryBoost = hero.lanes[0] === lane ? 10 : hero.lanes.includes(lane) ? 4 : 0;
+      const mplBoost = mplPicks >= 3 ? Math.min(10, Math.log2(mplPicks + 1) * 2.1) : 0;
+      return { lane, score: compat.compatibilityPct * 0.55 + primaryBoost + mplBoost };
+    });
+    const maxS = Math.max(...scores.map((s) => s.score));
+    const exps = scores.map((s) => ({ lane: s.lane, w: Math.exp((s.score - maxS) / 6.5) }));
+    const sumW = exps.reduce((a, b) => a + b.w, 0) || 1;
+    const probs = exps
+      .map((e) => ({ lane: e.lane, pct: Math.round((e.w / sumW) * 100) }))
+      .sort((a, b) => b.pct - a.pct);
+    return { hero, probs };
+  });
+
+  // Resolve lane collisions cleanly (highest-confidence specialist claims lane first)
+  const sorted = [...rawProbs].sort((a, b) => b.probs[0].pct - a.probs[0].pct);
+  const claimed = new Set<Lane>();
+  const resolved = new Map<string, EnemyPositionForecast>();
+
+  for (const item of sorted) {
+    const primary = item.probs.find((p) => !claimed.has(p.lane)) ?? item.probs[0];
+    claimed.add(primary.lane);
+    const alt = item.probs.find((p) => p.lane !== primary.lane && p.pct >= 12) ?? null;
+    resolved.set(item.hero.id, {
+      heroId: item.hero.id,
+      heroName: item.hero.name,
+      predictedLane: primary.lane,
+      laneConfidencePct: clampVal(primary.pct, 35, 98),
+      altLane: alt ? alt.lane : null,
+      altConfidencePct: alt ? alt.pct : 0,
+    });
+  }
+
+  return locked.map(({ hero }) => resolved.get(hero.id)!);
+}
+
+/**
+ * Probabilistic Enemy Next-Pick Forecaster:
+ * Since we CANNOT know what unrevealed heroes the enemy will pick, this predicts the Top 6 most likely
+ * upcoming enemy heroes & positions based on:
+ *   1. Open enemy lanes (not yet covered by enemyPositionForecasts)
+ *   2. Predicted enemy 5-Comp archetype (Poke / Engage / Split / Catch / Protect)
+ *   3. Direct counter threat against YOUR already-revealed picks
+ *   4. Synergy with enemy's already-revealed picks + live 698-game MPL contest & MPI
+ */
+export function forecastNextEnemyPicks(params: {
+  enemySlots: DraftSlot[];
+  yourSlots: DraftSlot[];
+  allTakenIds: Set<string>;
+  heroMap: Map<string, Hero>;
+  bracket: RankBracket;
+  enemyCompPrediction: EnemyCompPrediction;
+  enemyPositionForecasts: EnemyPositionForecast[];
+}): PredictedNextEnemyThreat[] {
+  const {
+    enemySlots,
+    yourSlots,
+    allTakenIds,
+    heroMap,
+    bracket,
+    enemyCompPrediction,
+    enemyPositionForecasts,
+  } = params;
+
+  const enemyLockedCount = enemySlots.filter((s) => s.heroId).length;
+  if (enemyLockedCount >= 5) return [];
+
+  const claimedEnemyLanes = new Set<Lane>(
+    enemyPositionForecasts.filter((f) => f.laneConfidencePct >= 55).map((f) => f.predictedLane)
+  );
+  const openEnemyLanes = LANES.filter((l) => !claimedEnemyLanes.has(l));
+  const targetLanes = openEnemyLanes.length > 0 ? openEnemyLanes : LANES;
+
+  const yourHeroes = yourSlots
+    .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+    .filter((h): h is Hero => h !== null);
+  const enemyHeroes = enemySlots
+    .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+    .filter((h): h is Hero => h !== null);
+
+  const available = [...heroMap.values()].filter(
+    (h) => !allTakenIds.has(h.id) && h.stats[bracket].tier !== 'Trap'
+  );
+
+  const scored: {
+    hero: Hero;
+    lane: Lane;
+    logit: number;
+    compStyle: CompArchetype5Id;
+    reason: string;
+  }[] = [];
+
+  for (const lane of targetLanes) {
+    const laneCands = available.filter(
+      (h) => getHeroLaneCompatibility(h, lane, bracket).compatibilityPct >= 82
+    );
+    for (const cand of laneCands) {
+      const st = cand.stats[bracket];
+      const mpi = st.powerIndex ?? 58;
+      const mplContest = cand.proTournament?.contestRate ?? 0;
+      const aff = scoreHeroComp5Affinities(cand);
+      const compFit = aff[enemyCompPrediction.predictedComp];
+
+      let counterBonus = 0;
+      let counteredAlly: string | null = null;
+      for (const ally of yourHeroes) {
+        const emp = cand.empiricalCounters?.[ally.id];
+        const staticHit = cand.strongAgainst.includes(ally.id) || ally.weakAgainst.includes(cand.id);
+        if (typeof emp === 'number' && emp >= 1.5) {
+          const pts = emp * 3.2;
+          if (pts > counterBonus) {
+            counterBonus = pts;
+            counteredAlly = ally.name;
+          }
+        } else if (staticHit && counterBonus < 8) {
+          counterBonus = 8;
+          counteredAlly = ally.name;
+        }
+      }
+
+      let synBonus = 0;
+      let synPartner: string | null = null;
+      for (const eh of enemyHeroes) {
+        if (cand.synergiesWith.includes(eh.id) || eh.synergiesWith.includes(cand.id)) {
+          synBonus += 6;
+          synPartner = eh.name;
+        }
+      }
+
+      const logit =
+        mpi * 0.44 +
+        Math.min(24, mplContest * 0.28) +
+        compFit * 0.28 +
+        counterBonus +
+        Math.min(12, synBonus);
+
+      const reasonParts: string[] = [];
+      if (counteredAlly) reasonParts.push(`Counters your ${counteredAlly}`);
+      if (compFit >= 64) reasonParts.push(`Fits ${COMP5_SHORT[enemyCompPrediction.predictedComp]}`);
+      if (synPartner) reasonParts.push(`Pairs w/ ${synPartner}`);
+      if (reasonParts.length === 0) {
+        reasonParts.push(mplContest >= 25 ? `MPL ${Math.round(mplContest)}% staple` : `Top ${lane} MPI ${Math.round(mpi)}`);
+      }
+
+      scored.push({
+        hero: cand,
+        lane,
+        logit,
+        compStyle: enemyCompPrediction.predictedComp,
+        reason: reasonParts.slice(0, 2).join(' · '),
+      });
+    }
+  }
+
+  // Deduplicate by heroId (keep highest logit lane) and softmax top 12 into realistic % probabilities
+  const bestByHero = new Map<string, (typeof scored)[number]>();
+  for (const row of scored) {
+    const prev = bestByHero.get(row.hero.id);
+    if (!prev || row.logit > prev.logit) bestByHero.set(row.hero.id, row);
+  }
+  const topPool = [...bestByHero.values()].sort((a, b) => b.logit - a.logit).slice(0, 12);
+  if (topPool.length === 0) return [];
+
+  const maxLogit = topPool[0].logit;
+  const weights = topPool.map((r) => Math.exp((r.logit - maxLogit) / 9.5));
+  const sumW = weights.reduce((a, b) => a + b, 0) || 1;
+
+  return topPool.slice(0, 6).map((row, idx) => ({
+    heroId: row.hero.id,
+    heroName: row.hero.name,
+    predictedLane: row.lane,
+    probabilityPct: clampVal(Math.round((weights[idx] / sumW) * 100), 5, 48),
+    compStyle: row.compStyle,
+    reason: row.reason,
+  }));
+}
+
+/**
+ * Guaranteed Lane-Win Pick-Order Formula (Probabilistic + 5-Player Roster Aware!):
+ * Computes PickNow(L) for every lane on `userSide`:
+ *   PickNow(L) = 42 + R_opp(L)*P(enemyLane) + S_blind(L) + P_scarcity(L) + C_comp(L) + PlayerReadiness(L) - V_counter(L) - PredictedRisk(L)
  */
 function computeLaneTimingPlan(params: {
   userSide: TeamSide;
@@ -957,6 +1156,9 @@ function computeLaneTimingPlan(params: {
   bracket: RankBracket;
   enemyCompPrediction: EnemyCompPrediction;
   yourBlueprint: TeamProBlueprint;
+  enemyPositionForecasts: EnemyPositionForecast[];
+  predictedNextEnemyPicks: PredictedNextEnemyThreat[];
+  teamRoster?: TournamentTeamRoster | null;
 }): LaneTimingRecommendation[] {
   const {
     yourSlots,
@@ -966,13 +1168,15 @@ function computeLaneTimingPlan(params: {
     bracket,
     enemyCompPrediction,
     yourBlueprint,
+    enemyPositionForecasts,
+    predictedNextEnemyPicks,
+    teamRoster,
   } = params;
 
   const yourLockedCount = yourSlots.filter((s) => s.heroId).length;
   const enemyLockedCount = enemySlots.filter((s) => s.heroId).length;
   const isLatePhase = yourLockedCount >= 3 || enemyLockedCount >= 4;
 
-  // Inherent MLBB 1v1 counter-volatility when picked BLIND (before enemy reveals that lane)
   const BLIND_VULN_PENALTY: Record<Lane, number> = {
     EXP: 26,
     Gold: 22,
@@ -998,10 +1202,20 @@ function computeLaneTimingPlan(params: {
 
   const results: LaneTimingRecommendation[] = LANES.map((lane) => {
     const yourSlot = yourSlots.find((s) => s.lane === lane && s.heroId);
-    const enemySlot = enemySlots.find((s) => s.lane === lane && s.heroId);
-    const enemyHero = enemySlot?.heroId ? heroMap.get(enemySlot.heroId) ?? null : null;
+    // Match enemy hero probabilistically via enemyPositionForecasts (or fallback to slot assignment)
+    const forecastForLane = enemyPositionForecasts.find((f) => f.predictedLane === lane) ?? null;
+    const enemySlotDirect = enemySlots.find((s) => s.lane === lane && s.heroId);
+    const enemyHero = forecastForLane
+      ? heroMap.get(forecastForLane.heroId) ?? null
+      : enemySlotDirect?.heroId
+        ? heroMap.get(enemySlotDirect.heroId) ?? null
+        : null;
+    const enemyLaneProbPct = forecastForLane
+      ? forecastForLane.laneConfidencePct
+      : enemyHero
+        ? 85
+        : 0;
 
-    // Count remaining high-tier (MPI >= 62, native or strong flex >= 82%) heroes in this lane
     const lanePool = allAvailable.filter((h) => {
       const compat = getHeroLaneCompatibility(h, lane, bracket);
       return compat.compatibilityPct >= 80;
@@ -1010,37 +1224,66 @@ function computeLaneTimingPlan(params: {
 
     if (yourSlot && yourSlot.heroId) {
       const lockedHero = heroMap.get(yourSlot.heroId);
+      const lockedReadiness = computePlayerHeroReadiness(teamRoster, lane, yourSlot.heroId);
       return {
         lane,
         status: 'LOCKED',
         pickNowScore: 0,
         enemyRevealedHero: enemyHero?.name ?? null,
         enemyRevealedHeroId: enemyHero?.id ?? null,
+        enemyLaneProbPct,
         poolScarcityCount: topPoolCount,
         blindVulnerability: BLIND_VULN_LABEL[lane],
         predictedWinProbIfPickedNow: 50,
         topHeroSuggestion: lockedHero
           ? { heroId: lockedHero.id, heroName: lockedHero.name, reason: 'Already locked' }
           : null,
+        playerReadiness: lockedReadiness,
+        predictedThreatNote: null,
         formulaBreakdown: `Locked: ${lockedHero?.name ?? yourSlot.heroId}`,
         verdictText: `Locked ${lockedHero?.name ?? yourSlot.heroId}`,
       };
     }
 
-    // Evaluate best available hero for this lane RIGHT NOW
+    // Evaluate best available hero for this lane RIGHT NOW (fusing MPI + Matchup + 5-Player Readiness + EV vs Predicted Next Enemies!)
     let bestHero: Hero | null = null;
     let bestHeroEdge = -Infinity;
     let bestWinProb = 54;
     let bestReason = '';
+    let bestReadiness: PlayerHeroReadiness | null = null;
+    let bestThreatNote: string | null = null;
+    let bestPredictedRisk = 0;
 
     for (const cand of lanePool) {
       const mpi = cand.stats[bracket].powerIndex ?? 58;
       const compat = getHeroLaneCompatibility(cand, lane, bracket);
       const compFit = getHeroCompCounterFit(cand, enemyCompPrediction.counterComps);
       const isFlex = cand.lanes.length >= 2 || compat.isTournamentFlex;
+      const readiness = computePlayerHeroReadiness(teamRoster, lane, cand.id);
+      const readinessLift = readiness ? readiness.scoreDelta * 0.85 : 0;
+
+      // Probabilistic Expected Threat Risk against Enemy's Top Predicted Next Picks!
+      let expectedRisk = 0;
+      let topThreatName: string | null = null;
+      let topThreatProb = 0;
+      for (const pred of predictedNextEnemyPicks) {
+        const predHero = heroMap.get(pred.heroId);
+        if (!predHero) continue;
+        const empThreat = predHero.empiricalCounters?.[cand.id];
+        const staticThreat = predHero.strongAgainst.includes(cand.id) || cand.weakAgainst.includes(predHero.id);
+        if ((typeof empThreat === 'number' && empThreat >= 1.8) || staticThreat) {
+          const severity = typeof empThreat === 'number' && empThreat >= 1.8 ? empThreat * 2.8 : 7.5;
+          const weighted = severity * (pred.probabilityPct / 100);
+          expectedRisk += weighted;
+          if (pred.probabilityPct > topThreatProb) {
+            topThreatProb = pred.probabilityPct;
+            topThreatName = `${pred.heroName} (${pred.probabilityPct}%)`;
+          }
+        }
+      }
+      expectedRisk = Math.min(10, expectedRisk);
 
       if (enemyHero) {
-        // Guaranteed Counter Window: compute direct matchup edge vs enemyHero!
         const empDirect = cand.empiricalCounters?.[enemyHero.id];
         const empRev = enemyHero.empiricalCounters?.[cand.id];
         const empDelta =
@@ -1058,68 +1301,103 @@ function computeLaneTimingPlan(params: {
           (cand.weakAgainst.includes(enemyHero.id) ? 1.2 : 0);
 
         const matchupPts = empDelta * 3.2 + staticCounter * 7.5;
-        const score = matchupPts * 1.4 + mpi * 0.48 + compFit.score * 0.25 + compat.compatibilityPct * 0.15;
+        const score =
+          matchupPts * 1.35 +
+          mpi * 0.45 +
+          compFit.score * 0.24 +
+          compat.compatibilityPct * 0.14 +
+          readinessLift -
+          expectedRisk * 0.8;
+
         if (score > bestHeroEdge) {
           bestHeroEdge = score;
           bestHero = cand;
-          bestWinProb = clampVal(Math.round(52 + matchupPts * 1.05 + (mpi - 58) * 0.18), 46, 78);
+          bestReadiness = readiness;
+          bestPredictedRisk = Math.round(expectedRisk);
+          bestThreatNote = topThreatName ? `Watch predicted enemy: ${topThreatName}` : null;
+          bestWinProb = clampVal(
+            Math.round(52 + matchupPts * 1.0 + (mpi - 58) * 0.16 + (readiness ? readiness.scoreDelta * 0.35 : 0)),
+            46,
+            82
+          );
           bestReason =
-            empDelta >= 1.5
-              ? `+${empDelta.toFixed(1)}% GMS counter vs ${enemyHero.name} · ${COMP5_SHORT[compFit.bestStyle]}`
-              : staticCounter > 0
-                ? `Direct counter vs ${enemyHero.name} · MPI ${Math.round(mpi)}`
-                : `Strongest ${lane} answer vs ${enemyHero.name} · MPI ${Math.round(mpi)}`;
+            readiness && readiness.confidence >= 4
+              ? `${readiness.badgeText} · counters ${enemyHero.name}`
+              : empDelta >= 1.5
+                ? `+${empDelta.toFixed(1)}% GMS counter vs ${enemyHero.name} · ${COMP5_SHORT[compFit.bestStyle]}`
+                : staticCounter > 0
+                  ? `Direct counter vs ${enemyHero.name} · MPI ${Math.round(mpi)}`
+                  : `Strongest ${lane} answer vs ${enemyHero.name} · MPI ${Math.round(mpi)}`;
         }
       } else {
-        // Blind Pick Window: favor high blind-safety, multi-lane Flex Disguise, and Comp-Counter fit!
         const blindSafety = cand.blindPickScore ?? (isFlex ? 80 : 66);
         const flexLift = isFlex ? 12 : 0;
-        const score = blindSafety * 0.65 + mpi * 0.55 + flexLift + compFit.score * 0.22;
+        const score =
+          blindSafety * 0.62 +
+          mpi * 0.52 +
+          flexLift +
+          compFit.score * 0.22 +
+          readinessLift -
+          expectedRisk * 1.1;
+
         if (score > bestHeroEdge) {
           bestHeroEdge = score;
           bestHero = cand;
-          bestWinProb = clampVal(Math.round(50 + (mpi - 58) * 0.22 + (isFlex ? 3 : 0)), 48, 66);
-          bestReason = isFlex
-            ? `Flex Disguise (${cand.lanes.slice(0, 2).join('/')}) · hides lane · MPI ${Math.round(mpi)}`
-            : `Blind-safe anchor (${blindSafety} safe) · MPI ${Math.round(mpi)}`;
+          bestReadiness = readiness;
+          bestPredictedRisk = Math.round(expectedRisk);
+          bestThreatNote = topThreatName ? `Predicted enemy threat: ${topThreatName}` : null;
+          bestWinProb = clampVal(
+            Math.round(50 + (mpi - 58) * 0.2 + (isFlex ? 3 : 0) + (readiness ? readiness.scoreDelta * 0.32 : 0) - expectedRisk * 0.5),
+            45,
+            72
+          );
+          bestReason =
+            readiness && readiness.confidence >= 4
+              ? `${readiness.badgeText} · ${isFlex ? 'Flex' : 'Blind-Safe'}`
+              : isFlex
+                ? `Flex Disguise (${cand.lanes.slice(0, 2).join('/')}) · hides lane · MPI ${Math.round(mpi)}`
+                : `Blind-safe anchor (${blindSafety} safe) · MPI ${Math.round(mpi)}`;
         }
       }
     }
 
-    // Compute exact terms of PickNow(L)
-    const rOpp = enemyHero ? 38 : 0;
+    // Compute exact terms of PickNow(L) (probabilistically weighted by enemyLaneProbPct!)
+    const rOpp = enemyHero ? Math.round(38 * (enemyLaneProbPct / 100)) : 0;
     const vCounter = enemyHero
-      ? 0
+      ? Math.round(BLIND_VULN_PENALTY[lane] * Math.max(0, (100 - enemyLaneProbPct) / 100) * 0.5)
       : Math.round(BLIND_VULN_PENALTY[lane] * (isLatePhase ? 0.45 : 1.0));
     const pScarcity = topPoolCount <= 2 ? 22 : topPoolCount <= 4 ? 14 : topPoolCount <= 6 ? 6 : 0;
     const sBlind = enemyHero
-      ? clampVal(Math.round((bestWinProb - 52) * 0.9), 0, 18)
+      ? clampVal(Math.round((bestWinProb - 52) * 0.85), 0, 18)
       : bestHero && (bestHero.lanes.length >= 2 || getHeroLaneCompatibility(bestHero, lane, bracket).isTournamentFlex)
         ? 11
         : 4;
+    const rosterBonus = bestReadiness ? clampVal(Math.round(bestReadiness.scoreDelta * 0.4), -5, 8) : 0;
     let cComp = 0;
     if ((lane === 'Roam' || lane === 'EXP') && (missingFrontline || missingEngage)) cComp += 7;
     if (lane === 'Roam' && missingPeel && enemyCompPrediction.counterComps.includes('protect')) cComp += 8;
     if (lane === 'Mid' && yourLockedCount <= 2) cComp += 6;
 
     const pickNowScore = clampVal(
-      Math.round(42 + rOpp + sBlind + pScarcity + cComp - vCounter),
+      Math.round(42 + rOpp + sBlind + pScarcity + cComp + rosterBonus - vCounter - bestPredictedRisk),
       12,
       99
     );
 
-    // Status verdict
     let status: LaneTimingRecommendation['status'];
     let verdictText: string;
-    if (enemyHero) {
+    if (enemyHero && enemyLaneProbPct >= 50) {
       status = 'PICK_NOW_COUNTER';
-      verdictText = `PICK NOW — Enemy showed ${enemyHero.name}! Guaranteed ${bestWinProb}% lane counter open.`;
+      verdictText =
+        enemyLaneProbPct >= 80
+          ? `PICK NOW — Enemy predicted ${enemyHero.name} (${enemyLaneProbPct}%)! ${bestWinProb}% lane counter open.`
+          : `COUNTER WINDOW — Enemy ${enemyHero.name} likely ${lane} (${enemyLaneProbPct}%, watch flex)! ${bestWinProb}% edge.`;
     } else if (pScarcity >= 14) {
       status = 'PICK_NOW_SAFE';
       verdictText = `PICK NOW (Anti-Pinch) — Only ${topPoolCount} top-tier ${lane} heroes left before enemy bans choke it.`;
     } else if (vCounter >= 18) {
       status = 'WAIT_FOR_ENEMY';
-      verdictText = `WAIT FOR ENEMY ${lane.toUpperCase()} — High blind counter risk (-${vCounter}). Hold for Phase 2 / R4–R5 unless flexing!`;
+      verdictText = `WAIT FOR ENEMY ${lane.toUpperCase()} — High blind risk (-${vCounter}). Hold until enemy commits or flex-bait!`;
     } else if (bestHero && (bestHero.lanes.length >= 2 || getHeroLaneCompatibility(bestHero, lane, bracket).isTournamentFlex)) {
       status = 'FLEX_BAIT';
       verdictText = `SAFE FLEX OPEN — Lock ${bestHero.name} to anchor core & disguise lanes.`;
@@ -1129,11 +1407,13 @@ function computeLaneTimingPlan(params: {
     }
 
     const parts: string[] = [];
-    if (rOpp > 0) parts.push(`+${rOpp} Enemy ${lane} Revealed`);
+    if (rOpp > 0) parts.push(`+${rOpp} Enemy ${lane} (${enemyLaneProbPct}% prob)`);
     if (sBlind > 0) parts.push(enemyHero ? `+${sBlind} Counter Edge` : `+${sBlind} Flex/Blind Safe`);
-    if (pScarcity > 0) parts.push(`+${pScarcity} Pool Pinch (${topPoolCount} left)`);
-    if (cComp > 0) parts.push(`+${cComp} Comp/Box Need`);
+    if (rosterBonus !== 0) parts.push(`${rosterBonus > 0 ? '+' : ''}${rosterBonus} Player Ready`);
+    if (pScarcity > 0) parts.push(`+${pScarcity} Pool Pinch`);
+    if (cComp > 0) parts.push(`+${cComp} Comp Need`);
     if (vCounter > 0) parts.push(`-${vCounter} Blind Risk`);
+    if (bestPredictedRisk > 0) parts.push(`-${bestPredictedRisk} Predicted Counter Risk`);
 
     return {
       lane,
@@ -1141,18 +1421,20 @@ function computeLaneTimingPlan(params: {
       pickNowScore,
       enemyRevealedHero: enemyHero?.name ?? null,
       enemyRevealedHeroId: enemyHero?.id ?? null,
+      enemyLaneProbPct,
       poolScarcityCount: topPoolCount,
       blindVulnerability: BLIND_VULN_LABEL[lane],
       predictedWinProbIfPickedNow: bestWinProb,
       topHeroSuggestion: bestHero
         ? { heroId: bestHero.id, heroName: bestHero.name, reason: bestReason }
         : null,
+      playerReadiness: bestReadiness,
+      predictedThreatNote: bestThreatNote,
       formulaBreakdown: parts.join(' · ') || 'Balanced Priority',
       verdictText,
     };
   });
 
-  // Sort: open lanes by highest PickNow score first, already-locked lanes last
   return results.sort((a, b) => {
     if (a.status === 'LOCKED' && b.status !== 'LOCKED') return 1;
     if (b.status === 'LOCKED' && a.status !== 'LOCKED') return -1;
@@ -1178,6 +1460,7 @@ export function evaluateProDraftFramework(params: {
   blueBans?: (string | null)[];
   redBans?: (string | null)[];
   activeTarget?: ActiveTarget;
+  teamRoster?: TournamentTeamRoster | null;
 }): ProDraftFrameworkAnalysis {
   const {
     blueSlots,
@@ -1188,6 +1471,7 @@ export function evaluateProDraftFramework(params: {
     blueBans = [],
     redBans = [],
     activeTarget = null,
+    teamRoster = null,
   } = params;
 
   const blue = buildTeamBlueprint({
@@ -1328,6 +1612,18 @@ export function evaluateProDraftFramework(params: {
     redPicksCount: redCount,
   });
 
+  const enemyPositionForecasts = forecastEnemyPositions(enemySlots, heroMap, bracket);
+
+  const predictedNextEnemyPicks = forecastNextEnemyPicks({
+    enemySlots,
+    yourSlots,
+    allTakenIds,
+    heroMap,
+    bracket,
+    enemyCompPrediction,
+    enemyPositionForecasts,
+  });
+
   const laneTimingPlan = computeLaneTimingPlan({
     userSide,
     yourSlots,
@@ -1337,6 +1633,9 @@ export function evaluateProDraftFramework(params: {
     bracket,
     enemyCompPrediction,
     yourBlueprint,
+    enemyPositionForecasts,
+    predictedNextEnemyPicks,
+    teamRoster,
   });
 
   // Live B1–R5 Phase-Specific Pro Coach Guidance
@@ -1388,6 +1687,8 @@ export function evaluateProDraftFramework(params: {
     activeSlotRule,
     allSlotRules,
     laneTimingPlan,
+    enemyPositionForecasts,
+    predictedNextEnemyPicks,
     phaseCoachStep,
     phaseCoachAdvice,
     recommendedCounterStyle,

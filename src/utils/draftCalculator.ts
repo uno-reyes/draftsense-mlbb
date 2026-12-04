@@ -15,8 +15,10 @@ import type {
   TeamSide,
   TeamWarning,
   Tier,
+  TournamentTeamRoster,
 } from '../types/draft';
 import { getPersonalMasteryModifier } from './playerProfile';
+import { computePlayerHeroReadiness } from './teamRoster';
 import {
   detectTeamSkillCombos,
   evaluateDraftCombatAndScenarios,
@@ -740,6 +742,7 @@ export function calculateDraftAnalysis(
     blueBans?: (string | null)[];
     redBans?: (string | null)[];
     activeTarget?: ActiveTarget;
+    teamRoster?: TournamentTeamRoster | null;
   }
 ): DraftAnalysisResult {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
@@ -824,6 +827,7 @@ export function calculateDraftAnalysis(
     blueBans: options?.blueBans ?? [],
     redBans: options?.redBans ?? [],
     activeTarget: options?.activeTarget ?? null,
+    teamRoster: options?.teamRoster ?? null,
   });
 
   // Compute weighted component deltas (Blue - Red)
@@ -944,7 +948,8 @@ export function getTopRecommendations(
   heroes: Hero[],
   bracket: RankBracket,
   limit = 5,
-  playerProfile?: PlayerProfile | null
+  playerProfile?: PlayerProfile | null,
+  teamRoster?: TournamentTeamRoster | null
 ): PickRecommendation[] {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
 
@@ -1160,6 +1165,8 @@ export function getTopRecommendations(
     }
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
+    const teamReadiness = computePlayerHeroReadiness(teamRoster, targetLane, candidate.id);
+    const teamReadinessDelta = teamReadiness ? Math.round(teamReadiness.scoreDelta * 0.65) : 0;
     // Preserve authentic off-meta & sleeper surgical counter-drafting! (e.g. Diggie/Lolita/Phoveus/Baxia/Esmeralda)
     const metaSig = candidate.stats[bracket].metaSignal;
     const isSurgicalOffMetaCounter =
@@ -1196,6 +1203,7 @@ export function getTopRecommendations(
           surgicalCounterLift +
           compCounterLift +
           mastery.scoreDelta +
+          teamReadinessDelta +
           laneFitAdjustment -
           trapPenalty
       ),
@@ -1207,7 +1215,9 @@ export function getTopRecommendations(
       empMatches > 0 ? Number((empWrSum / empMatches).toFixed(1)) : undefined;
 
     const reasons: string[] = [];
-    if (mastery.badgeText) {
+    if (teamReadiness) {
+      reasons.push(teamReadiness.badgeText);
+    } else if (mastery.badgeText) {
       reasons.push(mastery.badgeText);
     }
     if (isSurgicalOffMetaCounter && candidate.stats[bracket].tier === 'B') {

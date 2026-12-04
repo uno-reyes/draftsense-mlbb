@@ -7,13 +7,16 @@ import {
   Compass,
   Crosshair,
   Eye,
+  Flame,
   Hourglass,
   Layers,
+  Radar,
   Shield,
   Sparkles,
   Swords,
   Target,
   Triangle,
+  Users,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -29,6 +32,8 @@ import { COMP5_BEATS, COMP5_IDS, COMP5_SHORT } from '../utils/proDraftFrameworks
 interface ProDraftWarRoomProps {
   framework: ProDraftFrameworkAnalysis;
   onChangeUserSide?: (side: TeamSide) => void;
+  teamRosterHeroCount?: number;
+  onOpenTeamRoster?: () => void;
 }
 
 const CATEGORY_STYLE: Record<ProPickCategory, string> = {
@@ -255,10 +260,20 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint; isUserSide: boolean 
 export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
   framework,
   onChangeUserSide,
+  teamRosterHeroCount = 0,
+  onOpenTeamRoster,
 }) => {
   const [selectedSlotCode, setSelectedSlotCode] = useState<string | null>(null);
-  const { enemyCompPrediction, compMatrix, laneTimingPlan, allSlotRules, activeSlotRule, userSide } =
-    framework;
+  const {
+    enemyCompPrediction,
+    compMatrix,
+    laneTimingPlan,
+    enemyPositionForecasts,
+    predictedNextEnemyPicks,
+    allSlotRules,
+    activeSlotRule,
+    userSide,
+  } = framework;
 
   const displayedSlotRule =
     (selectedSlotCode ? allSlotRules.find((r) => r.code === selectedSlotCode) : null) ??
@@ -291,6 +306,23 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenTeamRoster && (
+            <button
+              type="button"
+              onClick={onOpenTeamRoster}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer ${
+                teamRosterHeroCount > 0
+                  ? 'bg-[#F5B700]/20 text-[#F5B700] border-[#F5B700]/50 hover:bg-[#F5B700]/30'
+                  : 'bg-[#0A0E17] text-slate-300 border-slate-700 hover:text-[#F5B700]'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>
+                {teamRosterHeroCount > 0 ? `5P Team Sheet (${teamRosterHeroCount})` : 'Drop 5P Team Info'}
+              </span>
+            </button>
+          )}
+
           {onChangeUserSide && (
             <div
               className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
@@ -505,6 +537,86 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
         </div>
       </div>
 
+      {/* ROW 1.5: Probabilistic Enemy Position & Next-Pick Radar (Unknown Enemy Pick Forecaster) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {/* Predicted Enemy Positions (for already-picked enemy heroes) */}
+        <div className="rounded-xl bg-[#0D1320] border border-slate-800 p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-amber-300">
+              <Eye className="w-3.5 h-3.5" />
+              Enemy Pick Position Forecast (Locked Picks)
+            </div>
+            <span className="text-[9.5px] text-slate-400 font-mono-num">
+              Probabilistic · Flex-Aware
+            </span>
+          </div>
+          {enemyPositionForecasts.length === 0 ? (
+            <p className="text-[11px] text-slate-400">
+              No enemy picks locked yet — once enemy picks appear, their probable lane &amp; flex swap % will display here.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {enemyPositionForecasts.map((f) => (
+                <div
+                  key={`epos-${f.heroId}`}
+                  className="rounded-lg bg-[#0A0E17] border border-slate-800 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px]"
+                >
+                  <span className="font-bold text-white truncate">{f.heroName}</span>
+                  <div className="text-right font-mono-num shrink-0">
+                    <span className="text-amber-300 font-bold">
+                      {f.predictedLane} {f.laneConfidencePct}%
+                    </span>
+                    {f.altLane && (
+                      <span className="text-[9.5px] text-slate-400 block">
+                        or {f.altLane} {f.altConfidencePct}%
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Predicted Enemy Next Picks (for unrevealed enemy slots!) */}
+        <div className="rounded-xl bg-[#0D1320] border border-[#FF2A5F]/30 p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#FF2A5F]">
+              <Radar className="w-3.5 h-3.5" />
+              Predicted Next Enemy Picks (Unrevealed Slots)
+            </div>
+            <span className="text-[9.5px] text-slate-400 font-mono-num">
+              Open Lanes + Comp + Counters
+            </span>
+          </div>
+          {predictedNextEnemyPicks.length === 0 ? (
+            <p className="text-[11px] text-slate-400">
+              All 5 enemy heroes are already revealed — zero hidden pick uncertainty remaining.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {predictedNextEnemyPicks.map((p) => (
+                <div
+                  key={`nexte-${p.heroId}`}
+                  title={p.reason}
+                  className="rounded-lg bg-[#0A0E17] border border-slate-800 px-2 py-1.5 text-[10px]"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-bold text-white truncate">{p.heroName}</span>
+                    <span className="font-mono-num font-bold text-[#FF2A5F] shrink-0">
+                      {p.probabilityPct}%
+                    </span>
+                  </div>
+                  <div className="text-[9.5px] text-slate-400 truncate mt-0.5">
+                    {p.predictedLane} · {p.reason}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* ROW 2: Guaranteed Lane-Win Pick-Order Formula (When to PICK NOW vs WAIT FOR ENEMY) */}
       <div className="rounded-xl bg-[#0D1320] border border-[#00E5FF]/35 p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -560,6 +672,17 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
                       <span className="ml-1 font-mono-num text-emerald-300 font-bold">
                         {item.predictedWinProbIfPickedNow}%
                       </span>
+                    </div>
+                  )}
+                  {item.playerReadiness && (
+                    <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F5B700]/15 border border-[#F5B700]/40 text-[9.5px] font-bold text-[#F5B700]">
+                      <Flame className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">{item.playerReadiness.badgeText}</span>
+                    </div>
+                  )}
+                  {item.predictedThreatNote && item.status !== 'LOCKED' && (
+                    <div className="text-[9.5px] text-rose-300/90 leading-tight">
+                      ⚠ {item.predictedThreatNote}
                     </div>
                   )}
                   <div className="text-[9.5px] font-mono-num text-slate-400 leading-tight">

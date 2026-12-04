@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Crosshair, Radio, Shield, Trophy } from 'lucide-react';
+import { CheckCircle2, Crosshair, Radio, Shield, Trophy, Users } from 'lucide-react';
 import type {
   ActiveTarget,
   DraftSequenceMode,
@@ -17,6 +17,8 @@ interface DraftPhaseBannerProps {
   onChangeSequenceMode: (mode: DraftSequenceMode) => void;
   userSide: TeamSide;
   onChangeUserSide: (side: TeamSide) => void;
+  teamRosterHeroCount?: number;
+  onOpenTeamRoster?: () => void;
   completedSteps: number;
   totalSteps: number;
   blueSlots: DraftSlot[];
@@ -37,6 +39,8 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
   onChangeSequenceMode,
   userSide,
   onChangeUserSide,
+  teamRosterHeroCount = 0,
+  onOpenTeamRoster,
   completedSteps,
   totalSteps,
   blueSlots,
@@ -125,6 +129,28 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 ml-auto">
+          {/* Tournament 5-Player Team Info Drop Button */}
+          {onOpenTeamRoster && (
+            <button
+              type="button"
+              onClick={onOpenTeamRoster}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                teamRosterHeroCount > 0
+                  ? 'bg-[#F5B700]/20 text-[#F5B700] border-[#F5B700]/50 hover:bg-[#F5B700]/30'
+                  : 'bg-[#0A0E17] text-slate-300 border-slate-700 hover:text-[#F5B700] hover:border-[#F5B700]/45'
+              }`}
+              title="Drop in your full 5-player tournament roster (best picks, WR%, Pick%, Games & Match-Day Confidence 1-5)"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Team Info Drop</span>
+              {teamRosterHeroCount > 0 && (
+                <span className="px-1 py-0.2 rounded bg-[#F5B700]/25 font-mono-num text-[10px]">
+                  {teamRosterHeroCount}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Your Side Toggle: Blue Side (First Pick) vs Red Side (Second Pick / Counter) */}
           <div
             className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
