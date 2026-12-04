@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Compass,
+  Crosshair,
   Eye,
+  Hourglass,
   Layers,
   Shield,
   Sparkles,
@@ -14,14 +17,18 @@ import {
   XCircle,
 } from 'lucide-react';
 import type {
+  CompArchetype5Id,
+  LaneTimingRecommendation,
   ProDraftFrameworkAnalysis,
   ProPickCategory,
-  StrategyTriangleId,
   TeamProBlueprint,
+  TeamSide,
 } from '../types/draft';
+import { COMP5_BEATS, COMP5_IDS, COMP5_SHORT } from '../utils/proDraftFrameworks';
 
 interface ProDraftWarRoomProps {
   framework: ProDraftFrameworkAnalysis;
+  onChangeUserSide?: (side: TeamSide) => void;
 }
 
 const CATEGORY_STYLE: Record<ProPickCategory, string> = {
@@ -32,27 +39,72 @@ const CATEGORY_STYLE: Record<ProPickCategory, string> = {
   'Deny / Secure': 'bg-[#FF2A5F]/18 text-rose-200 border-[#FF2A5F]/50',
 };
 
-const TRIANGLE_SHORT: Record<StrategyTriangleId, string> = {
-  group_up: 'Group Up',
-  pick_off: 'Pick Off',
-  split_push: 'Split Push',
+const COMP5_COLOR: Record<CompArchetype5Id, string> = {
+  poke: 'text-sky-300',
+  engage: 'text-[#FF2A5F]',
+  split: 'text-emerald-300',
+  catch: 'text-amber-300',
+  protect: 'text-violet-300',
 };
 
-const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint }> = ({ team }) => {
+const COMP5_BAR: Record<CompArchetype5Id, string> = {
+  poke: 'bg-sky-400',
+  engage: 'bg-[#FF2A5F]',
+  split: 'bg-emerald-400',
+  catch: 'bg-amber-400',
+  protect: 'bg-violet-400',
+};
+
+const LANE_STATUS_STYLE: Record<
+  LaneTimingRecommendation['status'],
+  { label: string; badge: string; border: string }
+> = {
+  PICK_NOW_COUNTER: {
+    label: 'PICK NOW · COUNTER',
+    badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50',
+    border: 'border-emerald-500/45 bg-emerald-500/[0.06]',
+  },
+  PICK_NOW_SAFE: {
+    label: 'PICK NOW · SAFE',
+    badge: 'bg-[#00E5FF]/18 text-[#00E5FF] border-[#00E5FF]/45',
+    border: 'border-[#00E5FF]/35 bg-[#00E5FF]/[0.05]',
+  },
+  FLEX_BAIT: {
+    label: 'SAFE FLEX BAIT',
+    badge: 'bg-violet-500/20 text-violet-200 border-violet-400/50',
+    border: 'border-violet-400/35 bg-violet-500/[0.05]',
+  },
+  WAIT_FOR_ENEMY: {
+    label: 'WAIT FOR ENEMY',
+    badge: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+    border: 'border-amber-500/35 bg-amber-500/[0.05]',
+  },
+  LOCKED: {
+    label: 'LOCKED',
+    badge: 'bg-slate-800 text-slate-400 border-slate-700',
+    border: 'border-slate-800 bg-[#0B111E]/60 opacity-75',
+  },
+};
+
+const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint; isUserSide: boolean }> = ({
+  team,
+  isUserSide,
+}) => {
   const isBlue = team.side === 'blue';
   const accentText = isBlue ? 'text-[#00E5FF]' : 'text-[#FF2A5F]';
   const accentBorder = isBlue ? 'border-[#00E5FF]/35' : 'border-[#FF2A5F]/35';
 
   return (
     <div className={`rounded-xl bg-[#0B111E] border ${accentBorder} p-3.5 space-y-3`}>
-      {/* Header: Pattern + Flex Disguise */}
+      {/* Header: Comp5 + Flex Disguise */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
         <div>
           <div className={`text-[10px] font-mono-num font-bold uppercase tracking-widest ${accentText}`}>
-            {isBlue ? 'Blue Side Blueprint' : 'Red Side Blueprint'}
+            {isBlue ? 'Blue Side (1st Pick)' : 'Red Side (2nd Pick)'}
+            {isUserSide ? ' · YOUR TEAM' : ' · ENEMY'}
           </div>
           <div className="font-display font-bold text-base text-white leading-tight mt-0.5">
-            {team.draftPatternLabel}
+            {team.comp5Label}
           </div>
         </div>
 
@@ -62,7 +114,7 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint }> = ({ team }) => {
             title="How effectively this team disguises lane assignments during early picks using multi-lane & MPL flexes"
           >
             <Eye className="w-3 h-3" />
-            Flex Disguise {team.flexDisguiseScore}%
+            Flex {team.flexDisguiseScore}%
           </span>
           <span className="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-mono-num font-bold text-slate-200">
             {team.checklistPassedCount}/5 Boxes
@@ -70,15 +122,15 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint }> = ({ team }) => {
         </div>
       </div>
 
-      {/* Lav's 3-Corner Triangle Affinity Bars */}
-      <div className="grid grid-cols-3 gap-1.5">
-        {(['group_up', 'pick_off', 'split_push'] as StrategyTriangleId[]).map((id) => {
-          const val = team.triangleScores[id];
-          const isPrimary = team.primaryTriangle === id && team.classifiedPicks.length > 0;
+      {/* Lav's 5-Comp Affinity Bars (Poke | Engage | Split | Catch | Protect) */}
+      <div className="grid grid-cols-5 gap-1">
+        {COMP5_IDS.map((cid) => {
+          const val = team.comp5Scores[cid];
+          const isPrimary = team.primaryComp5 === cid && team.classifiedPicks.length > 0;
           return (
             <div
-              key={`${team.side}-${id}`}
-              className={`rounded-lg px-2 py-1.5 border ${
+              key={`${team.side}-c5-${cid}`}
+              className={`rounded-lg px-1.5 py-1.5 border ${
                 isPrimary
                   ? isBlue
                     ? 'bg-[#00E5FF]/12 border-[#00E5FF]/50'
@@ -86,26 +138,23 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint }> = ({ team }) => {
                   : 'bg-[#0F1626] border-slate-800'
               }`}
             >
-              <div className="flex items-center justify-between text-[9.5px] font-bold">
+              <div className="flex items-center justify-between text-[9px] font-bold">
                 <span className={isPrimary ? 'text-white' : 'text-slate-400'}>
-                  {TRIANGLE_SHORT[id]}
+                  {COMP5_SHORT[cid]}
                 </span>
-                <span className={`font-mono-num ${isPrimary ? accentText : 'text-slate-400'}`}>
+                <span className={`font-mono-num ${isPrimary ? COMP5_COLOR[cid] : 'text-slate-400'}`}>
                   {val}
                 </span>
               </div>
               <div className="h-1 rounded-full bg-slate-800 overflow-hidden mt-1">
-                <div
-                  className={isBlue ? 'h-full bg-[#00E5FF]' : 'h-full bg-[#FF2A5F]'}
-                  style={{ width: `${val}%` }}
-                />
+                <div className={`h-full ${COMP5_BAR[cid]}`} style={{ width: `${val}%` }} />
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Monkeyplay Win-Condition Clock */}
+      {/* Win-Condition Clock */}
       <div className="rounded-lg bg-[#0F1626] border border-slate-800 px-2.5 py-1.5 flex items-start gap-2 text-[11px]">
         <Clock className="w-3.5 h-3.5 text-[#F5B700] shrink-0 mt-0.5" />
         <div className="text-slate-200 leading-snug">
@@ -114,7 +163,7 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint }> = ({ team }) => {
         </div>
       </div>
 
-      {/* Identity Contradiction Warning (Monkeyplay & Lav Draft Trap Guard) */}
+      {/* Identity Contradiction Warning */}
       {team.contradictionWarning && (
         <div className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/45 px-2.5 py-1.5 flex items-start gap-2 text-[11px] text-rose-100">
           <AlertTriangle className="w-3.5 h-3.5 text-[#FF2A5F] shrink-0 mt-0.5" />
@@ -122,10 +171,10 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint }> = ({ team }) => {
         </div>
       )}
 
-      {/* Draft Coach's 5-Box Pro Composition Checklist */}
+      {/* 5-Box Pro Composition Checklist */}
       <div className="space-y-1.5">
         <div className="text-[9.5px] font-bold uppercase tracking-widest text-slate-400">
-          Draft Coach 5-Box Checklist
+          5-Box Pro Composition Checklist
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {team.checklist.map((box) => (
@@ -152,7 +201,7 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint }> = ({ team }) => {
         </div>
       </div>
 
-      {/* Lav's 5 Pro Pick Categories + All-Lane Compatibility % */}
+      {/* Pick Role Classifications + Lane Fit % */}
       {team.classifiedPicks.length > 0 && (
         <div className="space-y-1.5 pt-1 border-t border-slate-800/70">
           <div className="text-[9.5px] font-bold uppercase tracking-widest text-slate-400">
@@ -203,138 +252,435 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint }> = ({ team }) => {
   );
 };
 
-export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({ framework }) => {
+export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
+  framework,
+  onChangeUserSide,
+}) => {
+  const [selectedSlotCode, setSelectedSlotCode] = useState<string | null>(null);
+  const { enemyCompPrediction, compMatrix, laneTimingPlan, allSlotRules, activeSlotRule, userSide } =
+    framework;
+
+  const displayedSlotRule =
+    (selectedSlotCode ? allSlotRules.find((r) => r.code === selectedSlotCode) : null) ??
+    activeSlotRule;
+
   return (
     <section
       className="hud-panel rounded-xl p-4 sm:p-5 border border-violet-500/35 space-y-4"
-      aria-label="MPL Pro Draft Blueprint & Strategy Triangle"
+      aria-label="MPL Tournament Draft War Room — 5-Comp Matrix, Enemy Predictor & Lane Timing Formula"
     >
-      {/* Top Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+      {/* Top Banner + Blue (1st Pick) vs Red (2nd Pick) Side Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-800">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-violet-500/18 border border-violet-400/45 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-violet-500/18 border border-violet-400/45 flex items-center justify-center shrink-0">
             <Triangle className="w-4 h-4 text-violet-300" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-base sm:text-lg font-bold uppercase tracking-wider text-white">
-                Pro Draft War Room — MPL Strategy Triangle &amp; Info Warfare
+                MPL Tournament Draft War Room — Lav 5-Comp Blueprint
               </h2>
               <span className="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/40 text-[9.5px] font-mono-num font-bold uppercase text-violet-200">
-                Lav · Monkeyplay · Draft Coach Blueprint
+                Poke · Engage · Split · Catch · Protect
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Live rock-paper-scissors macro triangle (Group Up &gt; Split Push &gt; Pick Off &gt; Group Up), 4 pro draft patterns, 5-box audit, and B1–R5 confession tracking.
+              Live Enemy Comp Predictor (Picks + Ban Confessions), 5-Comp Counter Matrix, B1–R5 Slot Rules &amp; Guaranteed Lane-Win Pick-Order Formula.
             </p>
           </div>
         </div>
 
-        <span
-          className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono-num font-bold border ${
-            framework.triangleWinner === 'blue'
-              ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50'
-              : framework.triangleWinner === 'red'
-                ? 'bg-[#FF2A5F]/15 text-[#FF2A5F] border-[#FF2A5F]/50'
-                : 'bg-slate-800 text-slate-200 border-slate-700'
-          }`}
-        >
-          {framework.triangleWinner === 'blue'
-            ? `BLUE TRIANGLE EDGE (+${framework.triangleEdgePts.toFixed(1)})`
-            : framework.triangleWinner === 'red'
-              ? `RED TRIANGLE EDGE (${framework.triangleEdgePts.toFixed(1)})`
-              : 'EVEN MACRO TRIANGLE'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {onChangeUserSide && (
+            <div
+              className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
+              role="group"
+              aria-label="War Room Side Perspective"
+            >
+              <button
+                type="button"
+                onClick={() => onChangeUserSide('blue')}
+                className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
+                  userSide === 'blue'
+                    ? 'bg-[#00E5FF]/22 text-[#00E5FF] border border-[#00E5FF]/50'
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                You: Blue (1st Pick)
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeUserSide('red')}
+                className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
+                  userSide === 'red'
+                    ? 'bg-[#FF2A5F]/22 text-[#FF2A5F] border border-[#FF2A5F]/50'
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                You: Red (2nd Pick)
+              </button>
+            </div>
+          )}
+
+          <span
+            className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono-num font-bold border ${
+              compMatrix.winner === 'blue'
+                ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50'
+                : compMatrix.winner === 'red'
+                  ? 'bg-[#FF2A5F]/15 text-[#FF2A5F] border-[#FF2A5F]/50'
+                  : 'bg-slate-800 text-slate-200 border-slate-700'
+            }`}
+          >
+            {compMatrix.winner === 'blue'
+              ? `BLUE COMP EDGE (+${compMatrix.edgePts.toFixed(1)})`
+              : compMatrix.winner === 'red'
+                ? `RED COMP EDGE (${compMatrix.edgePts.toFixed(1)})`
+                : 'EVEN COMP MATRIX'}
+          </span>
+        </div>
       </div>
 
-      {/* Strategy Triangle Matchup + B1–R5 Phase Coach + Strategic Ban Tip */}
+      {/* ROW 1: Live Enemy Comp Predictor (Picks + Bans) & Lav's 5-Comp Counter Matrix */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {/* Live Enemy Comp Predictor */}
+        <div className="rounded-xl bg-[#0D1320] border border-[#FF2A5F]/35 p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#FF2A5F]">
+              <Crosshair className="w-3.5 h-3.5" />
+              Enemy Comp Predictor ({enemyCompPrediction.enemySide === 'red' ? 'Red' : 'Blue'} Intent)
+            </div>
+            <span className="px-2 py-0.5 rounded bg-[#FF2A5F]/15 border border-[#FF2A5F]/40 text-[10px] font-mono-num font-bold text-rose-200">
+              {COMP5_SHORT[enemyCompPrediction.predictedComp]} · {enemyCompPrediction.confidencePct}% Conf
+            </span>
+          </div>
+
+          {/* 5 Comp Probability Bars */}
+          <div className="grid grid-cols-5 gap-1.5">
+            {COMP5_IDS.map((cid) => {
+              const pct = enemyCompPrediction.probabilities[cid];
+              const isTop = enemyCompPrediction.predictedComp === cid;
+              return (
+                <div
+                  key={`pred-${cid}`}
+                  className={`rounded-lg px-2 py-1.5 border ${
+                    isTop
+                      ? 'bg-[#FF2A5F]/14 border-[#FF2A5F]/55'
+                      : 'bg-[#0A0E17] border-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[9.5px] font-bold">
+                    <span className={isTop ? 'text-white' : 'text-slate-400'}>
+                      {COMP5_SHORT[cid]}
+                    </span>
+                    <span className={`font-mono-num ${isTop ? 'text-[#FF2A5F]' : 'text-slate-400'}`}>
+                      {pct}%
+                    </span>
+                  </div>
+                  <div className="h-1 rounded-full bg-slate-800 overflow-hidden mt-1">
+                    <div className={`h-full ${COMP5_BAR[cid]}`} style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Counter Pivot Headline */}
+          <div className="rounded-lg bg-emerald-500/[0.08] border border-emerald-500/35 px-2.5 py-2 text-[11px] text-emerald-100">
+            <span className="font-bold text-emerald-300">Counter Strategy: </span>
+            {enemyCompPrediction.counterHeadline}
+          </div>
+
+          {/* Pick & Ban Confession Clues */}
+          {enemyCompPrediction.clues.length > 0 && (
+            <div className="space-y-1">
+              <div className="text-[9.5px] font-bold uppercase tracking-widest text-slate-400">
+                Detected Pick &amp; Ban Confessions
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {enemyCompPrediction.clues.map((clue, idx) => (
+                  <span
+                    key={`clue-${idx}`}
+                    className="px-2 py-0.5 rounded bg-[#0A0E17] border border-slate-800 text-[10px] text-slate-300"
+                  >
+                    {clue}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Top Available Counter-Comp Heroes */}
+          {enemyCompPrediction.recommendedCounterHeroes.length > 0 && (
+            <div className="space-y-1 pt-1 border-t border-slate-800/80">
+              <div className="text-[9.5px] font-bold uppercase tracking-widest text-slate-400">
+                Top Open Counter-Comp Picks For Your Side
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {enemyCompPrediction.recommendedCounterHeroes.map((c) => (
+                  <div
+                    key={`ctr-${c.heroId}`}
+                    className="rounded-lg bg-[#0A0E17] border border-slate-800 px-2 py-1.5 flex items-center justify-between gap-1 text-[10.5px]"
+                    title={c.reason}
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-white truncate block">{c.heroName}</span>
+                      <span className="text-[9.5px] text-slate-400">{c.lane}</span>
+                    </div>
+                    <span className={`font-mono-num text-[9.5px] font-bold shrink-0 ${COMP5_COLOR[c.compStyle]}`}>
+                      {COMP5_SHORT[c.compStyle]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Lav's 5-Comp Counter Matrix */}
+        <div className="rounded-xl bg-[#0D1320] border border-violet-500/35 p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-violet-300">
+              <Swords className="w-3.5 h-3.5" />
+              5-Comp Counter Matrix (What Counters What)
+            </div>
+            <span className="text-[10px] font-mono-num text-slate-400">
+              Each Beats 2 · Loses to 2
+            </span>
+          </div>
+
+          <div
+            className={`rounded-lg p-2.5 border text-[11px] space-y-1 ${
+              compMatrix.winner === 'blue'
+                ? 'bg-[#00E5FF]/[0.07] border-[#00E5FF]/40'
+                : compMatrix.winner === 'red'
+                  ? 'bg-[#FF2A5F]/[0.07] border-[#FF2A5F]/40'
+                  : 'bg-[#0A0E17] border-slate-800'
+            }`}
+          >
+            <div className="font-display font-bold text-sm text-white">{compMatrix.headline}</div>
+            <p className="text-slate-300 leading-snug">{compMatrix.explanation}</p>
+          </div>
+
+          {/* 5-Row Counter Cheat Sheet */}
+          <div className="space-y-1">
+            {COMP5_IDS.map((cid) => {
+              const beats = COMP5_BEATS[cid];
+              const isEnemyPred = enemyCompPrediction.predictedComp === cid;
+              const isCounterRec = enemyCompPrediction.counterComps.includes(cid);
+              return (
+                <div
+                  key={`mat-${cid}`}
+                  className={`rounded-lg px-2.5 py-1.5 border flex items-center justify-between gap-2 text-[10.5px] ${
+                    isCounterRec
+                      ? 'bg-emerald-500/[0.08] border-emerald-500/40'
+                      : isEnemyPred
+                        ? 'bg-[#FF2A5F]/[0.08] border-[#FF2A5F]/40'
+                        : 'bg-[#0A0E17] border-slate-800/90'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className={`font-bold ${COMP5_COLOR[cid]}`}>{COMP5_SHORT[cid]}</span>
+                    {isCounterRec && (
+                      <span className="text-[8.5px] font-mono-num font-bold uppercase px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300">
+                        PICK THIS
+                      </span>
+                    )}
+                    {isEnemyPred && (
+                      <span className="text-[8.5px] font-mono-num font-bold uppercase px-1 py-0.2 rounded bg-[#FF2A5F]/20 text-rose-200">
+                        ENEMY
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 font-mono-num text-[10px]">
+                    <span className="text-slate-500">counters</span>
+                    <ArrowRight className="w-3 h-3 text-slate-500" />
+                    <span className={`font-bold ${COMP5_COLOR[beats[0]]}`}>{COMP5_SHORT[beats[0]]}</span>
+                    <span className="text-slate-500">&amp;</span>
+                    <span className={`font-bold ${COMP5_COLOR[beats[1]]}`}>{COMP5_SHORT[beats[1]]}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 2: Guaranteed Lane-Win Pick-Order Formula (When to PICK NOW vs WAIT FOR ENEMY) */}
+      <div className="rounded-xl bg-[#0D1320] border border-[#00E5FF]/35 p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#00E5FF]">
+              <Hourglass className="w-3.5 h-3.5" />
+              Guaranteed Lane-Win Pick-Order Formula ({userSide === 'blue' ? 'Blue' : 'Red'} Side Timing)
+            </div>
+            <p className="text-[10.5px] text-slate-400 mt-0.5 font-mono-num">
+              PickNow(L) = 42 + EnemyRevealed(+38) + Counter/FlexEdge + PoolPinch − BlindRisk(EXP -26, Gold -22, JGL -12, Mid -5, Roam -3)
+            </p>
+          </div>
+          <span className="px-2 py-0.5 rounded bg-[#00E5FF]/12 border border-[#00E5FF]/35 text-[10px] font-mono-num font-bold text-[#00E5FF]">
+            Sorted: Pick #1 First → Wait Last
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+          {laneTimingPlan.map((item, idx) => {
+            const st = LANE_STATUS_STYLE[item.status];
+            return (
+              <div
+                key={`timing-${item.lane}`}
+                className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 ${st.border}`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-display font-bold text-sm text-white">
+                      {item.status !== 'LOCKED' ? `#${idx + 1} ` : ''}
+                      {item.lane}
+                    </span>
+                    {item.status !== 'LOCKED' && (
+                      <span className="font-mono-num text-xs font-extrabold text-white">
+                        {item.pickNowScore}
+                      </span>
+                    )}
+                  </div>
+
+                  <span
+                    className={`inline-block text-[9px] font-mono-num font-bold uppercase px-1.5 py-0.5 rounded border ${st.badge}`}
+                  >
+                    {st.label}
+                  </span>
+
+                  <p className="text-[10.5px] text-slate-200 leading-snug">{item.verdictText}</p>
+                </div>
+
+                <div className="space-y-1 pt-1.5 border-t border-slate-800/80 text-[10px]">
+                  {item.topHeroSuggestion && item.status !== 'LOCKED' && (
+                    <div className="text-slate-200">
+                      <span className="text-slate-400">Best: </span>
+                      <strong className="text-white">{item.topHeroSuggestion.heroName}</strong>
+                      <span className="ml-1 font-mono-num text-emerald-300 font-bold">
+                        {item.predictedWinProbIfPickedNow}%
+                      </span>
+                    </div>
+                  )}
+                  <div className="text-[9.5px] font-mono-num text-slate-400 leading-tight">
+                    {item.formulaBreakdown}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ROW 3: Lav's B1–R5 Complete Slot-by-Slot Rulebook + Strategic Ban Advisor */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-        {/* 1. Strategy Triangle Callout */}
-        <div
-          className={`rounded-xl p-3 border space-y-1.5 ${
-            framework.triangleWinner === 'blue'
-              ? 'bg-[#00E5FF]/[0.06] border-[#00E5FF]/40'
-              : framework.triangleWinner === 'red'
-                ? 'bg-[#FF2A5F]/[0.06] border-[#FF2A5F]/40'
-                : 'bg-[#0D1320] border-slate-800'
-          }`}
-        >
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-300">
-            <Swords className="w-3.5 h-3.5" />
-            Strategy Triangle Verdict
-          </div>
-          <div className="font-display font-bold text-sm text-white leading-snug">
-            {framework.triangleHeadline}
-          </div>
-          <p className="text-[11px] text-slate-300 leading-snug">
-            {framework.triangleExplanation}
-          </p>
-          <div className="text-[10.5px] text-cyan-200 pt-1 border-t border-slate-800/80">
-            <strong className="text-[#00E5FF]">Counter Pivot: </strong>
-            {framework.recommendedCounterStyle}
-          </div>
-        </div>
-
-        {/* 2. B1-R5 Information Warfare Coach */}
-        <div className="rounded-xl p-3 bg-[#0D1320] border border-[#F5B700]/35 space-y-1.5">
-          <div className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wider text-[#F5B700]">
-            <span className="inline-flex items-center gap-1.5">
+        <div className="lg:col-span-2 rounded-xl p-3.5 bg-[#0D1320] border border-[#F5B700]/35 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#F5B700]">
               <Compass className="w-3.5 h-3.5" />
-              B1–R5 Information Warfare
+              B1–R5 Tournament Slot Rulebook (Click Any Turn)
             </span>
-            <span className="font-mono-num text-[9.5px] px-1.5 py-0.5 rounded bg-[#F5B700]/15">
-              {framework.phaseCoachStep}
+            <span
+              className={`font-mono-num text-[9.5px] font-bold px-2 py-0.5 rounded border ${
+                displayedSlotRule.isYourTurn
+                  ? 'bg-emerald-500/18 text-emerald-300 border-emerald-400/50'
+                  : 'bg-slate-800 text-slate-300 border-slate-700'
+              }`}
+            >
+              {displayedSlotRule.code} · {displayedSlotRule.isYourTurn ? 'YOUR TURN' : 'ENEMY TURN'}
             </span>
           </div>
-          <p className="text-[11px] text-slate-200 leading-relaxed">
-            {framework.phaseCoachAdvice}
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] text-slate-400">
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">
-              <Layers className="w-3 h-3 text-violet-300" />
-              Rule: Draft Archetypes, Not Random Comfort
-            </span>
+
+          {/* Clickable 11-Slot Turn Strip */}
+          <div className="flex flex-wrap gap-1">
+            {allSlotRules.map((rule) => {
+              const isSelected = displayedSlotRule.code === rule.code;
+              const isBlueSlot = rule.side === 'blue';
+              return (
+                <button
+                  key={rule.code}
+                  type="button"
+                  onClick={() =>
+                    setSelectedSlotCode(rule.code === activeSlotRule.code ? null : rule.code)
+                  }
+                  className={`px-2 py-1 rounded text-[10px] font-mono-num font-bold border transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/60'
+                      : rule.isCurrentTurn
+                        ? isBlueSlot
+                          ? 'bg-[#00E5FF]/18 text-[#00E5FF] border-[#00E5FF]/50'
+                          : 'bg-[#FF2A5F]/18 text-[#FF2A5F] border-[#FF2A5F]/50'
+                        : 'bg-[#0A0E17] text-slate-400 border-slate-800 hover:text-white'
+                  }`}
+                >
+                  {rule.code}
+                  {rule.isCurrentTurn ? ' ●' : ''}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active / Inspected Slot Rule Details */}
+          <div className="rounded-lg bg-[#0A0E17] border border-slate-800 p-2.5 space-y-1.5 text-[11px]">
+            <div className="font-display font-bold text-sm text-white">
+              {displayedSlotRule.title}
+            </div>
+            <p className="text-slate-300 leading-snug">{displayedSlotRule.objective}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[10.5px]">
+              <div className="rounded bg-emerald-500/[0.08] border border-emerald-500/30 px-2 py-1.5 text-emerald-100">
+                <strong className="text-emerald-300">DO: </strong>
+                {displayedSlotRule.doRule}
+              </div>
+              <div className="rounded bg-[#FF2A5F]/[0.08] border border-[#FF2A5F]/30 px-2 py-1.5 text-rose-100">
+                <strong className="text-[#FF2A5F]">AVOID: </strong>
+                {displayedSlotRule.avoidRule}
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* 3. Monkeyplay & Lav Strategic Ban / Bait-Ban Advisor */}
-        <div className="rounded-xl p-3 bg-[#0D1320] border border-emerald-500/35 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-            <Shield className="w-3.5 h-3.5" />
-            Strategic Counter-Ban &amp; Bait Theory
+        {/* Strategic Ban / Bait Theory */}
+        <div className="rounded-xl p-3.5 bg-[#0D1320] border border-emerald-500/35 flex flex-col justify-between gap-2">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-emerald-300">
+              <Shield className="w-3.5 h-3.5" />
+              Strategic Counter-Ban &amp; Pinch Theory
+            </div>
+            <p className="text-[11px] text-slate-200 leading-relaxed">
+              {framework.strategicBanTip}
+            </p>
           </div>
-          <p className="text-[11px] text-slate-200 leading-relaxed">
-            {framework.strategicBanTip}
-          </p>
-          <div className="flex items-center gap-1.5 pt-1 text-[10px] text-emerald-300/90">
-            <Target className="w-3 h-3 shrink-0" />
-            <span>
-              Priority: Protect your Win-Condition Clock &amp; punish enemy draft confessions.
-            </span>
+          <div className="space-y-1.5 pt-2 border-t border-slate-800/80 text-[10px]">
+            <div className="flex items-center gap-1.5 text-emerald-300/90">
+              <Target className="w-3 h-3 shrink-0" />
+              <span>Phase 1: Control OP/Flex · Phase 2: Pinch open enemy lanes &amp; block counters.</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-400">
+              <Layers className="w-3 h-3 text-violet-300 shrink-0" />
+              <span>Rule: Draft cohesive 5-Comp identities, not 5 disconnected comfort picks.</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Side-by-Side Blue vs Red Pro Draft Blueprints */}
+      {/* ROW 4: Side-by-Side Blue vs Red Pro Draft Blueprints */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        <TeamBlueprintCard team={framework.blue} />
-        <TeamBlueprintCard team={framework.red} />
+        <TeamBlueprintCard team={framework.blue} isUserSide={userSide === 'blue'} />
+        <TeamBlueprintCard team={framework.red} isUserSide={userSide === 'red'} />
       </div>
 
-      {/* Compact Macro Triangle Reference Footer */}
+      {/* Compact Macro Reference Footer */}
       <div className="rounded-lg bg-[#0A0E17]/90 border border-slate-800/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
         <span className="inline-flex items-center gap-1.5 text-slate-300 font-semibold">
           <Sparkles className="w-3.5 h-3.5 text-[#F5B700]" />
-          MPL Pro Macro Rule:
+          Lav 5-Comp Counter Rule:
         </span>
         <span className="font-mono-num">
-          <strong className="text-[#00E5FF]">Group Up</strong> &gt;{' '}
-          <strong className="text-emerald-300">Split Push</strong> &gt;{' '}
-          <strong className="text-[#FF2A5F]">Pick Off</strong> &gt;{' '}
-          <strong className="text-[#00E5FF]">Group Up</strong>
-        </span>
-        <span>
-          Synergy &amp; Win-Condition alignment beats 5 disconnected high-tier picks.
+          <strong className="text-[#FF2A5F]">Engage</strong> &gt; Poke/Split ·{' '}
+          <strong className="text-violet-300">Protect</strong> &gt; Engage/Catch ·{' '}
+          <strong className="text-sky-300">Poke</strong> &gt; Protect/Catch ·{' '}
+          <strong className="text-emerald-300">Split</strong> &gt; Poke/Protect ·{' '}
+          <strong className="text-amber-300">Catch</strong> &gt; Engage/Split
         </span>
       </div>
     </section>

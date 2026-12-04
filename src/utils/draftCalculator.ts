@@ -1,4 +1,5 @@
 import type {
+  ActiveTarget,
   DraftAnalysisResult,
   DraftSlot,
   Hero,
@@ -22,7 +23,12 @@ import {
   evaluateKitRangePairwiseEdge,
 } from './combatMechanics';
 import { getHeroLaneCompatibility } from './laneCompatibility';
-import { evaluateProDraftFramework } from './proDraftFrameworks';
+import {
+  COMP5_SHORT,
+  evaluateProDraftFramework,
+  getHeroCompCounterFit,
+  predictEnemyComp,
+} from './proDraftFrameworks';
 
 const TIER_BASE_SCORE: Record<Tier, number> = {
   SS: 94,
@@ -728,7 +734,13 @@ export function calculateDraftAnalysis(
   blueSlots: DraftSlot[],
   redSlots: DraftSlot[],
   heroes: Hero[],
-  bracket: RankBracket
+  bracket: RankBracket,
+  options?: {
+    userSide?: TeamSide;
+    blueBans?: (string | null)[];
+    redBans?: (string | null)[];
+    activeTarget?: ActiveTarget;
+  }
 ): DraftAnalysisResult {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
 
@@ -802,12 +814,16 @@ export function calculateDraftAnalysis(
   const combatScoreBlue = combatBreakdown.combatScoreBlue;
   const combatScoreRed = combatBreakdown.combatScoreRed;
 
-  // 5. MPL Pro Draft Blueprint (Lav Strategy Triangle, Monkeyplay 4 Patterns, Draft Coach 5-Box Audit)
+  // 5. MPL Pro Draft Blueprint (Lav 5-Comp Matrix, Enemy Comp Predictor, B1-R5 Rules & Lane Timing Formula)
   const proFramework = evaluateProDraftFramework({
     blueSlots,
     redSlots,
     heroMap,
     bracket,
+    userSide: options?.userSide ?? 'blue',
+    blueBans: options?.blueBans ?? [],
+    redBans: options?.redBans ?? [],
+    activeTarget: options?.activeTarget ?? null,
   });
 
   // Compute weighted component deltas (Blue - Red)
@@ -821,7 +837,8 @@ export function calculateDraftAnalysis(
     WEIGHT_COUNTER * counterDiff +
     WEIGHT_COMP * compDiff +
     WEIGHT_COMBAT * combatDiff +
-    proFramework.triangleEdgePts * 0.45;
+    proFramework.compMatrix.edgePts * 0.42 +
+    proFramework.triangleEdgePts * 0.28;
 
   // Smooth confidence scaling based on how many heroes are drafted on both sides
   const totalDrafted = blueDrafted.length + redDrafted.length;
@@ -962,6 +979,19 @@ export function getTopRecommendations(
         : 'Last-Pick Counter';
 
   const baselineComp = evaluateTeamComposition(allySlots, heroMap);
+  // Predict enemy team composition (Poke/Engage/Split/Catch/Protect) to boost counter-comp picks!
+  const enemyCompPred =
+    enemiesRevealed >= 1
+      ? predictEnemyComp({
+          enemySide: targetSide === 'blue' ? 'red' : 'blue',
+          enemySlots,
+          enemyBans: [],
+          yourSlots: allySlots,
+          allTakenIds: takenIds,
+          heroMap,
+          bracket,
+        })
+      : null;
   const needsFrontline =
     allyHeroes.length >= 1 &&
     !allyHeroes.some((h) => h.attributes.frontline >= 78);
@@ -1150,8 +1180,25 @@ export function getTopRecommendations(
         : laneCompat.isTournamentFlex && laneCompat.compatibilityPct >= 80
           ? 0.5
           : -(84 - laneCompat.compatibilityPct) * 0.38;
+
+    // Lav 5-Comp Counter Matrix lift: reward picks that directly counter the predicted enemy comp!
+    const compFit = enemyCompPred
+      ? getHeroCompCounterFit(candidate, enemyCompPred.counterComps)
+      : null;
+    const compCounterLift =
+      compFit && compFit.score >= 66 && enemyCompPred && enemyCompPred.confidencePct >= 28
+        ? clamp(Math.round((compFit.score - 58) * 0.16), 2, 6)
+        : 0;
+
     const totalScore = clamp(
-      Math.round(weighted + surgicalCounterLift + mastery.scoreDelta + laneFitAdjustment - trapPenalty),
+      Math.round(
+        weighted +
+          surgicalCounterLift +
+          compCounterLift +
+          mastery.scoreDelta +
+          laneFitAdjustment -
+          trapPenalty
+      ),
       1,
       99
     );
@@ -1171,6 +1218,11 @@ export function getTopRecommendations(
     }
     if (countersMatched.length > 0) {
       reasons.push(`Counters ${countersMatched.slice(0, 2).join(', ')}`);
+    }
+    if (compCounterLift >= 3 && compFit && enemyCompPred) {
+      reasons.push(
+        `Counters ${COMP5_SHORT[enemyCompPred.predictedComp]} (${COMP5_SHORT[compFit.bestStyle]})`
+      );
     }
     if (pickStage === 'blind_early' && blindSafetyScore >= 78) {
       reasons.push(

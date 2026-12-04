@@ -71,6 +71,62 @@ export interface HeroLaneCompatibility {
 
 export type StrategyTriangleId = 'group_up' | 'pick_off' | 'split_push';
 
+export type CompArchetype5Id = 'poke' | 'engage' | 'split' | 'catch' | 'protect';
+
+export interface EnemyCompPrediction {
+  enemySide: TeamSide;
+  predictedComp: CompArchetype5Id;
+  predictedLabel: string;
+  confidencePct: number;
+  probabilities: Record<CompArchetype5Id, number>;
+  clues: string[];
+  counterComps: [CompArchetype5Id, CompArchetype5Id];
+  counterHeadline: string;
+  recommendedCounterHeroes: {
+    heroId: string;
+    heroName: string;
+    lane: Lane;
+    compStyle: CompArchetype5Id;
+    reason: string;
+  }[];
+}
+
+export interface CompMatrixMatchup {
+  blueComp: CompArchetype5Id;
+  redComp: CompArchetype5Id;
+  winner: TeamSide | 'even';
+  edgePts: number;
+  headline: string;
+  explanation: string;
+}
+
+export interface SlotRoleRule {
+  code: string;
+  side: TeamSide;
+  type: 'ban' | 'pick';
+  phase: 'phase1' | 'phase2';
+  title: string;
+  objective: string;
+  doRule: string;
+  avoidRule: string;
+  isCurrentTurn: boolean;
+  isYourTurn: boolean;
+}
+
+export interface LaneTimingRecommendation {
+  lane: Lane;
+  status: 'LOCKED' | 'PICK_NOW_COUNTER' | 'PICK_NOW_SAFE' | 'FLEX_BAIT' | 'WAIT_FOR_ENEMY';
+  pickNowScore: number;
+  enemyRevealedHero: string | null;
+  enemyRevealedHeroId: string | null;
+  poolScarcityCount: number;
+  blindVulnerability: 'Low' | 'Medium' | 'High';
+  predictedWinProbIfPickedNow: number;
+  topHeroSuggestion: { heroId: string; heroName: string; reason: string } | null;
+  formulaBreakdown: string;
+  verdictText: string;
+}
+
 export type DraftPatternId =
   | 'aoe_teamfight'
   | 'pickoff_catch'
@@ -108,6 +164,9 @@ export interface TeamProBlueprint {
   primaryTriangle: StrategyTriangleId;
   triangleLabel: string;
   triangleScores: Record<StrategyTriangleId, number>;
+  primaryComp5: CompArchetype5Id;
+  comp5Label: string;
+  comp5Scores: Record<CompArchetype5Id, number>;
   draftPattern: DraftPatternId;
   draftPatternLabel: string;
   winConditionClock: string;
@@ -120,12 +179,18 @@ export interface TeamProBlueprint {
 }
 
 export interface ProDraftFrameworkAnalysis {
+  userSide: TeamSide;
   blue: TeamProBlueprint;
   red: TeamProBlueprint;
   triangleWinner: TeamSide | 'even';
   triangleHeadline: string;
   triangleExplanation: string;
   triangleEdgePts: number; // signed advantage for blue (-5..+5)
+  compMatrix: CompMatrixMatchup;
+  enemyCompPrediction: EnemyCompPrediction;
+  activeSlotRule: SlotRoleRule;
+  allSlotRules: SlotRoleRule[];
+  laneTimingPlan: LaneTimingRecommendation[];
   phaseCoachStep: string;
   phaseCoachAdvice: string;
   recommendedCounterStyle: string;

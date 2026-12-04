@@ -6,6 +6,7 @@ import type {
   DraftSlot,
   DraftStep,
   Hero,
+  TeamSide,
 } from '../types/draft';
 
 interface DraftPhaseBannerProps {
@@ -14,6 +15,8 @@ interface DraftPhaseBannerProps {
   draftSequence: DraftStep[];
   sequenceMode: DraftSequenceMode;
   onChangeSequenceMode: (mode: DraftSequenceMode) => void;
+  userSide: TeamSide;
+  onChangeUserSide: (side: TeamSide) => void;
   completedSteps: number;
   totalSteps: number;
   blueSlots: DraftSlot[];
@@ -32,6 +35,8 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
   draftSequence,
   sequenceMode,
   onChangeSequenceMode,
+  userSide,
+  onChangeUserSide,
   completedSteps,
   totalSteps,
   blueSlots,
@@ -50,7 +55,15 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
   let targetSideClass = 'border-slate-700/70 text-slate-300';
 
   if (activeTarget) {
-    const teamLabel = activeTarget.side === 'blue' ? 'ALLIED BLUE' : 'ENEMY RED';
+    const isYourTurn = activeTarget.side === userSide;
+    const teamLabel =
+      activeTarget.side === 'blue'
+        ? isYourTurn
+          ? 'YOUR BLUE (1ST)'
+          : 'ENEMY BLUE (1ST)'
+        : isYourTurn
+          ? 'YOUR RED (2ND)'
+          : 'ENEMY RED (2ND)';
     if (activeTarget.type === 'ban') {
       targetText = `${teamLabel} · BAN #${activeTarget.index + 1} — Select hero to ban`;
     } else {
@@ -112,6 +125,38 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 ml-auto">
+          {/* Your Side Toggle: Blue Side (First Pick) vs Red Side (Second Pick / Counter) */}
+          <div
+            className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
+            role="group"
+            aria-label="Your Drafting Side"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeUserSide('blue')}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${
+                userSide === 'blue'
+                  ? 'bg-[#00E5FF]/22 text-[#00E5FF] border border-[#00E5FF]/50'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+              title="Drafting as Blue Side (First Pick — B1 Anchor & Leave-2-OP-Open strategy)"
+            >
+              Blue (1st Pick)
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeUserSide('red')}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${
+                userSide === 'red'
+                  ? 'bg-[#FF2A5F]/22 text-[#FF2A5F] border border-[#FF2A5F]/50'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+              title="Drafting as Red Side (Second Pick — R1-R2 Double Response & Guaranteed R5 Last Counter)"
+            >
+              Red (2nd Pick)
+            </button>
+          </div>
+
           {/* Ranked vs Tournament/Custom Draft Sequence Switcher */}
           <div
             className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"

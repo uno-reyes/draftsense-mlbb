@@ -1,16 +1,24 @@
 import type {
+  ActiveTarget,
   ClassifiedHeroPick,
+  CompArchetype5Id,
+  CompMatrixMatchup,
   DraftChecklistBox,
   DraftPatternId,
   DraftSlot,
+  EnemyCompPrediction,
   Hero,
+  Lane,
+  LaneTimingRecommendation,
   ProDraftFrameworkAnalysis,
   ProPickCategory,
   RankBracket,
+  SlotRoleRule,
   StrategyTriangleId,
   TeamProBlueprint,
   TeamSide,
 } from '../types/draft';
+import { LANES } from '../data/metaLoader';
 import { getHeroCombatProfile } from './combatMechanics';
 import { getHeroLaneCompatibility, TOURNAMENT_FLEX_META } from './laneCompatibility';
 
@@ -24,12 +32,156 @@ const TRIANGLE_LABELS: Record<StrategyTriangleId, string> = {
   split_push: 'Split Push (1-3-1 Macro)',
 };
 
+export const COMP5_IDS: CompArchetype5Id[] = ['poke', 'engage', 'split', 'catch', 'protect'];
+
+export const COMP5_LABELS: Record<CompArchetype5Id, string> = {
+  poke: 'Poke (Siege & Range)',
+  engage: 'Engage (5v5 Initiation)',
+  split: 'Split (1-3-1 Macro)',
+  catch: 'Catch (Pick-Off & Burst)',
+  protect: 'Protect (Carry Peel & Sustain)',
+};
+
+export const COMP5_SHORT: Record<CompArchetype5Id, string> = {
+  poke: 'Poke',
+  engage: 'Engage',
+  split: 'Split',
+  catch: 'Catch',
+  protect: 'Protect',
+};
+
+/**
+ * Balanced 5-Comp Tournament Counter Matrix (Lav's MPL Composition Guide):
+ * Each of the 5 comps beats exactly 2 comps and loses to exactly 2 comps:
+ *   - Engage  > Poke, Split
+ *   - Protect > Engage, Catch
+ *   - Poke    > Protect, Catch
+ *   - Split   > Poke, Protect
+ *   - Catch   > Engage, Split
+ */
+export const COMP5_BEATS: Record<CompArchetype5Id, [CompArchetype5Id, CompArchetype5Id]> = {
+  engage: ['poke', 'split'],
+  protect: ['engage', 'catch'],
+  poke: ['protect', 'catch'],
+  split: ['poke', 'protect'],
+  catch: ['engage', 'split'],
+};
+
+export function comp5Beats(a: CompArchetype5Id, b: CompArchetype5Id): boolean {
+  return COMP5_BEATS[a][0] === b || COMP5_BEATS[a][1] === b;
+}
+
+export function getCounterCompsFor(
+  enemyComp: CompArchetype5Id
+): [CompArchetype5Id, CompArchetype5Id] {
+  const counters = COMP5_IDS.filter((c) => comp5Beats(c, enemyComp));
+  return [counters[0] ?? 'engage', counters[1] ?? 'protect'];
+}
+
+function getComp5MatchupExplanation(winner: CompArchetype5Id, loser: CompArchetype5Id): string {
+  const key = `${winner}>${loser}`;
+  switch (key) {
+    case 'engage>poke':
+      return 'Hard Engage dives onto squishy long-range Poke before artillery can chip HP bars down.';
+    case 'engage>split':
+      return '5v5 Engage forces decisive 5v4 Turtle/Lord pushes whenever the enemy attempts 1-3-1 split pressure.';
+    case 'protect>engage':
+      return 'Protect (Cleanse/Heal/Peel) absorbs the initial Engage wombo and melts overcommitted divers on the counter-punch.';
+    case 'protect>catch':
+      return 'Protect savers (Diggie/Mathilda/Angela/Faramis/Estes) deny isolated Catch kills and turn ambushes around.';
+    case 'poke>protect':
+      return 'Long-range Poke chips down clustered Protect frontlines & healers from safe distance before the carry can free-hit.';
+    case 'poke>catch':
+      return 'Artillery vision and long-range zone control deny Fog bush Catch setups from ever getting in range.';
+    case 'split>poke':
+      return 'High-mobility Split flankers stretch slow Poke formations across 3 lanes and collapse from side angles.';
+    case 'split>protect':
+      return '1-3-1 Split macro forces immobile Protect-the-Carry deathballs to break formation and chase side waves.';
+    case 'catch>engage':
+      return 'Fog Catch pick-offs delete the enemy’s primary setter or carry in rotation before a 5v5 Engage can form.';
+    case 'catch>split':
+      return 'Suppress & global Catch tools trap and delete isolated side-lane split-pushers who overextend.';
+    default:
+      return `${COMP5_LABELS[winner]} holds structural macro leverage over ${COMP5_LABELS[loser]}.`;
+  }
+}
+
 const PATTERN_LABELS: Record<DraftPatternId, string> = {
   aoe_teamfight: 'AoE Teamfight Wipe',
   pickoff_catch: 'Pick-Off / Catch Comp',
   split_macro: 'Split-Push / Global Macro',
   protect_carry: 'Protect-the-Carry (Hyper-Carry)',
 };
+
+/**
+ * Scores a single hero's affinity (0-100) across all 5 MPL Team Composition Archetypes:
+ * Poke | Engage | Split | Catch | Protect.
+ */
+export function scoreHeroComp5Affinities(hero: Hero): Record<CompArchetype5Id, number> {
+  const combat = getHeroCombatProfile(hero, { level: 8 });
+  const tags = new Set(hero.tags);
+  const roles = new Set(hero.roles);
+
+  let poke = 18;
+  if (tags.has('Poke-Zone')) poke += 34;
+  if (combat.pokeRangeUnits >= 650) poke += 26;
+  else if (combat.pokeRangeUnits >= 540) poke += 15;
+  if (roles.has('Mage') && hero.attributes.frontline < 55) poke += 12;
+  if (combat.comboRoles.includes('Poke-Artillery')) poke += 16;
+  if (tags.has('Anti-Projectile')) poke -= 6;
+
+  let engage = 18;
+  if (tags.has('Hard-Engage')) engage += 34;
+  if (tags.has('Wombo-Combo')) engage += 24;
+  if (combat.comboRoles.includes('AoE-Setter')) engage += 26;
+  if (combat.comboRoles.includes('AoE-Followup')) engage += 14;
+  if (hero.attributes.frontline >= 78 && hero.attributes.cc >= 76) engage += 14;
+
+  let split = 16;
+  if (tags.has('Split-Push')) split += 38;
+  if (tags.has('Global-Macro')) split += 22;
+  if (tags.has('High-Mobility')) split += 18;
+  if (combat.comboRoles.includes('Global-Drop')) split += 16;
+  if (hero.attributes.objective >= 82 && hero.attributes.mobility >= 76) split += 14;
+
+  let catchScore = 18;
+  if (tags.has('Pick-Off')) catchScore += 36;
+  if (combat.comboRoles.includes('Pickoff-Hook')) catchScore += 28;
+  if (combat.ccType === 'Suppress') catchScore += 28;
+  if (tags.has('Backline-Dive') && hero.attributes.burst >= 82) catchScore += 16;
+  if (combat.comboRoles.includes('Dive-Finisher')) catchScore += 14;
+
+  let protect = 16;
+  if (tags.has('Healer')) protect += 38;
+  if (tags.has('Cleanse')) protect += 36;
+  if (tags.has('Shield-Sustain')) protect += 28;
+  if (tags.has('Hypercarry')) protect += 28;
+  if (tags.has('Anti-Projectile')) protect += 20;
+  if (roles.has('Support')) protect += 18;
+  if (roles.has('Marksman') && hero.powerSpikes.late >= 86) protect += 18;
+
+  return {
+    poke: clampVal(Math.round(poke), 10, 99),
+    engage: clampVal(Math.round(engage), 10, 99),
+    split: clampVal(Math.round(split), 10, 99),
+    catch: clampVal(Math.round(catchScore), 10, 99),
+    protect: clampVal(Math.round(protect), 10, 99),
+  };
+}
+
+/**
+ * Returns how strongly a candidate hero fits the counter-comps needed to beat the enemy's predicted comp (0-100).
+ */
+export function getHeroCompCounterFit(
+  hero: Hero,
+  counterComps: [CompArchetype5Id, CompArchetype5Id]
+): { score: number; bestStyle: CompArchetype5Id } {
+  const aff = scoreHeroComp5Affinities(hero);
+  const s0 = aff[counterComps[0]];
+  const s1 = aff[counterComps[1]];
+  if (s0 >= s1) return { score: s0, bestStyle: counterComps[0] };
+  return { score: s1, bestStyle: counterComps[1] };
+}
 
 /**
  * Lav's Strategy Triangle Rock-Paper-Scissors rule:
@@ -79,6 +231,9 @@ function buildTeamBlueprint(params: {
       primaryTriangle: 'group_up',
       triangleLabel: 'Undetermined (Draft Heroes)',
       triangleScores: { group_up: 33, pick_off: 33, split_push: 33 },
+      primaryComp5: 'engage',
+      comp5Label: 'Undetermined (Draft Heroes)',
+      comp5Scores: { poke: 20, engage: 20, split: 20, catch: 20, protect: 20 },
       draftPattern: 'aoe_teamfight',
       draftPatternLabel: 'Awaiting Core Picks',
       winConditionClock: 'Draft 2+ heroes to lock Win-Condition Clock',
@@ -100,6 +255,38 @@ function buildTeamBlueprint(params: {
   const heroes = drafted.map((d) => d.hero);
   const n = heroes.length;
   const profiles = heroes.map((h) => ({ hero: h, combat: getHeroCombatProfile(h, { level: 8 }) }));
+
+  // 0. Lav's 5-Archetype Composition Scores (Poke | Engage | Split | Catch | Protect)
+  const heroAffs = heroes.map((h) => scoreHeroComp5Affinities(h));
+  const comp5Scores: Record<CompArchetype5Id, number> = {
+    poke: 20,
+    engage: 20,
+    split: 20,
+    catch: 20,
+    protect: 20,
+  };
+  for (const cid of COMP5_IDS) {
+    const avg = heroAffs.reduce((s, a) => s + a[cid], 0) / n;
+    const peak = Math.max(...heroAffs.map((a) => a[cid]));
+    const specialists = heroAffs.filter((a) => a[cid] >= 62).length;
+    comp5Scores[cid] = clampVal(Math.round(avg * 0.52 + peak * 0.28 + specialists * 9), 15, 99);
+  }
+  // Protect bonus requires BOTH a carry AND a peel/healer/cleanse enabler
+  const hasCarry = heroes.some(
+    (h) => h.tags.includes('Hypercarry') || (h.roles.includes('Marksman') && h.powerSpikes.late >= 85)
+  );
+  const hasEnabler = heroes.some(
+    (h) => h.tags.includes('Healer') || h.tags.includes('Cleanse') || h.tags.includes('Shield-Sustain')
+  );
+  if (hasCarry && hasEnabler) {
+    comp5Scores.protect = clampVal(comp5Scores.protect + 14, 15, 99);
+  } else if (!hasEnabler && n >= 3) {
+    comp5Scores.protect = clampVal(comp5Scores.protect - 12, 15, 99);
+  }
+
+  const primaryComp5 = (Object.entries(comp5Scores) as [CompArchetype5Id, number][]).sort(
+    (a, b) => b[1] - a[1]
+  )[0][0];
 
   // 1. Lav's 3-Corner Strategy Triangle Scores (Group Up | Pick Off | Split Push)
   const aoeSetters = profiles.filter(
@@ -284,7 +471,7 @@ function buildTeamBlueprint(params: {
   ];
   const checklistPassedCount = checklist.filter((b) => b.passed).length;
 
-  // 4. Monkeyplay Identity Contradiction Check (prevent contradictory drafts!)
+  // 4. Identity Contradiction Check
   let contradictionWarning: string | null = null;
   if (n >= 3) {
     const pureEarlySnowballers = heroes.filter(
@@ -298,12 +485,12 @@ function buildTeamBlueprint(params: {
         physDmg === 0
           ? 'Draft Trap (Lav Rule): Full Magic damage lets enemy tank negate your whole team with Radiant/Athena.'
           : 'Draft Trap (Lav Rule): Full Physical damage lets enemy stack Blade Armor + Dominance Ice for free.';
-    } else if (!hasFrontline && draftPattern === 'aoe_teamfight') {
+    } else if (!hasFrontline && (draftPattern === 'aoe_teamfight' || primaryComp5 === 'engage')) {
       contradictionWarning =
-        'Identity Contradiction (Monkeyplay Rule): AoE Teamfight comp has ZERO Frontline to walk into bushes or absorb first engage.';
-    } else if (draftPattern === 'protect_carry' && !hasPeel) {
+        'Identity Contradiction (Lav/Monkeyplay Rule): Engage/Teamfight comp has ZERO Frontline to facecheck or start fights.';
+    } else if ((draftPattern === 'protect_carry' || primaryComp5 === 'protect') && !hasPeel) {
       contradictionWarning =
-        'Identity Contradiction: Hypercarry drafted without Peel/Save — enemy dive deletes your win condition.';
+        'Identity Contradiction: Protect comp drafted without Peel/Save — enemy dive deletes your win condition.';
     } else if (pureEarlySnowballers.length >= 2 && pureLateScalers.length >= 2) {
       contradictionWarning = `Split Clock Contradiction: Mixing early snowballers (${pureEarlySnowballers
         .map((h) => h.name)
@@ -315,7 +502,7 @@ function buildTeamBlueprint(params: {
     }
   }
 
-  // 5. Lav's 5 Pro Pick Categories + Flex Disguise Score (Information Warfare)
+  // 5. Lav's 5 Pro Pick Categories + Flex Disguise Score
   let flexSum = 0;
   const classifiedPicks: ClassifiedHeroPick[] = drafted.map(({ slot, hero }) => {
     const compat = getHeroLaneCompatibility(hero, slot.lane, bracket);
@@ -355,7 +542,7 @@ function buildTeamBlueprint(params: {
       note = target ? `Directly punishes enemy ${target.name}` : 'Counter-draft answer';
     } else if (synergiesWithAlly) {
       category = 'Combo Synergy';
-      note = `Amplifies ${PATTERN_LABELS[draftPattern]} combo chain`;
+      note = `Amplifies ${COMP5_LABELS[primaryComp5]} combo chain`;
     } else if (st.banRate >= 22 || st.pickRate >= 12) {
       category = 'Deny / Secure';
       note = 'Secured contested staple away from enemy draft';
@@ -378,17 +565,17 @@ function buildTeamBlueprint(params: {
 
   const flexDisguiseScore = clampVal(Math.round(32 + flexSum), 25, 98);
 
-  // 6. Draft Coach's "Enemy Confession" Reader
+  // 6. Confession Reader
   const sideName = side === 'blue' ? 'Blue' : 'Red';
   let confessionSummary: string;
   if (n === 1) {
     const first = classifiedPicks[0];
     confessionSummary =
       first.category === 'Flex Disguise'
-        ? `${sideName} opened ${first.heroName} as a Flex Disguise — lane & win condition remain concealed.`
-        : `${sideName} opened ${first.heroName} (${first.category}) — signals early lean toward ${TRIANGLE_LABELS[primaryTriangle]}.`;
+        ? `${sideName} opened ${first.heroName} as a Flex Disguise — lane & comp remain concealed.`
+        : `${sideName} opened ${first.heroName} (${first.category}) — signals early lean toward ${COMP5_LABELS[primaryComp5]}.`;
   } else {
-    confessionSummary = `${sideName} has confessed ${PATTERN_LABELS[draftPattern]} (${TRIANGLE_LABELS[primaryTriangle]}). ${
+    confessionSummary = `${sideName} has confessed ${COMP5_LABELS[primaryComp5]} (${PATTERN_LABELS[draftPattern]}). ${
       checklistPassedCount < 4 && n >= 3
         ? `Exposed gap: missing ${checklist
             .filter((b) => !b.passed)
@@ -404,6 +591,9 @@ function buildTeamBlueprint(params: {
     primaryTriangle,
     triangleLabel: TRIANGLE_LABELS[primaryTriangle],
     triangleScores,
+    primaryComp5,
+    comp5Label: COMP5_LABELS[primaryComp5],
+    comp5Scores,
     draftPattern,
     draftPatternLabel: PATTERN_LABELS[draftPattern],
     winConditionClock,
@@ -417,21 +607,588 @@ function buildTeamBlueprint(params: {
 }
 
 /**
- * Unified Pro Draft War Room Engine synthesizing all 4 MLBB Pro-Drafting YouTube Guides:
- *  - Lav ("How MPL Teams Build the Perfect Draft" & "So you don't draft like a fool"):
- *      Strategy Triangle (Group Up > Split Push > Pick Off > Group Up), 5 Pick Categories, B1-R5 Info Flow
- *  - Monkeyplay MLBB ("I Studied Pro Player Draft So You Don't Have To"):
- *      4 Main Draft Patterns, Win-Condition Clocks, Identity Contradiction Detection, Strategic Bans
- *  - Draft Coach ("Mlbb draft explained"):
- *      5-Box Composition Checklist, Reading the Enemy's Confession, R5 Surgical Salvage Protocol
+ * Predicts what Team Composition (Poke | Engage | Split | Catch | Protect) the ENEMY is trying to build
+ * even from 0-2 picks by reading BOTH enemy picks AND enemy ban confessions!
+ */
+export function predictEnemyComp(params: {
+  enemySide: TeamSide;
+  enemySlots: DraftSlot[];
+  enemyBans: (string | null)[];
+  yourSlots: DraftSlot[];
+  allTakenIds: Set<string>;
+  heroMap: Map<string, Hero>;
+  bracket: RankBracket;
+}): EnemyCompPrediction {
+  const { enemySide, enemySlots, enemyBans, yourSlots, allTakenIds, heroMap, bracket } = params;
+
+  const enemyHeroes = enemySlots
+    .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+    .filter((h): h is Hero => h !== null);
+
+  const enemyBanHeroes = enemyBans
+    .map((id) => (id ? heroMap.get(id) ?? null : null))
+    .filter((h): h is Hero => h !== null);
+
+  const raw: Record<CompArchetype5Id, number> = {
+    poke: 20,
+    engage: 20,
+    split: 20,
+    catch: 20,
+    protect: 20,
+  };
+  const clues: string[] = [];
+
+  // 1. Read Enemy Pick Confessions (strongest weight!)
+  for (const h of enemyHeroes) {
+    const aff = scoreHeroComp5Affinities(h);
+    for (const cid of COMP5_IDS) {
+      raw[cid] += (aff[cid] - 32) * 0.55;
+    }
+    const topStyle = (Object.entries(aff) as [CompArchetype5Id, number][]).sort(
+      (a, b) => b[1] - a[1]
+    )[0];
+    if (topStyle[1] >= 60) {
+      clues.push(`Picked ${h.name} → ${COMP5_SHORT[topStyle[0]]} signal (${topStyle[1]})`);
+    }
+  }
+
+  // 2. Read Enemy Ban Confessions (Lav's Ban Theory: bans reveal the counters the enemy fears!)
+  for (const banHero of enemyBanHeroes) {
+    const tags = new Set(banHero.tags);
+    if (banHero.id === 'diggie' || banHero.id === 'faramis' || tags.has('Cleanse')) {
+      raw.engage += 18;
+      raw.catch += 8;
+      clues.push(`Banned ${banHero.name} (Cleanse/Save) → telegraphs Engage/Wombo intent`);
+    } else if (banHero.id === 'lolita' || tags.has('Anti-Projectile')) {
+      raw.poke += 17;
+      clues.push(`Banned ${banHero.name} (Anti-Projectile) → telegraphs Poke/Siege intent`);
+    } else if (tags.has('Anti-Dash') || banHero.id === 'phoveus' || banHero.id === 'khufra' || banHero.id === 'minsitthar') {
+      raw.split += 15;
+      raw.engage += 7;
+      clues.push(`Banned ${banHero.name} (Anti-Dash) → telegraphs mobile Split/Dive intent`);
+    } else if (tags.has('Backline-Dive') || banHero.id === 'fanny' || banHero.id === 'ling' || banHero.id === 'hayabusa' || banHero.id === 'joy') {
+      raw.protect += 13;
+      raw.poke += 11;
+      clues.push(`Banned ${banHero.name} (Backline Dive) → protecting Poke or Protect-Carry`);
+    } else if (tags.has('Hard-Engage') || banHero.id === 'atlas' || banHero.id === 'tigreal' || banHero.id === 'minotaur') {
+      raw.poke += 10;
+      raw.split += 9;
+      clues.push(`Banned ${banHero.name} (Hard Engage) → clears lane for Poke or Split`);
+    } else if (tags.has('Pick-Off') || banHero.id === 'kaja' || banHero.id === 'franco' || banHero.id === 'chou' || banHero.id === 'chip') {
+      raw.protect += 9;
+      raw.split += 9;
+      clues.push(`Banned ${banHero.name} (Catch/Suppress) → avoids side-lane/carry pick-offs`);
+    }
+  }
+
+  // Convert raw scores to softmax probabilities summing cleanly to 100%
+  const maxRaw = Math.max(...Object.values(raw));
+  const temp = enemyHeroes.length >= 2 ? 14 : 18;
+  const exps: Record<CompArchetype5Id, number> = {
+    poke: Math.exp((raw.poke - maxRaw) / temp),
+    engage: Math.exp((raw.engage - maxRaw) / temp),
+    split: Math.exp((raw.split - maxRaw) / temp),
+    catch: Math.exp((raw.catch - maxRaw) / temp),
+    protect: Math.exp((raw.protect - maxRaw) / temp),
+  };
+  const sumExp = Object.values(exps).reduce((a, b) => a + b, 0) || 1;
+  const probabilities: Record<CompArchetype5Id, number> = {
+    poke: Math.round((exps.poke / sumExp) * 100),
+    engage: Math.round((exps.engage / sumExp) * 100),
+    split: Math.round((exps.split / sumExp) * 100),
+    catch: Math.round((exps.catch / sumExp) * 100),
+    protect: Math.round((exps.protect / sumExp) * 100),
+  };
+
+  const ranked = (Object.entries(probabilities) as [CompArchetype5Id, number][]).sort(
+    (a, b) => b[1] - a[1]
+  );
+  const predictedComp = ranked[0][0];
+  const confidencePct =
+    enemyHeroes.length === 0 && enemyBanHeroes.length === 0
+      ? 20
+      : clampVal(ranked[0][1], 22, 95);
+
+  const counterComps = getCounterCompsFor(predictedComp);
+  const sideWord = enemySide === 'blue' ? 'Blue' : 'Red';
+  const counterHeadline =
+    enemyHeroes.length === 0 && enemyBanHeroes.length === 0
+      ? `Awaiting ${sideWord} picks/bans — open with high-flex anchors until enemy comp reveals.`
+      : `Counter ${sideWord}’s ${COMP5_SHORT[predictedComp]} (${confidencePct}%) with ${COMP5_SHORT[counterComps[0]]} or ${COMP5_SHORT[counterComps[1]]}!`;
+
+  // Pick top 4 available counter-comp heroes across your open lanes
+  const openYourLanes = new Set<Lane>(
+    yourSlots.filter((s) => !s.heroId).map((s) => s.lane)
+  );
+  const targetLanes = openYourLanes.size > 0 ? openYourLanes : new Set<Lane>(LANES);
+
+  const candidateCounters = [...heroMap.values()]
+    .filter((h) => !allTakenIds.has(h.id) && h.stats[bracket].tier !== 'Trap')
+    .map((h) => {
+      const fit = getHeroCompCounterFit(h, counterComps);
+      const bestOpenLane =
+        h.lanes.find((l) => targetLanes.has(l)) ??
+        [...targetLanes].sort(
+          (a, b) =>
+            getHeroLaneCompatibility(h, b, bracket).compatibilityPct -
+            getHeroLaneCompatibility(h, a, bracket).compatibilityPct
+        )[0];
+      const compat = getHeroLaneCompatibility(h, bestOpenLane, bracket);
+      const mpi = h.stats[bracket].powerIndex ?? 58;
+      const total = fit.score * 0.52 + mpi * 0.32 + compat.compatibilityPct * 0.16;
+      return { hero: h, lane: bestOpenLane, compStyle: fit.bestStyle, fitScore: fit.score, total };
+    })
+    .filter((x) => x.fitScore >= 60)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 4)
+    .map((x) => ({
+      heroId: x.hero.id,
+      heroName: x.hero.name,
+      lane: x.lane,
+      compStyle: x.compStyle,
+      reason: `${COMP5_SHORT[x.compStyle]} counter vs ${COMP5_SHORT[predictedComp]}`,
+    }));
+
+  return {
+    enemySide,
+    predictedComp,
+    predictedLabel: COMP5_LABELS[predictedComp],
+    confidencePct,
+    probabilities,
+    clues: clues.slice(0, 4),
+    counterComps,
+    counterHeadline,
+    recommendedCounterHeroes: candidateCounters,
+  };
+}
+
+/**
+ * Lav's Complete B1–R5 Tournament Slot Rulebook:
+ * Defines what EVERY Ban and Pick turn in MPL 2-phase drafting is supposed to accomplish.
+ */
+function buildTournamentSlotRules(params: {
+  userSide: TeamSide;
+  activeTarget: ActiveTarget | null;
+  blueBansCount: number;
+  redBansCount: number;
+  bluePicksCount: number;
+  redPicksCount: number;
+}): { activeSlotRule: SlotRoleRule; allSlotRules: SlotRoleRule[] } {
+  const { userSide, activeTarget, blueBansCount, redBansCount, bluePicksCount, redPicksCount } =
+    params;
+
+  // Determine active slot code from activeTarget or current draft progression
+  let currentCode = 'B-B1..B3';
+  if (activeTarget) {
+    if (activeTarget.type === 'ban') {
+      if (activeTarget.index <= 2) {
+        currentCode = activeTarget.side === 'blue' ? 'B-B1..B3' : 'R-B1..B3';
+      } else {
+        currentCode = activeTarget.side === 'red' ? 'R-B4..B5' : 'B-B4..B5';
+      }
+    } else {
+      if (activeTarget.side === 'blue') {
+        if (activeTarget.index === 0) currentCode = 'B1';
+        else if (activeTarget.index <= 2) currentCode = 'B2–B3';
+        else currentCode = 'B4–B5';
+      } else {
+        if (activeTarget.index <= 1) currentCode = 'R1–R2';
+        else if (activeTarget.index === 2) currentCode = 'R3';
+        else if (activeTarget.index === 3) currentCode = 'R4';
+        else currentCode = 'R5';
+      }
+    }
+  } else {
+    const totalPicks = bluePicksCount + redPicksCount;
+    const totalBans = blueBansCount + redBansCount;
+    if (totalPicks === 0 && totalBans < 6) {
+      currentCode = blueBansCount <= redBansCount ? 'B-B1..B3' : 'R-B1..B3';
+    } else if (totalPicks === 0) currentCode = 'B1';
+    else if (totalPicks <= 2) currentCode = 'R1–R2';
+    else if (totalPicks <= 4) currentCode = 'B2–B3';
+    else if (totalPicks === 5) currentCode = 'R3';
+    else if (totalBans < 10 && totalPicks === 6) {
+      currentCode = redBansCount <= blueBansCount ? 'R-B4..B5' : 'B-B4..B5';
+    } else if (totalPicks === 6) currentCode = 'R4';
+    else if (totalPicks <= 8) currentCode = 'B4–B5';
+    else currentCode = 'R5';
+  }
+
+  const defs: Omit<SlotRoleRule, 'isCurrentTurn' | 'isYourTurn'>[] = [
+    {
+      code: 'B-B1..B3',
+      side: 'blue',
+      type: 'ban',
+      phase: 'phase1',
+      title: 'Blue Phase-1 Bans (OP Control & Bait)',
+      objective: 'Ban enemy comfort/flex monsters OR leave 2 OP picks open so Blue guarantees 1 at B1.',
+      doRule: 'Ban counters to your planned B1 anchor; use "Leave 2 OP Open" when 2+ S+ titans are up.',
+      avoidRule: 'Never waste all 3 bans removing every OP hero if you want first-pick leverage.',
+    },
+    {
+      code: 'R-B1..B3',
+      side: 'red',
+      type: 'ban',
+      phase: 'phase1',
+      title: 'Red Phase-1 Bans (Deny Unfair B1)',
+      objective: 'Prevent Blue from getting a free, unanswerable #1 meta titan at B1.',
+      doRule: 'Ban the single most broken S+ priority (e.g. Hirara/Freya/Atlas/Masha) or leave 2+ up to trade at R1–R2.',
+      avoidRule: 'Never leave exactly 1 broken hero open — Blue will snap it at B1 for free.',
+    },
+    {
+      code: 'B1',
+      side: 'blue',
+      type: 'pick',
+      phase: 'phase1',
+      title: 'Blue Pick 1 (Uncounterable Anchor / Flex)',
+      objective: 'Secure the strongest Meta Anchor or Multi-Lane Flex while hiding your exact comp & lanes.',
+      doRule: 'Prioritize blind-safe Roam/Mid/Jungle or 2-lane MPL flexes (Minotaur, Kalea, Hirara, Zhuxin, Harith).',
+      avoidRule: 'NEVER blind-pick a counter-sensitive EXP or immobile Gold Lane at B1.',
+    },
+    {
+      code: 'R1–R2',
+      side: 'red',
+      type: 'pick',
+      phase: 'phase1',
+      title: 'Red Picks 1–2 (Synergy Pair & Deny)',
+      objective: 'Answer B1 with two synergistic heroes together and steal Blue’s best combo partner.',
+      doRule: 'Lock a Roam+Mid or Jungle+Roam duo that keeps your EXP & Gold hidden for Phase 2.',
+      avoidRule: 'Do not reveal both sidelanes (EXP + Gold) in R1–R2 — you throw away Red’s counter advantage.',
+    },
+    {
+      code: 'B2–B3',
+      side: 'blue',
+      type: 'pick',
+      phase: 'phase1',
+      title: 'Blue Picks 2–3 (Core Spine & Comp Lock)',
+      objective: 'Establish your core 3-man spine (Mid/Jungle/Roam) and punish any early Red lane reveal.',
+      doRule: 'Counter any lane Red already showed in R1–R2; hold your most counterable sidelane until B4–B5.',
+      avoidRule: 'Avoid revealing a fragile win-condition without banning its hard counter in Phase 2.',
+    },
+    {
+      code: 'R3',
+      side: 'red',
+      type: 'pick',
+      phase: 'phase1',
+      title: 'Red Pick 3 (Phase-1 Bridge & Disguise)',
+      objective: 'Complete your 3-man core while holding R4 and R5 open for double sidelane counters.',
+      doRule: 'Lock a blind-safe Mid/Jungle/Flex so Blue cannot pinch your remaining 2 roles in Phase-2 bans.',
+      avoidRule: 'Do not leave two low-pool roles open at once or Blue B4–B5 will pinch you out.',
+    },
+    {
+      code: 'R-B4..B5',
+      side: 'red',
+      type: 'ban',
+      phase: 'phase2',
+      title: 'Red Phase-2 Bans (Pinch Blue & Protect Comp)',
+      objective: 'Red bans FIRST in Phase 2 — choke Blue’s remaining open roles & ban counters to R1–R3.',
+      doRule: 'Target the 2 lanes Blue hasn’t picked yet (Role Pinch) + remove enemy comp counters (e.g. Diggie/Lolita).',
+      avoidRule: 'Never ban a lane Blue already filled in Phase 1.',
+    },
+    {
+      code: 'B-B4..B5',
+      side: 'blue',
+      type: 'ban',
+      phase: 'phase2',
+      title: 'Blue Phase-2 Bans (Shield B1–B3 & Deny R5)',
+      objective: 'Eliminate the deadliest R4/R5 counter-picks to your revealed 3-man core.',
+      doRule: 'Ban direct counters to your B1–B3 win condition AND pinch Red’s remaining open sidelane.',
+      avoidRule: 'Never leave a free R5 hard-counter (e.g. Phoveus vs dash, Diggie vs Atlas) unbanned.',
+    },
+    {
+      code: 'R4',
+      side: 'red',
+      type: 'pick',
+      phase: 'phase2',
+      title: 'Red Pick 4 (Counter Reveal / Anti-Pinch)',
+      objective: 'Counter one of Blue’s revealed Phase-1 lanes OR secure the last S-tier hero in a pinched role.',
+      doRule: 'Pick the lane Blue already showed (or the pinched role), saving R5 for whichever lane Blue hides.',
+      avoidRule: 'Do not blind-pick your EXP lane at R4 if Blue hasn’t shown EXP yet.',
+    },
+    {
+      code: 'B4–B5',
+      side: 'blue',
+      type: 'pick',
+      phase: 'phase2',
+      title: 'Blue Picks 4–5 (Final Counters & 5-Box Fix)',
+      objective: 'Counter Red’s R1–R4 revealed lanes and close every missing 5-Box Checklist gap.',
+      doRule: 'Counter Red’s R4 lane directly; pick a blind-safe hero in whichever single lane Red holds for R5!',
+      avoidRule: 'Do not pick a brittle, easily hard-countered hero into Red’s unrevealed R5 lane.',
+    },
+    {
+      code: 'R5',
+      side: 'red',
+      type: 'pick',
+      phase: 'phase2',
+      title: 'Red Pick 5 (Guaranteed Counter Closer)',
+      objective: 'All 5 Blue heroes are revealed — zero blind-pick risk. Lock the match-winning counter!',
+      doRule: 'Counter Blue’s lane opponent AND complete the 5-Comp Counter Matrix (e.g. Catch/Protect vs Engage).',
+      avoidRule: 'Never autopilot a comfort pick when a 65%+ lane + comp hard counter is wide open.',
+    },
+  ];
+
+  const allSlotRules: SlotRoleRule[] = defs.map((d) => ({
+    ...d,
+    isCurrentTurn: d.code === currentCode,
+    isYourTurn: d.side === userSide,
+  }));
+
+  const activeSlotRule =
+    allSlotRules.find((r) => r.isCurrentTurn) ?? allSlotRules[0];
+
+  return { activeSlotRule, allSlotRules };
+}
+
+/**
+ * Guaranteed Lane-Win Pick-Order Formula:
+ * Computes PickNow(L) for every lane on `userSide` to tell the drafter EXACTLY:
+ *   - WHICH lane to pick RIGHT NOW (because enemy revealed it -> guaranteed counter, or pool is pinched, or blind-safe anchor!)
+ *   - WHICH lanes to WAIT / HOLD until the enemy reveals their pick first!
+ *
+ * Formula:
+ *   PickNow(L) = 42 + R_opp(L) + S_blind(L) + P_scarcity(L) + C_comp(L) - V_counter(L)
+ */
+function computeLaneTimingPlan(params: {
+  userSide: TeamSide;
+  yourSlots: DraftSlot[];
+  enemySlots: DraftSlot[];
+  allTakenIds: Set<string>;
+  heroMap: Map<string, Hero>;
+  bracket: RankBracket;
+  enemyCompPrediction: EnemyCompPrediction;
+  yourBlueprint: TeamProBlueprint;
+}): LaneTimingRecommendation[] {
+  const {
+    yourSlots,
+    enemySlots,
+    allTakenIds,
+    heroMap,
+    bracket,
+    enemyCompPrediction,
+    yourBlueprint,
+  } = params;
+
+  const yourLockedCount = yourSlots.filter((s) => s.heroId).length;
+  const enemyLockedCount = enemySlots.filter((s) => s.heroId).length;
+  const isLatePhase = yourLockedCount >= 3 || enemyLockedCount >= 4;
+
+  // Inherent MLBB 1v1 counter-volatility when picked BLIND (before enemy reveals that lane)
+  const BLIND_VULN_PENALTY: Record<Lane, number> = {
+    EXP: 26,
+    Gold: 22,
+    Jungle: 12,
+    Mid: 5,
+    Roam: 3,
+  };
+  const BLIND_VULN_LABEL: Record<Lane, 'Low' | 'Medium' | 'High'> = {
+    EXP: 'High',
+    Gold: 'High',
+    Jungle: 'Medium',
+    Mid: 'Low',
+    Roam: 'Low',
+  };
+
+  const allAvailable = [...heroMap.values()].filter(
+    (h) => !allTakenIds.has(h.id) && h.stats[bracket].tier !== 'Trap'
+  );
+
+  const missingFrontline = !yourBlueprint.checklist.find((b) => b.id === 'frontline')?.passed;
+  const missingEngage = !yourBlueprint.checklist.find((b) => b.id === 'engage')?.passed;
+  const missingPeel = !yourBlueprint.checklist.find((b) => b.id === 'peel')?.passed;
+
+  const results: LaneTimingRecommendation[] = LANES.map((lane) => {
+    const yourSlot = yourSlots.find((s) => s.lane === lane && s.heroId);
+    const enemySlot = enemySlots.find((s) => s.lane === lane && s.heroId);
+    const enemyHero = enemySlot?.heroId ? heroMap.get(enemySlot.heroId) ?? null : null;
+
+    // Count remaining high-tier (MPI >= 62, native or strong flex >= 82%) heroes in this lane
+    const lanePool = allAvailable.filter((h) => {
+      const compat = getHeroLaneCompatibility(h, lane, bracket);
+      return compat.compatibilityPct >= 80;
+    });
+    const topPoolCount = lanePool.filter((h) => (h.stats[bracket].powerIndex ?? 55) >= 62).length;
+
+    if (yourSlot && yourSlot.heroId) {
+      const lockedHero = heroMap.get(yourSlot.heroId);
+      return {
+        lane,
+        status: 'LOCKED',
+        pickNowScore: 0,
+        enemyRevealedHero: enemyHero?.name ?? null,
+        enemyRevealedHeroId: enemyHero?.id ?? null,
+        poolScarcityCount: topPoolCount,
+        blindVulnerability: BLIND_VULN_LABEL[lane],
+        predictedWinProbIfPickedNow: 50,
+        topHeroSuggestion: lockedHero
+          ? { heroId: lockedHero.id, heroName: lockedHero.name, reason: 'Already locked' }
+          : null,
+        formulaBreakdown: `Locked: ${lockedHero?.name ?? yourSlot.heroId}`,
+        verdictText: `Locked ${lockedHero?.name ?? yourSlot.heroId}`,
+      };
+    }
+
+    // Evaluate best available hero for this lane RIGHT NOW
+    let bestHero: Hero | null = null;
+    let bestHeroEdge = -Infinity;
+    let bestWinProb = 54;
+    let bestReason = '';
+
+    for (const cand of lanePool) {
+      const mpi = cand.stats[bracket].powerIndex ?? 58;
+      const compat = getHeroLaneCompatibility(cand, lane, bracket);
+      const compFit = getHeroCompCounterFit(cand, enemyCompPrediction.counterComps);
+      const isFlex = cand.lanes.length >= 2 || compat.isTournamentFlex;
+
+      if (enemyHero) {
+        // Guaranteed Counter Window: compute direct matchup edge vs enemyHero!
+        const empDirect = cand.empiricalCounters?.[enemyHero.id];
+        const empRev = enemyHero.empiricalCounters?.[cand.id];
+        const empDelta =
+          typeof empDirect === 'number' && typeof empRev === 'number'
+            ? (empDirect - empRev) / 2
+            : typeof empDirect === 'number'
+              ? empDirect
+              : typeof empRev === 'number'
+                ? -empRev
+                : 0;
+        const staticCounter =
+          (cand.strongAgainst.includes(enemyHero.id) ? 1 : 0) +
+          (enemyHero.weakAgainst.includes(cand.id) ? 1 : 0) -
+          (enemyHero.strongAgainst.includes(cand.id) ? 1.2 : 0) -
+          (cand.weakAgainst.includes(enemyHero.id) ? 1.2 : 0);
+
+        const matchupPts = empDelta * 3.2 + staticCounter * 7.5;
+        const score = matchupPts * 1.4 + mpi * 0.48 + compFit.score * 0.25 + compat.compatibilityPct * 0.15;
+        if (score > bestHeroEdge) {
+          bestHeroEdge = score;
+          bestHero = cand;
+          bestWinProb = clampVal(Math.round(52 + matchupPts * 1.05 + (mpi - 58) * 0.18), 46, 78);
+          bestReason =
+            empDelta >= 1.5
+              ? `+${empDelta.toFixed(1)}% GMS counter vs ${enemyHero.name} · ${COMP5_SHORT[compFit.bestStyle]}`
+              : staticCounter > 0
+                ? `Direct counter vs ${enemyHero.name} · MPI ${Math.round(mpi)}`
+                : `Strongest ${lane} answer vs ${enemyHero.name} · MPI ${Math.round(mpi)}`;
+        }
+      } else {
+        // Blind Pick Window: favor high blind-safety, multi-lane Flex Disguise, and Comp-Counter fit!
+        const blindSafety = cand.blindPickScore ?? (isFlex ? 80 : 66);
+        const flexLift = isFlex ? 12 : 0;
+        const score = blindSafety * 0.65 + mpi * 0.55 + flexLift + compFit.score * 0.22;
+        if (score > bestHeroEdge) {
+          bestHeroEdge = score;
+          bestHero = cand;
+          bestWinProb = clampVal(Math.round(50 + (mpi - 58) * 0.22 + (isFlex ? 3 : 0)), 48, 66);
+          bestReason = isFlex
+            ? `Flex Disguise (${cand.lanes.slice(0, 2).join('/')}) · hides lane · MPI ${Math.round(mpi)}`
+            : `Blind-safe anchor (${blindSafety} safe) · MPI ${Math.round(mpi)}`;
+        }
+      }
+    }
+
+    // Compute exact terms of PickNow(L)
+    const rOpp = enemyHero ? 38 : 0;
+    const vCounter = enemyHero
+      ? 0
+      : Math.round(BLIND_VULN_PENALTY[lane] * (isLatePhase ? 0.45 : 1.0));
+    const pScarcity = topPoolCount <= 2 ? 22 : topPoolCount <= 4 ? 14 : topPoolCount <= 6 ? 6 : 0;
+    const sBlind = enemyHero
+      ? clampVal(Math.round((bestWinProb - 52) * 0.9), 0, 18)
+      : bestHero && (bestHero.lanes.length >= 2 || getHeroLaneCompatibility(bestHero, lane, bracket).isTournamentFlex)
+        ? 11
+        : 4;
+    let cComp = 0;
+    if ((lane === 'Roam' || lane === 'EXP') && (missingFrontline || missingEngage)) cComp += 7;
+    if (lane === 'Roam' && missingPeel && enemyCompPrediction.counterComps.includes('protect')) cComp += 8;
+    if (lane === 'Mid' && yourLockedCount <= 2) cComp += 6;
+
+    const pickNowScore = clampVal(
+      Math.round(42 + rOpp + sBlind + pScarcity + cComp - vCounter),
+      12,
+      99
+    );
+
+    // Status verdict
+    let status: LaneTimingRecommendation['status'];
+    let verdictText: string;
+    if (enemyHero) {
+      status = 'PICK_NOW_COUNTER';
+      verdictText = `PICK NOW — Enemy showed ${enemyHero.name}! Guaranteed ${bestWinProb}% lane counter open.`;
+    } else if (pScarcity >= 14) {
+      status = 'PICK_NOW_SAFE';
+      verdictText = `PICK NOW (Anti-Pinch) — Only ${topPoolCount} top-tier ${lane} heroes left before enemy bans choke it.`;
+    } else if (vCounter >= 18) {
+      status = 'WAIT_FOR_ENEMY';
+      verdictText = `WAIT FOR ENEMY ${lane.toUpperCase()} — High blind counter risk (-${vCounter}). Hold for Phase 2 / R4–R5 unless flexing!`;
+    } else if (bestHero && (bestHero.lanes.length >= 2 || getHeroLaneCompatibility(bestHero, lane, bracket).isTournamentFlex)) {
+      status = 'FLEX_BAIT';
+      verdictText = `SAFE FLEX OPEN — Lock ${bestHero.name} to anchor core & disguise lanes.`;
+    } else {
+      status = 'PICK_NOW_SAFE';
+      verdictText = `SAFE EARLY PICK — Low blind counter-risk; anchors your comp spine safely.`;
+    }
+
+    const parts: string[] = [];
+    if (rOpp > 0) parts.push(`+${rOpp} Enemy ${lane} Revealed`);
+    if (sBlind > 0) parts.push(enemyHero ? `+${sBlind} Counter Edge` : `+${sBlind} Flex/Blind Safe`);
+    if (pScarcity > 0) parts.push(`+${pScarcity} Pool Pinch (${topPoolCount} left)`);
+    if (cComp > 0) parts.push(`+${cComp} Comp/Box Need`);
+    if (vCounter > 0) parts.push(`-${vCounter} Blind Risk`);
+
+    return {
+      lane,
+      status,
+      pickNowScore,
+      enemyRevealedHero: enemyHero?.name ?? null,
+      enemyRevealedHeroId: enemyHero?.id ?? null,
+      poolScarcityCount: topPoolCount,
+      blindVulnerability: BLIND_VULN_LABEL[lane],
+      predictedWinProbIfPickedNow: bestWinProb,
+      topHeroSuggestion: bestHero
+        ? { heroId: bestHero.id, heroName: bestHero.name, reason: bestReason }
+        : null,
+      formulaBreakdown: parts.join(' · ') || 'Balanced Priority',
+      verdictText,
+    };
+  });
+
+  // Sort: open lanes by highest PickNow score first, already-locked lanes last
+  return results.sort((a, b) => {
+    if (a.status === 'LOCKED' && b.status !== 'LOCKED') return 1;
+    if (b.status === 'LOCKED' && a.status !== 'LOCKED') return -1;
+    return b.pickNowScore - a.pickNowScore;
+  });
+}
+
+/**
+ * Unified Pro Draft War Room Engine synthesizing Lav's MPL Perfect Draft Guide (8I8pkqUY1kY)
+ * + Monkeyplay + Draft Coach:
+ *  - 5-Comp Counter Matrix (Poke / Engage / Split / Catch / Protect — 10/10 balanced counter rules)
+ *  - Live Enemy Comp Predictor (reads BOTH Picks & Ban Confessions from turn 1!)
+ *  - Blue Side (First Pick) vs Red Side (Second Pick) Perspective Toggle
+ *  - Complete B1–R5 Every-Slot Ban & Pick Rulebook
+ *  - Guaranteed Lane-Win Pick-Order Formula (when to PICK NOW vs WAIT FOR ENEMY)
  */
 export function evaluateProDraftFramework(params: {
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
   heroMap: Map<string, Hero>;
   bracket: RankBracket;
+  userSide?: TeamSide;
+  blueBans?: (string | null)[];
+  redBans?: (string | null)[];
+  activeTarget?: ActiveTarget;
 }): ProDraftFrameworkAnalysis {
-  const { blueSlots, redSlots, heroMap, bracket } = params;
+  const {
+    blueSlots,
+    redSlots,
+    heroMap,
+    bracket,
+    userSide = 'blue',
+    blueBans = [],
+    redBans = [],
+    activeTarget = null,
+  } = params;
 
   const blue = buildTeamBlueprint({
     side: 'blue',
@@ -452,7 +1209,52 @@ export function evaluateProDraftFramework(params: {
   const redCount = red.classifiedPicks.length;
   const totalPicked = blueCount + redCount;
 
-  // Evaluate Strategy Triangle counter edge once both sides have >= 2 picks
+  // 1. Evaluate Lav's 5-Comp Tournament Counter Matrix (Blue vs Red)
+  let compMatrix: CompMatrixMatchup = {
+    blueComp: blue.primaryComp5,
+    redComp: red.primaryComp5,
+    winner: 'even',
+    edgePts: 0,
+    headline: 'Draft 2+ heroes per side to unlock the 5-Comp Counter Matrix (Poke · Engage · Split · Catch · Protect)',
+    explanation:
+      'Engage > Poke & Split · Protect > Engage & Catch · Poke > Protect & Catch · Split > Poke & Protect · Catch > Engage & Split.',
+  };
+
+  if (blueCount >= 2 && redCount >= 2) {
+    if (comp5Beats(blue.primaryComp5, red.primaryComp5)) {
+      const pts = blueCount >= 3 && redCount >= 3 ? 3.5 : 2.0;
+      compMatrix = {
+        blueComp: blue.primaryComp5,
+        redComp: red.primaryComp5,
+        winner: 'blue',
+        edgePts: pts,
+        headline: `Blue Comp Counter: ${COMP5_LABELS[blue.primaryComp5]} counters Red’s ${COMP5_LABELS[red.primaryComp5]}`,
+        explanation: getComp5MatchupExplanation(blue.primaryComp5, red.primaryComp5),
+      };
+    } else if (comp5Beats(red.primaryComp5, blue.primaryComp5)) {
+      const pts = blueCount >= 3 && redCount >= 3 ? -3.5 : -2.0;
+      compMatrix = {
+        blueComp: blue.primaryComp5,
+        redComp: red.primaryComp5,
+        winner: 'red',
+        edgePts: pts,
+        headline: `Red Comp Counter: ${COMP5_LABELS[red.primaryComp5]} counters Blue’s ${COMP5_LABELS[blue.primaryComp5]}`,
+        explanation: getComp5MatchupExplanation(red.primaryComp5, blue.primaryComp5),
+      };
+    } else {
+      const diff = blue.comp5Scores[blue.primaryComp5] - red.comp5Scores[red.primaryComp5];
+      compMatrix = {
+        blueComp: blue.primaryComp5,
+        redComp: red.primaryComp5,
+        winner: 'even',
+        edgePts: clampVal(Number((diff * 0.08).toFixed(1)), -2.0, 2.0),
+        headline: `Mirror ${COMP5_SHORT[blue.primaryComp5]} Comp Clash`,
+        explanation: `Both teams drafted ${COMP5_LABELS[blue.primaryComp5]} — lane counters, 5-box completeness, and execution tempo decide the game.`,
+      };
+    }
+  }
+
+  // 2. Classic 3-Corner Strategy Triangle (retained for compatibility & macro view)
   let triangleWinner: TeamSide | 'even' = 'even';
   let triangleEdgePts = 0;
   let triangleHeadline = 'Draft 2+ heroes per side to unlock Lav’s Strategy Triangle matchup';
@@ -494,70 +1296,98 @@ export function evaluateProDraftFramework(params: {
     }
   }
 
-  // Live B1–R5 Phase-Specific Pro Coach Guidance (Lav's Info-Flow Framework)
-  let phaseCoachStep: string;
-  let phaseCoachAdvice: string;
-  if (totalPicked === 0) {
-    phaseCoachStep = 'Phase 1 · B1 Opening Anchor';
-    phaseCoachAdvice =
-      'Blue S1 reveals information first — lock an uncounterable Meta Anchor or Multi-Lane Flex (e.g. Zhuxin, Kalea, Harith, Lukas, Minotaur) so Red cannot read your lanes.';
-  } else if (totalPicked <= 2) {
-    phaseCoachStep = 'Phase 1 · R1–R2 Flex Pair & Deny';
-    phaseCoachAdvice =
-      'Red answers B1 with two picks together — pair a high-synergy Flex core or snatch Blue’s best combo partner while keeping lanes disguised.';
-  } else if (totalPicked <= 5) {
-    phaseCoachStep = 'Phase 1→2 · B2–B3 / R3 Bridge & Ban-2 Prep';
-    phaseCoachAdvice =
-      'Lock your primary Engage + Damage spine, then check Phase-2 Bans to remove direct counters to your win condition (e.g. ban Diggie for Group-Up, or anti-dash for Dive).';
-  } else if (totalPicked <= 8) {
-    phaseCoachStep = 'Phase 2 · R4 / B4–B5 Counter Adaptation';
-    phaseCoachAdvice =
-      'Both teams have confessed their core identities. Patch any missing Draft Coach Checklist box (Frontline, Engage, Peel, Hybrid Damage, Lord Secure) and counter enemy carries.';
-  } else if (totalPicked === 9) {
-    phaseCoachStep = 'Final Turn · R5 Surgical Counter Closer';
-    phaseCoachAdvice = `All 5 Blue heroes are revealed (${blue.draftPatternLabel})! Zero blind-pick risk — Red R5 should lock the hardest direct counter or Strategy Triangle breaker.`;
-  } else {
-    phaseCoachStep = 'Draft Locked · Execution Blueprint';
-    phaseCoachAdvice = `Both 5-man drafts are complete. ${
-      triangleWinner === 'blue'
-        ? `Blue must force ${blue.triangleLabel} tempo.`
-        : triangleWinner === 'red'
-          ? `Red must force ${red.triangleLabel} tempo.`
-          : `Mirror ${blue.triangleLabel} clash — prioritize cleaner 5-box execution & power-spike windows.`
-    }`;
-  }
+  // 3. Predict Enemy Comp (from userSide's perspective!) & Compute Guaranteed Lane-Win Timing Plan
+  const enemySide: TeamSide = userSide === 'blue' ? 'red' : 'blue';
+  const yourSlots = userSide === 'blue' ? blueSlots : redSlots;
+  const enemySlots = userSide === 'blue' ? redSlots : blueSlots;
+  const enemyBans = userSide === 'blue' ? redBans : blueBans;
+  const yourBlueprint = userSide === 'blue' ? blue : red;
+
+  const allTakenIds = new Set<string>();
+  for (const s of blueSlots) if (s.heroId) allTakenIds.add(s.heroId);
+  for (const s of redSlots) if (s.heroId) allTakenIds.add(s.heroId);
+  for (const id of blueBans) if (id) allTakenIds.add(id);
+  for (const id of redBans) if (id) allTakenIds.add(id);
+
+  const enemyCompPrediction = predictEnemyComp({
+    enemySide,
+    enemySlots,
+    enemyBans,
+    yourSlots,
+    allTakenIds,
+    heroMap,
+    bracket,
+  });
+
+  const { activeSlotRule, allSlotRules } = buildTournamentSlotRules({
+    userSide,
+    activeTarget,
+    blueBansCount: blueBans.filter(Boolean).length,
+    redBansCount: redBans.filter(Boolean).length,
+    bluePicksCount: blueCount,
+    redPicksCount: redCount,
+  });
+
+  const laneTimingPlan = computeLaneTimingPlan({
+    userSide,
+    yourSlots,
+    enemySlots,
+    allTakenIds,
+    heroMap,
+    bracket,
+    enemyCompPrediction,
+    yourBlueprint,
+  });
+
+  // Live B1–R5 Phase-Specific Pro Coach Guidance
+  const phaseCoachStep = `${activeSlotRule.code} · ${activeSlotRule.title}`;
+  const phaseCoachAdvice = `${activeSlotRule.objective} DO: ${activeSlotRule.doRule}`;
 
   const recommendedCounterStyle =
-    redCount >= blueCount && redCount > 0
-      ? `To beat Red’s ${red.triangleLabel}: ${counterStyleFor(red.primaryTriangle)}`
-      : blueCount > 0
-        ? `To beat Blue’s ${blue.triangleLabel}: ${counterStyleFor(blue.primaryTriangle)}`
-        : 'Open with high-flex Meta Anchors, then pivot into the triangle style that counters the enemy’s first confession.';
+    enemySlots.some((s) => s.heroId) || enemyBans.some(Boolean)
+      ? enemyCompPrediction.counterHeadline
+      : redCount >= blueCount && redCount > 0
+        ? `To beat Red’s ${red.triangleLabel}: ${counterStyleFor(red.primaryTriangle)}`
+        : blueCount > 0
+          ? `To beat Blue’s ${blue.triangleLabel}: ${counterStyleFor(blue.primaryTriangle)}`
+          : 'Open with high-flex Meta Anchors, then pivot into the comp that counters the enemy’s first confession.';
 
-  // Strategic Ban Tip (Monkeyplay & Lav Ban Theory: Protect Win-Con / Deny Synergy / Bait Ban)
+  // Strategic Ban Tip (Tailored to your side & predicted enemy comp!)
   let strategicBanTip =
-    'Ban Theory (Monkeyplay/Lav): Use Phase-1 bans on Meta/Flex powerhouses & Bait Bans; save Phase-2 bans to protect your revealed Win Condition from direct counter-picks.';
+    'Ban Theory (Lav): Phase-1 bans control broken OP/flex anchors (Blue can Leave 2 OP Open); Phase-2 bans (Red first) pinch enemy open roles & protect your revealed win condition.';
   if (blue.draftPattern === 'aoe_teamfight' || red.draftPattern === 'aoe_teamfight') {
     strategicBanTip =
-      'Strategic Counter-Ban Alert: AoE Teamfight comps MUST ban Diggie (Time Journey) & Faramis (Cult Altar), or leave one OP bait open to force enemy into an awkward R1–R2.';
+      'Strategic Counter-Ban Alert: Engage / AoE Teamfight comps MUST ban Diggie (Time Journey) & Faramis (Cult Altar), or leave 2 OP baits open to force an awkward R1–R2.';
   } else if (blue.draftPattern === 'protect_carry' || red.draftPattern === 'protect_carry') {
     strategicBanTip =
       'Strategic Counter-Ban Alert: Protect-the-Carry comps MUST ban backline diving Assassins (Fanny, Ling, Hayabusa, Joy) & burst Suppressors (Franco, Kaja).';
   } else if (blue.draftPattern === 'pickoff_catch' || red.draftPattern === 'pickoff_catch') {
     strategicBanTip =
-      'Strategic Counter-Ban Alert: Pick-Off comps should ban Tanky anti-pick frontline & global savers (Mathilda, Chip, Diggie, Hylos) that deny clean 1-shot catches.';
+      'Strategic Counter-Ban Alert: Catch / Pick-Off comps should ban global savers & peelers (Mathilda, Chip, Diggie, Estes) that deny clean 1-shot catches.';
   } else if (blue.draftPattern === 'split_macro' || red.draftPattern === 'split_macro') {
     strategicBanTip =
-      'Strategic Counter-Ban Alert: Split-Push comps should ban Global-Catch & Hard-Engage punishers (Chip, Aldous, Khufra, Minsitthar, Phoveus) that collapse on side waves.';
+      'Strategic Counter-Ban Alert: Split comps should ban Global-Catch & Hard-Engage punishers (Chip, Aldous, Khufra, Minsitthar, Phoveus) that collapse on side waves.';
+  } else if (totalPicked === 0 && userSide === 'blue') {
+    strategicBanTip =
+      'Blue Side First-Pick Rule: Leave 2 broken S+ anchors open in Phase-1 Bans so Red cannot ban both — you guarantee stealing one at B1!';
+  } else if (totalPicked === 0 && userSide === 'red') {
+    strategicBanTip =
+      'Red Side 2nd-Pick Rule: Never leave exactly 1 broken hero open for Blue B1 — either ban all S+ threats or leave 2+ open to trade 1-for-2 at R1–R2!';
   }
 
   return {
+    userSide,
     blue,
     red,
     triangleWinner,
     triangleHeadline,
     triangleExplanation,
     triangleEdgePts,
+    compMatrix,
+    enemyCompPrediction,
+    activeSlotRule,
+    allSlotRules,
+    laneTimingPlan,
     phaseCoachStep,
     phaseCoachAdvice,
     recommendedCounterStyle,

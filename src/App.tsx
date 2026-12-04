@@ -363,10 +363,16 @@ export function App() {
     return set;
   }, [blueBans, redBans, activeBanCountPerSide]);
 
-  // Deterministic Predictive Win-Rate Engine
+  // Deterministic Predictive Win-Rate Engine + MPL Tournament Pro Draft War Room
   const analysis = useMemo(
-    () => calculateDraftAnalysis(blueSlots, redSlots, heroes, bracket),
-    [blueSlots, redSlots, heroes, bracket]
+    () =>
+      calculateDraftAnalysis(blueSlots, redSlots, heroes, bracket, {
+        userSide: mySide,
+        blueBans: blueBans.slice(0, activeBanCountPerSide),
+        redBans: redBans.slice(0, activeBanCountPerSide),
+        activeTarget,
+      }),
+    [blueSlots, redSlots, heroes, bracket, mySide, blueBans, redBans, activeBanCountPerSide, activeTarget]
   );
 
   // "Why They Are Winning" Tactical Breakdown Engine
@@ -1262,6 +1268,8 @@ export function App() {
                   });
                 }
               }}
+              userSide={mySide}
+              onChangeUserSide={setMySide}
               completedSteps={completedSteps}
               totalSteps={draftSequence.length}
               blueSlots={blueSlots}
@@ -1354,10 +1362,13 @@ export function App() {
               />
             </div>
 
-            {/* MPL Pro Draft War Room (Lav Strategy Triangle · Monkeyplay Patterns · Draft Coach 5-Box Audit) */}
+            {/* MPL Pro Draft War Room (Lav 5-Comp Matrix · Enemy Predictor · B1-R5 Rules · Lane Timing Formula) */}
             {analysis.proFramework && (
               <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
-                <ProDraftWarRoom framework={analysis.proFramework} />
+                <ProDraftWarRoom
+                  framework={analysis.proFramework}
+                  onChangeUserSide={setMySide}
+                />
               </div>
             )}
 
