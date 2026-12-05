@@ -1,0 +1,8 @@
+{
+  "name": "DraftSense",
+  "description": "Mobile Legends: Bang Bang (MLBB) Meta Draft Simulator, Predictive Win-Rate Engine, Solo-Q Assistant, Adaptive Counter-Builds, and Tactical Map Coach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

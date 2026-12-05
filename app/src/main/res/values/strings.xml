@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">DraftSense</string>
+    <string name="app_subtitle">MLBB Meta Draft &amp; Tactical Coach</string>
+    <string name="nav_arena">5v5 Arena</string>
+    <string name="nav_soloq">Solo-Q</string>
+    <string name="nav_builds">Builds</string>
+    <string name="nav_strategy">Strategy</string>
+    <string name="action_quick_fill">Preset</string>
+    <string name="action_swap_sides">Swap</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_pool">My Pool</string>
+    <string name="action_deep_coach">Generate Deep Coach</string>
+    <string name="loading_telemetry">Loading DraftSense MLBB Telemetry…</string>
+    <string name="error_load_telemetry">Failed to load hero telemetry</string>
+    <string name="empty_draft_hint">Tap any Ban or Pick slot or press Preset to simulate an MPL draft.</string>
+    <string name="search_heroes_hint">Search 133 MLBB heroes…</string>
+    <string name="cd_blue_team">Blue team</string>
+    <string name="cd_red_team">Red team</string>
+    <string name="cd_clear_slot">Clear hero slot</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_tactical_map">Land of Dawn tactical strategy map</string>
+</resources>
