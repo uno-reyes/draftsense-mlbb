@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.5.0",
   "patchVersion": "Season 42 · Patch 2.2.23 · All 133 Heroes",
-  "lastUpdated": "2026-12-04T13:51:54Z",
+  "lastUpdated": "2026-12-05T13:10:29Z",
   "source": "Moonton Official MLBB GMS Rank Stats API (Mythical Glory+, Mythic & Legend)",
   "heroes": [
     {
@@ -19,20 +19,20 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.0,
-          "pickRate": 7.6,
+          "winRate": 48.9,
+          "pickRate": 7.5,
           "banRate": 1.3,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 49.0,
           "pickRate": 11.4,
-          "banRate": 5.1,
+          "banRate": 5.2,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 49.0,
-          "pickRate": 3.2,
+          "pickRate": 4.7,
           "banRate": 1.3,
           "tier": "B"
         }
@@ -151,12 +151,12 @@
         "legend_mythic": {
           "winRate": 51.2,
           "pickRate": 3.7,
-          "banRate": 1.5,
+          "banRate": 1.6,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 49.5,
-          "pickRate": 1.4,
+          "pickRate": 2.1,
           "banRate": 0.7,
           "tier": "B"
         }
@@ -269,8 +269,8 @@
       "accentColor": "#D97706",
       "stats": {
         "mythical_glory": {
-          "winRate": 53.2,
-          "pickRate": 4.4,
+          "winRate": 53.1,
+          "pickRate": 4.5,
           "banRate": 0.4,
           "tier": "A"
         },
@@ -282,7 +282,7 @@
         },
         "pro_meta": {
           "winRate": 53.2,
-          "pickRate": 1.9,
+          "pickRate": 2.8,
           "banRate": 0.4,
           "tier": "A"
         }
@@ -406,20 +406,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 50.2,
-          "pickRate": 8.7,
-          "banRate": 8.0,
+          "pickRate": 8.6,
+          "banRate": 7.9,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 49.7,
-          "pickRate": 7.0,
-          "banRate": 20.5,
+          "pickRate": 6.9,
+          "banRate": 20.4,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 50.2,
-          "pickRate": 3.7,
-          "banRate": 8.4,
+          "pickRate": 5.4,
+          "banRate": 8.2,
           "tier": "B"
         }
       },
@@ -572,7 +572,7 @@
       "stats": {
         "mythical_glory": {
           "winRate": 47.9,
-          "pickRate": 7.7,
+          "pickRate": 7.6,
           "banRate": 0.2,
           "tier": "B"
         },
@@ -584,7 +584,7 @@
         },
         "pro_meta": {
           "winRate": 47.9,
-          "pickRate": 3.3,
+          "pickRate": 4.8,
           "banRate": 0.2,
           "tier": "B"
         }
@@ -717,14 +717,14 @@
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.2,
+          "winRate": 49.3,
           "pickRate": 5.2,
           "banRate": 0.3,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 49.5,
-          "pickRate": 1.5,
+          "pickRate": 2.2,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -837,14 +837,14 @@
         },
         "legend_mythic": {
           "winRate": 50.0,
-          "pickRate": 16.7,
-          "banRate": 17.0,
+          "pickRate": 16.6,
+          "banRate": 17.1,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 49.4,
-          "pickRate": 8.1,
-          "banRate": 11.9,
+          "pickRate": 11.9,
+          "banRate": 11.7,
           "tier": "B"
         }
       },
@@ -986,7 +986,7 @@
         "mythical_glory": {
           "winRate": 57.4,
           "pickRate": 5.8,
-          "banRate": 0.7,
+          "banRate": 0.8,
           "tier": "SS"
         },
         "legend_mythic": {
@@ -997,7 +997,7 @@
         },
         "pro_meta": {
           "winRate": 57.4,
-          "pickRate": 2.5,
+          "pickRate": 3.7,
           "banRate": 0.8,
           "tier": "S"
         }
@@ -1118,19 +1118,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 48.0,
-          "pickRate": 6.5,
-          "banRate": 1.0,
+          "pickRate": 6.6,
+          "banRate": 1.1,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 46.8,
-          "pickRate": 4.7,
+          "winRate": 46.7,
+          "pickRate": 4.8,
           "banRate": 1.0,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.0,
-          "pickRate": 2.7,
+          "pickRate": 4.1,
           "banRate": 1.1,
           "tier": "B"
         }
@@ -1255,19 +1255,19 @@
         "mythical_glory": {
           "winRate": 49.1,
           "pickRate": 9.5,
-          "banRate": 7.3,
+          "banRate": 7.2,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 52.0,
-          "pickRate": 7.6,
-          "banRate": 8.4,
+          "pickRate": 7.5,
+          "banRate": 8.2,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 49.1,
-          "pickRate": 4.0,
-          "banRate": 7.7,
+          "pickRate": 5.9,
+          "banRate": 7.5,
           "tier": "B"
         }
       },
@@ -1394,21 +1394,21 @@
       "accentColor": "#EA580C",
       "stats": {
         "mythical_glory": {
-          "winRate": 53.3,
-          "pickRate": 6.3,
-          "banRate": 12.0,
+          "winRate": 53.4,
+          "pickRate": 6.1,
+          "banRate": 11.3,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 52.7,
-          "pickRate": 3.5,
-          "banRate": 6.5,
+          "pickRate": 3.4,
+          "banRate": 6.2,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 53.3,
-          "pickRate": 2.7,
-          "banRate": 12.6,
+          "pickRate": 3.9,
+          "banRate": 12.1,
           "tier": "A"
         }
       },
@@ -1533,19 +1533,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 48.3,
-          "pickRate": 4.9,
+          "pickRate": 5.0,
           "banRate": 0.1,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 48.6,
-          "pickRate": 6.6,
+          "pickRate": 6.7,
           "banRate": 0.5,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.3,
-          "pickRate": 2.1,
+          "pickRate": 3.1,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -1660,7 +1660,7 @@
         "mythical_glory": {
           "winRate": 49.9,
           "pickRate": 15.0,
-          "banRate": 5.6,
+          "banRate": 5.7,
           "tier": "B"
         },
         "legend_mythic": {
@@ -1671,8 +1671,8 @@
         },
         "pro_meta": {
           "winRate": 49.9,
-          "pickRate": 6.3,
-          "banRate": 5.9,
+          "pickRate": 9.3,
+          "banRate": 5.8,
           "tier": "B"
         }
       },
@@ -1792,20 +1792,20 @@
       "accentColor": "#DC2626",
       "stats": {
         "mythical_glory": {
-          "winRate": 45.1,
+          "winRate": 45.2,
           "pickRate": 3.4,
           "banRate": 0.2,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 46.6,
-          "pickRate": 7.2,
+          "winRate": 46.7,
+          "pickRate": 7.3,
           "banRate": 0.4,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 45.1,
-          "pickRate": 1.4,
+          "pickRate": 2.1,
           "banRate": 0.2,
           "tier": "Trap"
         }
@@ -1917,13 +1917,13 @@
         },
         "legend_mythic": {
           "winRate": 51.4,
-          "pickRate": 5.0,
+          "pickRate": 5.1,
           "banRate": 0.3,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 51.4,
-          "pickRate": 2.2,
+          "pickRate": 3.2,
           "banRate": 0.2,
           "tier": "A"
         }
@@ -2034,7 +2034,7 @@
       "stats": {
         "mythical_glory": {
           "winRate": 51.9,
-          "pickRate": 6.4,
+          "pickRate": 6.3,
           "banRate": 2.6,
           "tier": "A"
         },
@@ -2046,7 +2046,7 @@
         },
         "pro_meta": {
           "winRate": 51.9,
-          "pickRate": 2.7,
+          "pickRate": 4.0,
           "banRate": 2.7,
           "tier": "A"
         }
@@ -2171,7 +2171,7 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 45.8,
+          "winRate": 45.5,
           "pickRate": 0.5,
           "banRate": 0.1,
           "tier": "Trap"
@@ -2183,8 +2183,8 @@
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 45.8,
-          "pickRate": 0.2,
+          "winRate": 45.7,
+          "pickRate": 0.3,
           "banRate": 0.1,
           "tier": "Trap"
         }
@@ -2342,13 +2342,13 @@
         },
         "legend_mythic": {
           "winRate": 49.5,
-          "pickRate": 5.4,
+          "pickRate": 5.3,
           "banRate": 0.4,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 50.4,
-          "pickRate": 3.6,
+          "pickRate": 5.3,
           "banRate": 0.4,
           "tier": "B"
         }
@@ -2461,21 +2461,21 @@
       "accentColor": "#22C55E",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.5,
-          "pickRate": 16.8,
+          "winRate": 50.6,
+          "pickRate": 16.7,
           "banRate": 57.2,
           "tier": "S"
         },
         "legend_mythic": {
           "winRate": 53.2,
           "pickRate": 14.3,
-          "banRate": 62.3,
+          "banRate": 62.2,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 50.8,
-          "pickRate": 7.1,
-          "banRate": 59.9,
+          "winRate": 50.7,
+          "pickRate": 10.5,
+          "banRate": 58.8,
           "tier": "A"
         }
       },
@@ -2622,7 +2622,7 @@
         },
         "pro_meta": {
           "winRate": 51.6,
-          "pickRate": 2.2,
+          "pickRate": 3.2,
           "banRate": 0.3,
           "tier": "A"
         }
@@ -2761,7 +2761,7 @@
         },
         "pro_meta": {
           "winRate": 50.0,
-          "pickRate": 4.2,
+          "pickRate": 6.2,
           "banRate": 1.0,
           "tier": "B"
         }
@@ -2874,7 +2874,7 @@
       "stats": {
         "mythical_glory": {
           "winRate": 54.9,
-          "pickRate": 10.4,
+          "pickRate": 10.5,
           "banRate": 0.7,
           "tier": "S"
         },
@@ -2886,7 +2886,7 @@
         },
         "pro_meta": {
           "winRate": 54.9,
-          "pickRate": 4.4,
+          "pickRate": 6.5,
           "banRate": 0.7,
           "tier": "A"
         }
@@ -3009,21 +3009,21 @@
       "accentColor": "#BE123C",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.3,
-          "pickRate": 16.0,
-          "banRate": 36.8,
+          "winRate": 52.2,
+          "pickRate": 15.9,
+          "banRate": 36.6,
           "tier": "S"
         },
         "legend_mythic": {
           "winRate": 53.8,
-          "pickRate": 10.8,
-          "banRate": 13.5,
+          "pickRate": 10.7,
+          "banRate": 13.4,
           "tier": "S"
         },
         "pro_meta": {
-          "winRate": 52.5,
-          "pickRate": 6.8,
-          "banRate": 38.6,
+          "winRate": 52.4,
+          "pickRate": 10.0,
+          "banRate": 37.8,
           "tier": "A"
         }
       },
@@ -3158,7 +3158,7 @@
         },
         "pro_meta": {
           "winRate": 50.6,
-          "pickRate": 3.0,
+          "pickRate": 4.4,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -3287,7 +3287,7 @@
         },
         "pro_meta": {
           "winRate": 46.3,
-          "pickRate": 1.7,
+          "pickRate": 2.5,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -3392,20 +3392,20 @@
       "accentColor": "#06B6D4",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.2,
-          "pickRate": 0.5,
+          "winRate": 48.3,
+          "pickRate": 0.6,
           "banRate": 0.2,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 47.2,
+          "winRate": 47.0,
           "pickRate": 0.4,
           "banRate": 0.2,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.2,
-          "pickRate": 0.2,
+          "pickRate": 0.3,
           "banRate": 0.2,
           "tier": "B"
         }
@@ -3548,19 +3548,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 44.6,
-          "pickRate": 10.2,
+          "pickRate": 10.3,
           "banRate": 2.0,
           "tier": "Trap"
         },
         "legend_mythic": {
           "winRate": 44.9,
-          "pickRate": 11.4,
-          "banRate": 4.3,
+          "pickRate": 11.5,
+          "banRate": 4.4,
           "tier": "Trap"
         },
         "pro_meta": {
           "winRate": 44.6,
-          "pickRate": 4.3,
+          "pickRate": 6.4,
           "banRate": 2.1,
           "tier": "Trap"
         }
@@ -3683,19 +3683,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 48.2,
-          "pickRate": 6.5,
+          "pickRate": 6.4,
           "banRate": 0.7,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 49.3,
-          "pickRate": 5.8,
+          "pickRate": 5.7,
           "banRate": 1.8,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.2,
-          "pickRate": 2.7,
+          "pickRate": 4.0,
           "banRate": 0.7,
           "tier": "B"
         }
@@ -3817,20 +3817,20 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.2,
-          "pickRate": 9.4,
+          "winRate": 48.1,
+          "pickRate": 9.3,
           "banRate": 0.1,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.0,
+          "winRate": 48.9,
           "pickRate": 6.4,
-          "banRate": 0.2,
+          "banRate": 0.3,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.2,
-          "pickRate": 4.0,
+          "pickRate": 5.9,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -3956,13 +3956,13 @@
         },
         "legend_mythic": {
           "winRate": 49.6,
-          "pickRate": 6.5,
+          "pickRate": 6.4,
           "banRate": 0.8,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 50.1,
-          "pickRate": 3.8,
+          "pickRate": 5.6,
           "banRate": 0.4,
           "tier": "B"
         }
@@ -4085,13 +4085,13 @@
         },
         "legend_mythic": {
           "winRate": 52.4,
-          "pickRate": 9.5,
+          "pickRate": 9.4,
           "banRate": 1.2,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 51.0,
-          "pickRate": 3.4,
+          "pickRate": 5.0,
           "banRate": 0.6,
           "tier": "A"
         }
@@ -4208,21 +4208,21 @@
       "accentColor": "#FACC15",
       "stats": {
         "mythical_glory": {
-          "winRate": 56.0,
+          "winRate": 55.9,
           "pickRate": 2.8,
-          "banRate": 5.8,
+          "banRate": 5.9,
           "tier": "S"
         },
         "legend_mythic": {
           "winRate": 53.0,
           "pickRate": 1.6,
-          "banRate": 3.4,
+          "banRate": 3.3,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 56.0,
-          "pickRate": 1.2,
-          "banRate": 6.1,
+          "pickRate": 1.8,
+          "banRate": 6.0,
           "tier": "S"
         }
       },
@@ -4371,7 +4371,7 @@
         },
         "pro_meta": {
           "winRate": 51.3,
-          "pickRate": 4.8,
+          "pickRate": 7.1,
           "banRate": 1.1,
           "tier": "A"
         }
@@ -4490,7 +4490,7 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.2,
+          "winRate": 52.1,
           "pickRate": 2.5,
           "banRate": 0.1,
           "tier": "A"
@@ -4503,7 +4503,7 @@
         },
         "pro_meta": {
           "winRate": 52.2,
-          "pickRate": 1.1,
+          "pickRate": 1.6,
           "banRate": 0.1,
           "tier": "A"
         }
@@ -4629,7 +4629,7 @@
       "stats": {
         "mythical_glory": {
           "winRate": 46.8,
-          "pickRate": 9.0,
+          "pickRate": 8.9,
           "banRate": 1.4,
           "tier": "B"
         },
@@ -4641,7 +4641,7 @@
         },
         "pro_meta": {
           "winRate": 46.8,
-          "pickRate": 3.8,
+          "pickRate": 5.6,
           "banRate": 1.5,
           "tier": "B"
         }
@@ -4788,21 +4788,21 @@
       "accentColor": "#34D399",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.6,
+          "winRate": 52.5,
           "pickRate": 6.1,
-          "banRate": 34.1,
+          "banRate": 34.3,
           "tier": "S"
         },
         "legend_mythic": {
           "winRate": 52.9,
-          "pickRate": 5.7,
-          "banRate": 64.1,
+          "pickRate": 5.6,
+          "banRate": 64.3,
           "tier": "S"
         },
         "pro_meta": {
           "winRate": 52.6,
-          "pickRate": 2.6,
-          "banRate": 35.7,
+          "pickRate": 3.8,
+          "banRate": 35.1,
           "tier": "A"
         }
       },
@@ -4952,19 +4952,19 @@
         "mythical_glory": {
           "winRate": 50.3,
           "pickRate": 16.3,
-          "banRate": 32.3,
+          "banRate": 32.2,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.3,
-          "pickRate": 17.1,
-          "banRate": 51.0,
+          "winRate": 50.4,
+          "pickRate": 17.2,
+          "banRate": 50.9,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 50.3,
-          "pickRate": 6.9,
-          "banRate": 33.8,
+          "pickRate": 10.2,
+          "banRate": 33.2,
           "tier": "B"
         }
       },
@@ -5097,7 +5097,7 @@
         },
         "pro_meta": {
           "winRate": 43.0,
-          "pickRate": 3.3,
+          "pickRate": 4.8,
           "banRate": 1.8,
           "tier": "Trap"
         }
@@ -5241,7 +5241,7 @@
         },
         "pro_meta": {
           "winRate": 50.7,
-          "pickRate": 0.5,
+          "pickRate": 0.7,
           "banRate": 0.4,
           "tier": "B"
         }
@@ -5370,19 +5370,19 @@
         "mythical_glory": {
           "winRate": 53.9,
           "pickRate": 12.6,
-          "banRate": 15.1,
+          "banRate": 15.3,
           "tier": "S"
         },
         "legend_mythic": {
           "winRate": 53.9,
           "pickRate": 7.5,
-          "banRate": 17.6,
+          "banRate": 17.7,
           "tier": "S"
         },
         "pro_meta": {
           "winRate": 53.9,
-          "pickRate": 5.3,
-          "banRate": 15.8,
+          "pickRate": 7.9,
+          "banRate": 15.6,
           "tier": "A"
         }
       },
@@ -5513,20 +5513,20 @@
       "accentColor": "#64748B",
       "stats": {
         "mythical_glory": {
-          "winRate": 40.8,
-          "pickRate": 6.8,
+          "winRate": 41.1,
+          "pickRate": 6.9,
           "banRate": 1.8,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 42.0,
+          "winRate": 42.3,
           "pickRate": 11.0,
           "banRate": 3.7,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 40.8,
-          "pickRate": 2.9,
+          "winRate": 40.9,
+          "pickRate": 4.3,
           "banRate": 1.9,
           "tier": "Trap"
         }
@@ -5644,14 +5644,14 @@
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.5,
-          "pickRate": 3.4,
+          "winRate": 50.6,
+          "pickRate": 3.5,
           "banRate": 2.1,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 52.5,
-          "pickRate": 2.5,
+          "pickRate": 3.7,
           "banRate": 1.3,
           "tier": "A"
         }
@@ -5786,21 +5786,21 @@
       "accentColor": "#60A5FA",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.3,
-          "pickRate": 13.2,
-          "banRate": 13.0,
+          "winRate": 52.4,
+          "pickRate": 13.1,
+          "banRate": 13.2,
           "tier": "S"
         },
         "legend_mythic": {
           "winRate": 49.3,
-          "pickRate": 9.6,
-          "banRate": 9.2,
+          "pickRate": 9.5,
+          "banRate": 9.3,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 52.3,
-          "pickRate": 5.6,
-          "banRate": 13.6,
+          "pickRate": 8.2,
+          "banRate": 13.4,
           "tier": "A"
         }
       },
@@ -5933,14 +5933,14 @@
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 44.9,
+          "winRate": 45.0,
           "pickRate": 6.4,
           "banRate": 0.4,
           "tier": "Trap"
         },
         "pro_meta": {
           "winRate": 44.2,
-          "pickRate": 1.4,
+          "pickRate": 2.0,
           "banRate": 0.1,
           "tier": "Trap"
         }
@@ -6065,19 +6065,19 @@
         "mythical_glory": {
           "winRate": 50.3,
           "pickRate": 7.6,
-          "banRate": 33.8,
+          "banRate": 33.7,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 53.6,
+          "winRate": 53.7,
           "pickRate": 5.9,
-          "banRate": 46.7,
+          "banRate": 46.5,
           "tier": "SS"
         },
         "pro_meta": {
           "winRate": 50.3,
-          "pickRate": 3.2,
-          "banRate": 35.4,
+          "pickRate": 4.7,
+          "banRate": 34.7,
           "tier": "B"
         }
       },
@@ -6228,7 +6228,7 @@
         },
         "pro_meta": {
           "winRate": 51.9,
-          "pickRate": 1.9,
+          "pickRate": 2.8,
           "banRate": 0.2,
           "tier": "A"
         }
@@ -6351,19 +6351,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 44.0,
-          "pickRate": 14.1,
+          "pickRate": 14.2,
           "banRate": 1.1,
           "tier": "Trap"
         },
         "legend_mythic": {
           "winRate": 41.2,
-          "pickRate": 12.9,
-          "banRate": 2.1,
+          "pickRate": 13.0,
+          "banRate": 2.2,
           "tier": "Trap"
         },
         "pro_meta": {
           "winRate": 44.0,
-          "pickRate": 6.0,
+          "pickRate": 8.9,
           "banRate": 1.2,
           "tier": "Trap"
         }
@@ -6509,7 +6509,7 @@
         },
         "pro_meta": {
           "winRate": 46.0,
-          "pickRate": 1.3,
+          "pickRate": 1.9,
           "banRate": 0.5,
           "tier": "B"
         }
@@ -6632,7 +6632,7 @@
       "stats": {
         "mythical_glory": {
           "winRate": 51.2,
-          "pickRate": 11.2,
+          "pickRate": 11.3,
           "banRate": 1.4,
           "tier": "A"
         },
@@ -6644,7 +6644,7 @@
         },
         "pro_meta": {
           "winRate": 51.2,
-          "pickRate": 4.7,
+          "pickRate": 7.0,
           "banRate": 1.4,
           "tier": "A"
         }
@@ -6773,13 +6773,13 @@
         },
         "legend_mythic": {
           "winRate": 48.5,
-          "pickRate": 14.7,
-          "banRate": 4.5,
+          "pickRate": 14.6,
+          "banRate": 4.6,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 49.0,
-          "pickRate": 5.0,
+          "pickRate": 7.4,
           "banRate": 2.0,
           "tier": "B"
         }
@@ -6885,13 +6885,13 @@
         },
         "legend_mythic": {
           "winRate": 53.4,
-          "pickRate": 30.3,
-          "banRate": 6.0,
+          "pickRate": 30.5,
+          "banRate": 6.1,
           "tier": "S"
         },
         "pro_meta": {
           "winRate": 51.5,
-          "pickRate": 7.1,
+          "pickRate": 10.5,
           "banRate": 1.8,
           "tier": "A"
         }
@@ -7018,20 +7018,20 @@
       "accentColor": "#EF4444",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.3,
-          "pickRate": 3.6,
+          "winRate": 49.4,
+          "pickRate": 3.7,
           "banRate": 3.1,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 50.4,
+          "winRate": 50.3,
           "pickRate": 3.7,
           "banRate": 6.5,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 49.3,
-          "pickRate": 1.5,
+          "pickRate": 2.3,
           "banRate": 3.2,
           "tier": "B"
         }
@@ -7177,7 +7177,7 @@
         },
         "pro_meta": {
           "winRate": 48.7,
-          "pickRate": 0.9,
+          "pickRate": 1.3,
           "banRate": 0.0,
           "tier": "B"
         }
@@ -7325,12 +7325,12 @@
         "legend_mythic": {
           "winRate": 48.2,
           "pickRate": 10.0,
-          "banRate": 3.9,
+          "banRate": 4.0,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.7,
-          "pickRate": 2.7,
+          "pickRate": 4.0,
           "banRate": 0.9,
           "tier": "B"
         }
@@ -7467,20 +7467,20 @@
       "accentColor": "#F43F5E",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.3,
+          "winRate": 48.2,
           "pickRate": 7.6,
           "banRate": 0.6,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.1,
+          "winRate": 48.0,
           "pickRate": 7.6,
           "banRate": 1.8,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.3,
-          "pickRate": 3.2,
+          "pickRate": 4.7,
           "banRate": 0.6,
           "tier": "B"
         }
@@ -7612,12 +7612,12 @@
         "legend_mythic": {
           "winRate": 48.5,
           "pickRate": 8.0,
-          "banRate": 7.5,
+          "banRate": 7.6,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 46.8,
-          "pickRate": 1.9,
+          "pickRate": 2.8,
           "banRate": 2.6,
           "tier": "B"
         }
@@ -7741,20 +7741,20 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.7,
+          "winRate": 48.8,
           "pickRate": 4.4,
-          "banRate": 4.8,
+          "banRate": 4.9,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 52.1,
+          "winRate": 52.2,
           "pickRate": 7.6,
-          "banRate": 25.9,
+          "banRate": 26.2,
           "tier": "S"
         },
         "pro_meta": {
           "winRate": 48.7,
-          "pickRate": 1.9,
+          "pickRate": 2.8,
           "banRate": 5.0,
           "tier": "B"
         }
@@ -7880,19 +7880,19 @@
         "mythical_glory": {
           "winRate": 49.6,
           "pickRate": 7.6,
-          "banRate": 84.1,
+          "banRate": 83.9,
           "tier": "S"
         },
         "legend_mythic": {
-          "winRate": 50.5,
+          "winRate": 50.6,
           "pickRate": 5.2,
-          "banRate": 61.8,
+          "banRate": 61.4,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.8,
-          "pickRate": 3.2,
-          "banRate": 88.1,
+          "winRate": 49.7,
+          "pickRate": 4.7,
+          "banRate": 86.4,
           "tier": "A"
         }
       },
@@ -8015,20 +8015,20 @@
       "accentColor": "#06B6D4",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.9,
+          "winRate": 47.0,
           "pickRate": 2.5,
           "banRate": 0.1,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.7,
+          "winRate": 49.6,
           "pickRate": 3.2,
           "banRate": 0.3,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 46.9,
-          "pickRate": 1.1,
+          "pickRate": 1.6,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -8164,7 +8164,7 @@
         },
         "pro_meta": {
           "winRate": 53.3,
-          "pickRate": 2.2,
+          "pickRate": 3.2,
           "banRate": 0.1,
           "tier": "A"
         }
@@ -8294,7 +8294,7 @@
         },
         "pro_meta": {
           "winRate": 50.5,
-          "pickRate": 3.3,
+          "pickRate": 4.8,
           "banRate": 0.5,
           "tier": "B"
         }
@@ -8425,20 +8425,20 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 47.6,
+          "winRate": 47.7,
           "pickRate": 2.6,
-          "banRate": 0.1,
+          "banRate": 0.2,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.5,
+          "winRate": 48.4,
           "pickRate": 4.7,
           "banRate": 0.5,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 47.6,
-          "pickRate": 1.1,
+          "pickRate": 1.6,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -8557,7 +8557,7 @@
         },
         "pro_meta": {
           "winRate": 48.2,
-          "pickRate": 2.2,
+          "pickRate": 3.3,
           "banRate": 0.8,
           "tier": "B"
         }
@@ -8674,20 +8674,20 @@
       "accentColor": "#FACC15",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.9,
-          "pickRate": 1.9,
+          "winRate": 50.2,
+          "pickRate": 2.0,
           "banRate": 0.2,
-          "tier": "B"
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 47.4,
+          "winRate": 47.6,
           "pickRate": 1.0,
           "banRate": 0.2,
           "tier": "B"
         },
         "pro_meta": {
-          "winRate": 49.9,
-          "pickRate": 0.8,
+          "winRate": 50.0,
+          "pickRate": 1.2,
           "banRate": 0.2,
           "tier": "B"
         }
@@ -8828,19 +8828,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 49.2,
-          "pickRate": 5.8,
+          "pickRate": 5.9,
           "banRate": 0.3,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 49.9,
-          "pickRate": 7.9,
+          "pickRate": 8.0,
           "banRate": 1.1,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 49.2,
-          "pickRate": 2.5,
+          "pickRate": 3.7,
           "banRate": 0.3,
           "tier": "B"
         }
@@ -8953,13 +8953,13 @@
         },
         "legend_mythic": {
           "winRate": 50.4,
-          "pickRate": 7.0,
+          "pickRate": 6.9,
           "banRate": 3.8,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 51.2,
-          "pickRate": 3.7,
+          "pickRate": 5.5,
           "banRate": 2.0,
           "tier": "A"
         }
@@ -9077,7 +9077,7 @@
       "stats": {
         "mythical_glory": {
           "winRate": 50.6,
-          "pickRate": 10.5,
+          "pickRate": 10.4,
           "banRate": 1.5,
           "tier": "A"
         },
@@ -9089,7 +9089,7 @@
         },
         "pro_meta": {
           "winRate": 50.6,
-          "pickRate": 4.4,
+          "pickRate": 6.5,
           "banRate": 1.6,
           "tier": "B"
         }
@@ -9209,19 +9209,19 @@
         "mythical_glory": {
           "winRate": 49.6,
           "pickRate": 8.4,
-          "banRate": 28.7,
+          "banRate": 28.4,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 49.6,
           "pickRate": 4.4,
-          "banRate": 11.4,
+          "banRate": 11.3,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 49.6,
-          "pickRate": 3.6,
-          "banRate": 30.1,
+          "pickRate": 5.3,
+          "banRate": 29.4,
           "tier": "B"
         }
       },
@@ -9343,21 +9343,21 @@
       "accentColor": "#00E5FF",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.1,
+          "winRate": 52.2,
           "pickRate": 8.6,
           "banRate": 14.6,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.7,
+          "winRate": 49.6,
           "pickRate": 4.7,
-          "banRate": 2.8,
+          "banRate": 2.7,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 52.1,
-          "pickRate": 3.6,
-          "banRate": 15.3,
+          "pickRate": 5.3,
+          "banRate": 15.0,
           "tier": "A"
         }
       },
@@ -9490,20 +9490,20 @@
       "accentColor": "#7C3AED",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.8,
+          "winRate": 48.9,
           "pickRate": 9.1,
-          "banRate": 6.4,
+          "banRate": 6.6,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.4,
+          "winRate": 49.5,
           "pickRate": 11.9,
-          "banRate": 10.2,
+          "banRate": 10.4,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.8,
-          "pickRate": 3.8,
+          "pickRate": 5.7,
           "banRate": 6.7,
           "tier": "B"
         }
@@ -9625,7 +9625,7 @@
       "accentColor": "#22D3EE",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.8,
+          "winRate": 49.7,
           "pickRate": 6.4,
           "banRate": 0.7,
           "tier": "B"
@@ -9638,7 +9638,7 @@
         },
         "pro_meta": {
           "winRate": 49.8,
-          "pickRate": 2.7,
+          "pickRate": 4.0,
           "banRate": 0.7,
           "tier": "B"
         }
@@ -9767,14 +9767,14 @@
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 52.5,
+          "winRate": 52.7,
           "pickRate": 1.1,
           "banRate": 0.1,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 49.3,
-          "pickRate": 0.6,
+          "pickRate": 0.9,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -9904,8 +9904,8 @@
         },
         "pro_meta": {
           "winRate": 55.2,
-          "pickRate": 2.6,
-          "banRate": 4.8,
+          "pickRate": 3.8,
+          "banRate": 4.7,
           "tier": "S"
         }
       },
@@ -10044,20 +10044,20 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.1,
-          "pickRate": 8.2,
+          "winRate": 48.0,
+          "pickRate": 8.1,
           "banRate": 0.5,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 47.6,
-          "pickRate": 7.2,
-          "banRate": 0.8,
+          "pickRate": 7.1,
+          "banRate": 0.7,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.1,
-          "pickRate": 3.5,
+          "pickRate": 5.1,
           "banRate": 0.5,
           "tier": "B"
         }
@@ -10176,19 +10176,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 42.2,
-          "pickRate": 5.0,
+          "pickRate": 4.9,
           "banRate": 0.2,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 43.0,
+          "winRate": 42.9,
           "pickRate": 4.9,
           "banRate": 0.5,
           "tier": "Trap"
         },
         "pro_meta": {
           "winRate": 42.2,
-          "pickRate": 2.1,
+          "pickRate": 3.1,
           "banRate": 0.2,
           "tier": "Trap"
         }
@@ -10321,7 +10321,7 @@
         },
         "pro_meta": {
           "winRate": 47.1,
-          "pickRate": 1.7,
+          "pickRate": 2.5,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -10448,13 +10448,13 @@
         },
         "legend_mythic": {
           "winRate": 49.5,
-          "pickRate": 20.0,
+          "pickRate": 19.9,
           "banRate": 2.1,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.3,
-          "pickRate": 3.9,
+          "pickRate": 5.8,
           "banRate": 0.6,
           "tier": "B"
         }
@@ -10566,20 +10566,20 @@
       "accentColor": "#60A5FA",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.0,
+          "winRate": 50.1,
           "pickRate": 2.9,
           "banRate": 0.2,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.8,
-          "pickRate": 2.2,
+          "winRate": 49.7,
+          "pickRate": 2.1,
           "banRate": 0.9,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 50.0,
-          "pickRate": 1.2,
+          "pickRate": 1.8,
           "banRate": 0.2,
           "tier": "B"
         }
@@ -10696,20 +10696,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 48.7,
-          "pickRate": 21.0,
-          "banRate": 6.2,
+          "pickRate": 21.1,
+          "banRate": 6.3,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 48.2,
           "pickRate": 22.5,
-          "banRate": 15.2,
+          "banRate": 15.4,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.7,
-          "pickRate": 8.9,
-          "banRate": 6.5,
+          "pickRate": 13.2,
+          "banRate": 6.4,
           "tier": "B"
         }
       },
@@ -10829,14 +10829,14 @@
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 53.1,
+          "winRate": 53.0,
           "pickRate": 5.5,
           "banRate": 0.7,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 51.7,
-          "pickRate": 4.0,
+          "pickRate": 5.9,
           "banRate": 0.8,
           "tier": "A"
         }
@@ -10969,14 +10969,14 @@
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 55.2,
+          "winRate": 55.0,
           "pickRate": 0.8,
           "banRate": 0.2,
           "tier": "S"
         },
         "pro_meta": {
           "winRate": 52.8,
-          "pickRate": 0.4,
+          "pickRate": 0.6,
           "banRate": 0.2,
           "tier": "A"
         }
@@ -11139,20 +11139,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 50.9,
-          "pickRate": 8.2,
-          "banRate": 22.8,
+          "pickRate": 8.1,
+          "banRate": 21.9,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 50.4,
           "pickRate": 5.1,
-          "banRate": 14.3,
+          "banRate": 13.8,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 50.9,
-          "pickRate": 3.5,
-          "banRate": 23.9,
+          "pickRate": 5.1,
+          "banRate": 23.1,
           "tier": "B"
         }
       },
@@ -11281,20 +11281,20 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.9,
-          "pickRate": 9.2,
+          "winRate": 52.0,
+          "pickRate": 9.1,
           "banRate": 2.0,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 52.1,
-          "pickRate": 4.1,
+          "pickRate": 4.0,
           "banRate": 1.7,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 51.9,
-          "pickRate": 3.9,
+          "pickRate": 5.7,
           "banRate": 2.1,
           "tier": "A"
         }
@@ -11414,7 +11414,7 @@
       "accentColor": "#818CF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 46.3,
+          "winRate": 46.2,
           "pickRate": 1.4,
           "banRate": 0.0,
           "tier": "B"
@@ -11427,7 +11427,7 @@
         },
         "pro_meta": {
           "winRate": 46.3,
-          "pickRate": 0.6,
+          "pickRate": 0.9,
           "banRate": 0.0,
           "tier": "B"
         }
@@ -11550,19 +11550,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 47.8,
-          "pickRate": 5.1,
+          "pickRate": 5.2,
           "banRate": 0.2,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.6,
-          "pickRate": 4.4,
-          "banRate": 0.5,
+          "winRate": 49.7,
+          "pickRate": 4.5,
+          "banRate": 0.6,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 47.8,
-          "pickRate": 2.2,
+          "pickRate": 3.2,
           "banRate": 0.2,
           "tier": "B"
         }
@@ -11687,21 +11687,21 @@
       "accentColor": "#22D3EE",
       "stats": {
         "mythical_glory": {
-          "winRate": 56.8,
+          "winRate": 56.7,
           "pickRate": 3.5,
-          "banRate": 69.2,
+          "banRate": 69.1,
           "tier": "SS"
         },
         "legend_mythic": {
-          "winRate": 57.4,
+          "winRate": 57.3,
           "pickRate": 2.0,
-          "banRate": 23.8,
+          "banRate": 23.5,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 57.0,
-          "pickRate": 1.5,
-          "banRate": 72.6,
+          "winRate": 56.9,
+          "pickRate": 2.2,
+          "banRate": 71.2,
           "tier": "SS"
         }
       },
@@ -11849,7 +11849,7 @@
         },
         "pro_meta": {
           "winRate": 47.4,
-          "pickRate": 1.9,
+          "pickRate": 2.8,
           "banRate": 0.2,
           "tier": "B"
         }
@@ -11957,19 +11957,19 @@
         "mythical_glory": {
           "winRate": 59.0,
           "pickRate": 6.3,
-          "banRate": 64.4,
+          "banRate": 64.0,
           "tier": "SS"
         },
         "legend_mythic": {
           "winRate": 58.1,
-          "pickRate": 3.0,
-          "banRate": 17.4,
+          "pickRate": 2.9,
+          "banRate": 17.0,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 59.2,
-          "pickRate": 2.7,
-          "banRate": 67.5,
+          "winRate": 59.1,
+          "pickRate": 4.0,
+          "banRate": 66.1,
           "tier": "SS"
         }
       },
@@ -12105,20 +12105,20 @@
       "accentColor": "#10B981",
       "stats": {
         "mythical_glory": {
-          "winRate": 44.2,
+          "winRate": 44.4,
           "pickRate": 1.8,
           "banRate": 0.2,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 45.3,
+          "winRate": 45.5,
           "pickRate": 1.0,
           "banRate": 0.2,
           "tier": "Trap"
         },
         "pro_meta": {
-          "winRate": 44.2,
-          "pickRate": 0.8,
+          "winRate": 44.3,
+          "pickRate": 1.1,
           "banRate": 0.2,
           "tier": "Trap"
         }
@@ -12250,19 +12250,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 52.1,
-          "pickRate": 4.1,
+          "pickRate": 4.0,
           "banRate": 0.5,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 50.5,
-          "pickRate": 4.6,
+          "pickRate": 4.5,
           "banRate": 1.3,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 52.1,
-          "pickRate": 1.7,
+          "pickRate": 2.5,
           "banRate": 0.5,
           "tier": "A"
         }
@@ -12404,14 +12404,14 @@
         },
         "legend_mythic": {
           "winRate": 55.0,
-          "pickRate": 7.7,
-          "banRate": 9.5,
+          "pickRate": 7.6,
+          "banRate": 9.6,
           "tier": "S"
         },
         "pro_meta": {
           "winRate": 53.7,
-          "pickRate": 5.5,
-          "banRate": 11.2,
+          "pickRate": 8.1,
+          "banRate": 11.0,
           "tier": "A"
         }
       },
@@ -12546,12 +12546,12 @@
         "legend_mythic": {
           "winRate": 53.0,
           "pickRate": 6.3,
-          "banRate": 4.2,
+          "banRate": 4.3,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 52.1,
-          "pickRate": 2.6,
+          "pickRate": 3.8,
           "banRate": 2.9,
           "tier": "A"
         }
@@ -12683,19 +12683,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 50.0,
-          "pickRate": 13.7,
+          "pickRate": 13.8,
           "banRate": 1.7,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 49.8,
-          "pickRate": 24.1,
-          "banRate": 4.9,
+          "pickRate": 24.3,
+          "banRate": 5.0,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 50.0,
-          "pickRate": 5.8,
+          "pickRate": 8.6,
           "banRate": 1.8,
           "tier": "B"
         }
@@ -12815,20 +12815,20 @@
       "accentColor": "#8B5CF6",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.2,
+          "winRate": 51.1,
           "pickRate": 10.9,
           "banRate": 0.2,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 49.5,
+          "winRate": 49.4,
           "pickRate": 7.7,
           "banRate": 0.2,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 51.2,
-          "pickRate": 4.6,
+          "pickRate": 6.8,
           "banRate": 0.2,
           "tier": "A"
         }
@@ -12946,7 +12946,7 @@
       "accentColor": "#F472B6",
       "stats": {
         "mythical_glory": {
-          "winRate": 45.3,
+          "winRate": 45.4,
           "pickRate": 9.2,
           "banRate": 1.0,
           "tier": "Trap"
@@ -12959,7 +12959,7 @@
         },
         "pro_meta": {
           "winRate": 45.3,
-          "pickRate": 3.9,
+          "pickRate": 5.8,
           "banRate": 1.0,
           "tier": "Trap"
         }
@@ -13069,7 +13069,7 @@
         "mythical_glory": {
           "winRate": 50.3,
           "pickRate": 2.5,
-          "banRate": 1.2,
+          "banRate": 1.3,
           "tier": "A"
         },
         "legend_mythic": {
@@ -13080,7 +13080,7 @@
         },
         "pro_meta": {
           "winRate": 50.3,
-          "pickRate": 1.1,
+          "pickRate": 1.6,
           "banRate": 1.3,
           "tier": "B"
         }
@@ -13232,20 +13232,20 @@
       "accentColor": "#FACC15",
       "stats": {
         "mythical_glory": {
-          "winRate": 51.2,
+          "winRate": 51.3,
           "pickRate": 3.9,
           "banRate": 0.1,
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 51.3,
+          "winRate": 51.2,
           "pickRate": 2.6,
           "banRate": 0.1,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 51.2,
-          "pickRate": 1.7,
+          "pickRate": 2.5,
           "banRate": 0.1,
           "tier": "A"
         }
@@ -13353,20 +13353,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 50.7,
-          "pickRate": 21.7,
-          "banRate": 45.0,
+          "pickRate": 21.4,
+          "banRate": 45.2,
           "tier": "S"
         },
         "legend_mythic": {
           "winRate": 49.5,
-          "pickRate": 16.1,
-          "banRate": 31.6,
+          "pickRate": 15.9,
+          "banRate": 31.5,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 50.9,
-          "pickRate": 9.2,
-          "banRate": 47.1,
+          "winRate": 50.8,
+          "pickRate": 13.5,
+          "banRate": 46.3,
           "tier": "A"
         }
       },
@@ -13502,7 +13502,7 @@
         },
         "pro_meta": {
           "winRate": 48.4,
-          "pickRate": 5.0,
+          "pickRate": 7.4,
           "banRate": 2.2,
           "tier": "B"
         }
@@ -13619,20 +13619,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 52.4,
-          "pickRate": 22.6,
-          "banRate": 66.5,
+          "pickRate": 22.5,
+          "banRate": 66.6,
           "tier": "SS"
         },
         "legend_mythic": {
-          "winRate": 53.6,
+          "winRate": 53.7,
           "pickRate": 17.9,
-          "banRate": 54.1,
+          "banRate": 54.0,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 52.6,
-          "pickRate": 9.6,
-          "banRate": 69.7,
+          "winRate": 52.5,
+          "pickRate": 14.1,
+          "banRate": 68.5,
           "tier": "S"
         }
       },
@@ -13764,7 +13764,7 @@
         },
         "pro_meta": {
           "winRate": 51.1,
-          "pickRate": 1.8,
+          "pickRate": 2.6,
           "banRate": 0.1,
           "tier": "A"
         }
@@ -13891,20 +13891,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 50.1,
-          "pickRate": 13.3,
-          "banRate": 9.5,
+          "pickRate": 13.2,
+          "banRate": 9.3,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 49.6,
           "pickRate": 9.9,
-          "banRate": 12.6,
+          "banRate": 12.4,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 50.1,
-          "pickRate": 5.6,
-          "banRate": 9.9,
+          "pickRate": 8.3,
+          "banRate": 9.7,
           "tier": "B"
         }
       },
@@ -14038,7 +14038,7 @@
         },
         "pro_meta": {
           "winRate": 46.9,
-          "pickRate": 1.0,
+          "pickRate": 1.5,
           "banRate": 0.0,
           "tier": "B"
         }
@@ -14166,14 +14166,14 @@
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 48.0,
+          "winRate": 48.1,
           "pickRate": 2.6,
-          "banRate": 1.6,
+          "banRate": 1.7,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.5,
-          "pickRate": 1.3,
+          "pickRate": 1.9,
           "banRate": 0.5,
           "tier": "B"
         }
@@ -14320,20 +14320,20 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.7,
+          "winRate": 50.0,
           "pickRate": 2.4,
-          "banRate": 0.4,
-          "tier": "B"
+          "banRate": 0.3,
+          "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 51.1,
+          "winRate": 51.3,
           "pickRate": 3.2,
           "banRate": 0.6,
           "tier": "A"
         },
         "pro_meta": {
-          "winRate": 49.7,
-          "pickRate": 1.0,
+          "winRate": 49.8,
+          "pickRate": 1.5,
           "banRate": 0.4,
           "tier": "B"
         }
@@ -14449,19 +14449,19 @@
         "mythical_glory": {
           "winRate": 53.5,
           "pickRate": 7.7,
-          "banRate": 8.2,
+          "banRate": 8.1,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 54.8,
           "pickRate": 6.9,
-          "banRate": 11.5,
+          "banRate": 11.4,
           "tier": "S"
         },
         "pro_meta": {
           "winRate": 53.5,
-          "pickRate": 3.3,
-          "banRate": 8.6,
+          "pickRate": 4.8,
+          "banRate": 8.4,
           "tier": "A"
         }
       },
@@ -14593,7 +14593,7 @@
       "stats": {
         "mythical_glory": {
           "winRate": 46.5,
-          "pickRate": 2.4,
+          "pickRate": 2.3,
           "banRate": 0.1,
           "tier": "B"
         },
@@ -14605,7 +14605,7 @@
         },
         "pro_meta": {
           "winRate": 46.5,
-          "pickRate": 1.0,
+          "pickRate": 1.5,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -14734,7 +14734,7 @@
         },
         "pro_meta": {
           "winRate": 49.0,
-          "pickRate": 1.6,
+          "pickRate": 2.3,
           "banRate": 0.2,
           "tier": "B"
         }
@@ -14861,19 +14861,19 @@
         "mythical_glory": {
           "winRate": 53.5,
           "pickRate": 9.0,
-          "banRate": 15.6,
+          "banRate": 16.0,
           "tier": "S"
         },
         "legend_mythic": {
           "winRate": 50.8,
           "pickRate": 11.7,
-          "banRate": 40.8,
+          "banRate": 41.1,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 53.5,
-          "pickRate": 3.8,
-          "banRate": 16.4,
+          "pickRate": 5.6,
+          "banRate": 16.2,
           "tier": "A"
         }
       },
@@ -15022,20 +15022,20 @@
       "stats": {
         "mythical_glory": {
           "winRate": 48.4,
-          "pickRate": 13.5,
-          "banRate": 3.1,
+          "pickRate": 13.4,
+          "banRate": 3.0,
           "tier": "B"
         },
         "legend_mythic": {
           "winRate": 49.0,
-          "pickRate": 11.6,
+          "pickRate": 11.5,
           "banRate": 4.9,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.4,
-          "pickRate": 5.7,
-          "banRate": 3.2,
+          "pickRate": 8.4,
+          "banRate": 3.1,
           "tier": "B"
         }
       },
@@ -15151,19 +15151,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 50.5,
-          "pickRate": 6.6,
+          "pickRate": 6.7,
           "banRate": 0.8,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 52.1,
-          "pickRate": 13.8,
+          "pickRate": 13.9,
           "banRate": 3.9,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 50.5,
-          "pickRate": 2.8,
+          "pickRate": 4.2,
           "banRate": 0.8,
           "tier": "B"
         }
@@ -15285,12 +15285,12 @@
         "legend_mythic": {
           "winRate": 49.1,
           "pickRate": 5.5,
-          "banRate": 7.3,
+          "banRate": 7.4,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 49.5,
-          "pickRate": 3.6,
+          "pickRate": 5.3,
           "banRate": 3.4,
           "tier": "B"
         }
@@ -15421,21 +15421,21 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 52.9,
+          "winRate": 52.8,
           "pickRate": 14.7,
-          "banRate": 61.4,
+          "banRate": 61.7,
           "tier": "SS"
         },
         "legend_mythic": {
           "winRate": 54.7,
           "pickRate": 19.0,
-          "banRate": 48.9,
+          "banRate": 49.2,
           "tier": "SS"
         },
         "pro_meta": {
-          "winRate": 53.1,
-          "pickRate": 6.2,
-          "banRate": 64.4,
+          "winRate": 53.0,
+          "pickRate": 9.2,
+          "banRate": 63.3,
           "tier": "S"
         }
       },
@@ -15569,19 +15569,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 49.1,
-          "pickRate": 19.7,
-          "banRate": 2.6,
+          "pickRate": 20.8,
+          "banRate": 2.8,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.7,
-          "pickRate": 11.9,
-          "banRate": 2.6,
+          "winRate": 49.6,
+          "pickRate": 12.6,
+          "banRate": 2.8,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 49.1,
-          "pickRate": 8.3,
+          "pickRate": 12.7,
           "banRate": 2.7,
           "tier": "B"
         }
@@ -15704,14 +15704,14 @@
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 51.3,
+          "winRate": 51.4,
           "pickRate": 3.6,
           "banRate": 0.2,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 50.0,
-          "pickRate": 1.4,
+          "pickRate": 2.0,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -15841,7 +15841,7 @@
         },
         "pro_meta": {
           "winRate": 48.5,
-          "pickRate": 2.3,
+          "pickRate": 3.4,
           "banRate": 0.5,
           "tier": "B"
         }
@@ -15961,19 +15961,19 @@
         "mythical_glory": {
           "winRate": 45.1,
           "pickRate": 17.1,
-          "banRate": 5.4,
+          "banRate": 5.5,
           "tier": "Trap"
         },
         "legend_mythic": {
           "winRate": 45.5,
           "pickRate": 24.8,
-          "banRate": 12.9,
+          "banRate": 13.0,
           "tier": "Trap"
         },
         "pro_meta": {
           "winRate": 45.1,
-          "pickRate": 7.2,
-          "banRate": 5.7,
+          "pickRate": 10.7,
+          "banRate": 5.6,
           "tier": "Trap"
         }
       },
@@ -16098,20 +16098,20 @@
       "accentColor": "#FACC15",
       "stats": {
         "mythical_glory": {
-          "winRate": 48.8,
+          "winRate": 48.9,
           "pickRate": 2.8,
           "banRate": 0.1,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.9,
+          "winRate": 50.0,
           "pickRate": 2.9,
           "banRate": 0.4,
-          "tier": "B"
+          "tier": "A"
         },
         "pro_meta": {
           "winRate": 48.8,
-          "pickRate": 1.2,
+          "pickRate": 1.8,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -16240,7 +16240,7 @@
       "accentColor": "#38BDF8",
       "stats": {
         "mythical_glory": {
-          "winRate": 49.1,
+          "winRate": 49.2,
           "pickRate": 3.1,
           "banRate": 0.1,
           "tier": "B"
@@ -16253,7 +16253,7 @@
         },
         "pro_meta": {
           "winRate": 49.1,
-          "pickRate": 1.3,
+          "pickRate": 1.9,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -16376,7 +16376,7 @@
         },
         "pro_meta": {
           "winRate": 44.5,
-          "pickRate": 0.8,
+          "pickRate": 1.1,
           "banRate": 0.1,
           "tier": "Trap"
         }
@@ -16527,18 +16527,18 @@
         "mythical_glory": {
           "winRate": 53.4,
           "pickRate": 13.8,
-          "banRate": 5.0,
-          "tier": "A"
+          "banRate": 5.1,
+          "tier": "S"
         },
         "legend_mythic": {
           "winRate": 54.1,
           "pickRate": 13.5,
-          "banRate": 7.0,
+          "banRate": 7.2,
           "tier": "S"
         },
         "pro_meta": {
           "winRate": 53.4,
-          "pickRate": 5.8,
+          "pickRate": 8.6,
           "banRate": 5.2,
           "tier": "A"
         }
@@ -16660,19 +16660,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 48.5,
-          "pickRate": 10.3,
+          "pickRate": 10.2,
           "banRate": 0.4,
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 49.5,
-          "pickRate": 16.4,
-          "banRate": 1.4,
+          "winRate": 49.4,
+          "pickRate": 16.3,
+          "banRate": 1.5,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 48.5,
-          "pickRate": 4.4,
+          "pickRate": 6.4,
           "banRate": 0.4,
           "tier": "B"
         }
@@ -16809,7 +16809,7 @@
         },
         "pro_meta": {
           "winRate": 47.1,
-          "pickRate": 0.7,
+          "pickRate": 1.0,
           "banRate": 0.1,
           "tier": "B"
         }
@@ -16942,14 +16942,14 @@
           "tier": "B"
         },
         "legend_mythic": {
-          "winRate": 50.6,
-          "pickRate": 6.2,
+          "winRate": 50.5,
+          "pickRate": 6.1,
           "banRate": 3.3,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 48.8,
-          "pickRate": 2.2,
+          "pickRate": 3.3,
           "banRate": 1.0,
           "tier": "B"
         }
@@ -17095,19 +17095,19 @@
       "stats": {
         "mythical_glory": {
           "winRate": 52.9,
-          "pickRate": 19.9,
-          "banRate": 1.8,
+          "pickRate": 20.0,
+          "banRate": 1.9,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 51.2,
           "pickRate": 10.8,
-          "banRate": 1.0,
+          "banRate": 1.1,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 52.9,
-          "pickRate": 8.4,
+          "pickRate": 12.5,
           "banRate": 1.9,
           "tier": "A"
         }
@@ -17246,7 +17246,7 @@
         },
         "pro_meta": {
           "winRate": 48.5,
-          "pickRate": 4.7,
+          "pickRate": 7.0,
           "banRate": 1.5,
           "tier": "B"
         }
@@ -17367,20 +17367,20 @@
       "accentColor": "#DC2626",
       "stats": {
         "mythical_glory": {
-          "winRate": 50.0,
+          "winRate": 49.9,
           "pickRate": 3.4,
           "banRate": 0.5,
-          "tier": "A"
+          "tier": "B"
         },
         "legend_mythic": {
           "winRate": 49.7,
-          "pickRate": 6.6,
-          "banRate": 2.1,
+          "pickRate": 6.7,
+          "banRate": 2.2,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 50.0,
-          "pickRate": 1.4,
+          "pickRate": 2.1,
           "banRate": 0.5,
           "tier": "B"
         }
@@ -17494,7 +17494,7 @@
         },
         "pro_meta": {
           "winRate": 48.8,
-          "pickRate": 3.4,
+          "pickRate": 5.0,
           "banRate": 0.3,
           "tier": "B"
         }
@@ -17617,14 +17617,14 @@
           "tier": "A"
         },
         "legend_mythic": {
-          "winRate": 50.6,
+          "winRate": 50.3,
           "pickRate": 0.4,
           "banRate": 0.0,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 51.2,
-          "pickRate": 0.3,
+          "pickRate": 0.5,
           "banRate": 0.0,
           "tier": "A"
         }
@@ -17765,18 +17765,18 @@
         "mythical_glory": {
           "winRate": 50.1,
           "pickRate": 18.2,
-          "banRate": 3.3,
+          "banRate": 3.4,
           "tier": "A"
         },
         "legend_mythic": {
           "winRate": 51.8,
-          "pickRate": 14.7,
-          "banRate": 7.0,
+          "pickRate": 14.6,
+          "banRate": 7.1,
           "tier": "A"
         },
         "pro_meta": {
           "winRate": 50.1,
-          "pickRate": 7.7,
+          "pickRate": 11.4,
           "banRate": 3.5,
           "tier": "B"
         }
@@ -17909,7 +17909,7 @@
         },
         "pro_meta": {
           "winRate": 51.6,
-          "pickRate": 1.1,
+          "pickRate": 1.7,
           "banRate": 0.1,
           "tier": "A"
         }
@@ -18016,7 +18016,7 @@
         "mythical_glory": {
           "winRate": 49.7,
           "pickRate": 2.8,
-          "banRate": 0.5,
+          "banRate": 0.4,
           "tier": "B"
         },
         "legend_mythic": {
@@ -18027,7 +18027,7 @@
         },
         "pro_meta": {
           "winRate": 49.7,
-          "pickRate": 1.2,
+          "pickRate": 1.8,
           "banRate": 0.5,
           "tier": "B"
         }
@@ -18164,20 +18164,20 @@
       "accentColor": "#F59E0B",
       "stats": {
         "mythical_glory": {
-          "winRate": 44.9,
+          "winRate": 45.0,
           "pickRate": 3.3,
-          "banRate": 0.2,
+          "banRate": 0.3,
           "tier": "Trap"
         },
         "legend_mythic": {
-          "winRate": 46.2,
-          "pickRate": 7.9,
+          "winRate": 46.3,
+          "pickRate": 8.0,
           "banRate": 0.5,
           "tier": "B"
         },
         "pro_meta": {
           "winRate": 44.9,
-          "pickRate": 1.4,
+          "pickRate": 2.1,
           "banRate": 0.2,
           "tier": "Trap"
         }
