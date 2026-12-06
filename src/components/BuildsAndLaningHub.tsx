@@ -33,6 +33,7 @@ import {
 } from '../utils/predictionEngine';
 import { LANES } from '../data/metaLoader';
 import { generateCombinedBuildAnalysis } from '../utils/buildEngine';
+import { getHeroCombatProfile } from '../utils/combatMechanics';
 import { generateAiBuildPrecision } from '../utils/geminiCoach';
 import {
   HeroAvatar,
@@ -115,6 +116,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
     Record<string, { data: AiBuildPrecisionAdvice; notice?: string }>
   >({});
   const [aiLoadingKey, setAiLoadingKey] = useState<string | null>(null);
+  const [batchAiLoading, setBatchAiLoading] = useState(false);
 
   const enemySide: TeamSide = userSide === 'blue' ? 'red' : 'blue';
 
@@ -244,6 +246,58 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
       setAiLoadingKey(null);
     }
   };
+
+  const handleRunAiForMyTeam = async () => {
+    if (allyBuilds.length === 0 || batchAiLoading) return;
+    setBatchAiLoading(true);
+    try {
+      for (const plan of allyBuilds) {
+        await handleRunAiBuildPrecision(plan);
+      }
+    } finally {
+      setBatchAiLoading(false);
+    }
+  };
+
+  const allyReadiness = useMemo(() => {
+    let tankCount = 0;
+    let semiCount = 0;
+    let dmgCount = 0;
+    let physCount = 0;
+    let magicCount = 0;
+    let antiHealCount = 0;
+
+    for (const plan of allyBuilds) {
+      if (plan.buildArchetype === 'tank' || plan.buildArchetype === 'support') tankCount++;
+      else if (plan.buildArchetype === 'semi') semiCount++;
+      else dmgCount++;
+
+      if (plan.hero.damageType === 'Physical') physCount++;
+      else if (plan.hero.damageType === 'Magic') magicCount++;
+      else {
+        physCount += 0.5;
+        magicCount += 0.5;
+      }
+
+      const hasAntiHeal = plan.items.some(
+        (it) =>
+          it.name.includes('Dominance Ice') ||
+          it.name.includes('Sea Halberd') ||
+          it.name.includes('Glowing Wand')
+      );
+      if (hasAntiHeal) antiHealCount++;
+    }
+
+    return {
+      total: allyBuilds.length,
+      tankCount,
+      semiCount,
+      dmgCount,
+      physCount: Math.round(physCount),
+      magicCount: Math.round(magicCount),
+      antiHealCount,
+    };
+  }, [allyBuilds]);
 
   return (
     <div className="space-y-4">
@@ -402,7 +456,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
               ))}
             </div>
 
-            {/* Right: Match Scenario Focus (for Optional AI Build/Emblem/Spell Precision!) */}
+            {/* Right: Match Scenario Focus + 1-Click Team AI Optimize */}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-violet-300 mr-0.5">
                 AI Scenario Focus:
@@ -422,8 +476,57 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                   {sc.label}
                 </button>
               ))}
+              {allyBuilds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRunAiForMyTeam}
+                  disabled={batchAiLoading || aiLoadingKey !== null}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10.5px] font-bold bg-gradient-to-r from-[#F5B700]/25 to-violet-500/25 text-amber-100 border border-[#F5B700]/55 hover:brightness-125 transition-all cursor-pointer disabled:opacity-50 ml-1"
+                  title="Run Gemini AI precision build, emblem & battle spell optimization across all drafted teammates"
+                >
+                  {batchAiLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F5B700]" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 text-[#F5B700]" />
+                  )}
+                  <span>
+                    {batchAiLoading
+                      ? 'Optimizing Team...'
+                      : `AI Optimize My Team (${allyBuilds.length})`}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
+
+          {/* Compact Your Team Loadout Readiness Strip */}
+          {allyReadiness.total > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0A101E] border border-slate-800/90 px-3 py-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Your Team Loadout Readiness:
+                </span>
+                <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-200 border border-sky-400/35 font-mono-num font-bold">
+                  {allyReadiness.tankCount} Tank · {allyReadiness.semiCount} Semi · {allyReadiness.dmgCount} Dmg
+                </span>
+                <span className="px-2 py-0.5 rounded bg-slate-800/90 text-slate-200 border border-slate-700 font-mono-num">
+                  Phys {allyReadiness.physCount} / Magic {allyReadiness.magicCount}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded border font-mono-num font-bold ${
+                    allyReadiness.antiHealCount >= 1
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : 'bg-amber-500/15 text-amber-200 border-amber-400/45'
+                  }`}
+                >
+                  Anti-Heal Carriers: {allyReadiness.antiHealCount}
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                Click <strong className="text-violet-200">AI Precision</strong> on any card to factor hero skill scaling, emblems &amp; all 10 heroes.
+              </span>
+            </div>
+          )}
 
           {/* Combination Build Synergy Insights (All 5 Teammates Anti-Heal / Pen / Frontline Coverage) */}
           {buildReport.combinationInsights.length > 0 && (
@@ -469,6 +572,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                 const cacheKey = `${plan.side}-${plan.hero.id}-${scenarioFocus}-${plan.buildArchetype ?? 'auto'}`;
                 const aiRes = aiAdviceByKey[cacheKey];
                 const isAiLoading = aiLoadingKey === cacheKey;
+                const combatProfile = getHeroCombatProfile(plan.hero);
 
                 return (
                   <div
@@ -511,9 +615,19 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                               {plan.isUserHero ? 'YOUR BUILD' : isBlue ? 'BLUE' : 'RED'}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">
-                            {plan.hero.roles.join(' / ')} · {plan.hero.damageType}
+                          <div className="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>
+                              {plan.hero.roles.join(' / ')} · {plan.hero.damageType}
+                            </span>
+                            <span className="font-mono-num text-[9.5px] text-cyan-300/90">
+                              Spike E:{plan.hero.powerSpikes.early} M:{plan.hero.powerSpikes.mid} L:{plan.hero.powerSpikes.late}
+                            </span>
                           </div>
+                          {combatProfile.signatureCombo && (
+                            <div className="text-[9.5px] text-slate-400/95 truncate max-w-[340px]" title={combatProfile.signatureCombo}>
+                              <strong className="text-slate-300">Kit:</strong> {combatProfile.signatureCombo}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -649,9 +763,16 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                             <Sparkles className="w-3.5 h-3.5" />
                             AI Precision Loadout ({aiRes.data.modelUsed})
                           </div>
-                          <span className="text-[9.5px] font-mono-num px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/40">
-                            {SCENARIO_FOCUS_OPTIONS.find((s) => s.id === aiRes.data.scenarioFocus)?.label}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {aiRes.data.recommendedArchetype && (
+                              <span className="text-[9.5px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/45">
+                                {aiRes.data.recommendedArchetype}
+                              </span>
+                            )}
+                            <span className="text-[9.5px] font-mono-num px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/40">
+                              {SCENARIO_FOCUS_OPTIONS.find((s) => s.id === aiRes.data.scenarioFocus)?.label}
+                            </span>
+                          </div>
                         </div>
 
                         {aiRes.notice && (
@@ -671,18 +792,52 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                             </p>
                           </div>
 
-                          <div className="rounded-lg bg-[#0A0E17]/85 border border-violet-400/35 p-2 space-y-0.5">
+                          <div className="rounded-lg bg-[#0A0E17]/85 border border-violet-400/35 p-2 space-y-1">
                             <div className="text-[9.5px] font-bold uppercase text-violet-300">
                               AI Emblem: {aiRes.data.emblemName}
                             </div>
-                            <div className="text-[10px] font-semibold text-cyan-200">
-                              {aiRes.data.emblemTalents.join(' · ')}
+                            <div className="flex flex-wrap items-center gap-1 text-[9.5px]">
+                              {aiRes.data.emblemTalents.map((t, ti) => (
+                                <span
+                                  key={`ai-tal-${ti}`}
+                                  className={`px-1.5 py-0.5 rounded border font-semibold ${
+                                    ti === 0
+                                      ? 'bg-slate-800/90 text-slate-200 border-slate-700'
+                                      : ti === 1
+                                        ? 'bg-cyan-500/15 text-cyan-200 border-cyan-500/35'
+                                        : 'bg-violet-500/20 text-violet-200 border-violet-400/45'
+                                  }`}
+                                >
+                                  T{ti + 1}: {t.split(' (')[0]}
+                                </span>
+                              ))}
                             </div>
                             <p className="text-[10px] text-slate-300 leading-snug">
                               {aiRes.data.emblemReason}
                             </p>
                           </div>
                         </div>
+
+                        {(aiRes.data.scalingAndPowerSpikeNote || aiRes.data.buyOrderNote) && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
+                            {aiRes.data.scalingAndPowerSpikeNote && (
+                              <div className="rounded-lg bg-[#0A0E17]/85 border border-amber-400/35 p-2 leading-snug text-amber-100">
+                                <div className="text-[9.5px] font-bold uppercase text-[#F5B700] mb-0.5">
+                                  Hero Skill Scaling &amp; Power Spike
+                                </div>
+                                {aiRes.data.scalingAndPowerSpikeNote}
+                              </div>
+                            )}
+                            {aiRes.data.buyOrderNote && (
+                              <div className="rounded-lg bg-[#0A0E17]/85 border border-emerald-400/35 p-2 leading-snug text-emerald-100">
+                                <div className="text-[9.5px] font-bold uppercase text-emerald-300 mb-0.5">
+                                  Early Buy Order &amp; Component Rush
+                                </div>
+                                {aiRes.data.buyOrderNote}
+                              </div>
+                            )}
+                          </div>
+                        )}
 
                         <div className="rounded-lg bg-[#0A0E17]/85 border border-[#00E5FF]/30 p-2 text-[10.5px] text-cyan-100 leading-snug">
                           <strong className="text-[#00E5FF]">Teammate Synergy Adaptation: </strong>

@@ -514,6 +514,19 @@ function buildFallbackBuildPrecision(params: {
       ? `Synced with ally sustain (${teammates.filter((h) => h.tags.includes('Healer') || h.tags.includes('Shield-Sustain')).map((h) => h.name).join(', ')}) — extend skirmishes and build survival stats that amplify heals/shields.`
       : `Low ally peel detected (${teammates.map((h) => h.name).slice(0, 3).join(', ') || 'open draft'}) — prioritize self-peel positioning, early defense sub-item, and Flicker discipline.`;
 
+  const heroCombat = getHeroCombatProfile(plan.hero, { battleSpell: plan.battleSpell });
+  const ps = plan.hero.powerSpikes;
+  const peakWindow =
+    ps.early >= ps.mid && ps.early >= ps.late
+      ? `Early-game tempo (${ps.early}/100) — spike immediately on Core #1 for 2:00 Turtle`
+      : ps.mid >= ps.late
+        ? `Mid-game powerspike (${ps.mid}/100) — dominate 6–12 min 2-item skirmishes & 1st Lord`
+        : `Late-game hyper-scaling (${ps.late}/100) — protect farm to 3-item spike for Evolved Lord`;
+  const rushHint =
+    plan.earlyComponentRushes && plan.earlyComponentRushes.length > 0
+      ? `Rush ${plan.earlyComponentRushes[0].itemName} (${plan.earlyComponentRushes[0].costGold}g, ${plan.earlyComponentRushes[0].buyMinute}) → ${plan.items.slice(0, 3).map((i) => i.name).join(' → ')}.`
+      : `Buy ${plan.items.slice(0, 3).map((i) => i.name).join(' → ')} first, then adapt slots 4–6 to enemy burst/sustain.`;
+
   return {
     source: 'builtin',
     modelUsed: 'Built-In Precision Build Engine',
@@ -522,6 +535,9 @@ function buildFallbackBuildPrecision(params: {
     heroName: plan.hero.name,
     lane: plan.lane,
     scenarioFocus,
+    recommendedArchetype: plan.buildArchetypeLabel ?? plan.buildArchetype ?? 'Balanced Core',
+    scalingAndPowerSpikeNote: `${peakWindow}. Kit (${plan.hero.damageType}): ${heroCombat.signatureCombo}.`,
+    buyOrderNote: rushHint,
     battleSpell: plan.battleSpell,
     battleSpellReason: plan.battleSpellReason,
     altSpellScenario:
@@ -585,57 +601,118 @@ export async function generateAiBuildPrecision(params: {
     };
   }
 
-  const fmtHeroes = (list: Hero[]) =>
+  const targetCombat = getHeroCombatProfile(plan.hero, { battleSpell: plan.battleSpell });
+  const targetMob = estimateHeroMovementProfile({
+    hero: plan.hero,
+    lane: plan.lane,
+    level: 8,
+    itemsCompleted: 2,
+    timeSec: 360,
+    pos: { x: 500, y: 500 },
+    mapVariant: 'healing_turtle',
+  });
+  const targetCompat = getHeroLaneCompatibility(plan.hero, plan.lane, bracket);
+  const tc = plan.hero.timeCurve;
+  const timeCurveText = tc
+    ? `6m:${tc.m6.toFixed(1)}% / 10m:${tc.m10.toFixed(1)}% / 14m:${tc.m14.toFixed(1)}% / 18m:${tc.m18.toFixed(1)}%`
+    : 'Standard curve';
+  const a = plan.hero.attributes;
+  const ps = plan.hero.powerSpikes;
+
+  const otherAllies = allyHeroes.filter((h) => h.id !== plan.hero.id);
+  const allyFrontliners = otherAllies.filter((h) => h.attributes.frontline >= 80 || h.roles.includes('Tank'));
+  const allyPhysCount = allyHeroes.filter((h) => h.damageType === 'Physical').length;
+  const allyMagicCount = allyHeroes.filter((h) => h.damageType === 'Magic' || h.damageType === 'Hybrid').length;
+
+  const fmtAllies = (list: Hero[]) =>
     list
-      .map((h) => `${h.name} (${h.roles.join('/')}, ${h.damageType}, tags: ${h.tags.slice(0, 4).join(', ')})`)
-      .join('; ') || 'None locked yet';
+      .map((h) => {
+        const cp = getHeroCombatProfile(h);
+        return `${h.name} (${h.roles.join('/')}, ${h.damageType}, Frontline ${h.attributes.frontline}, Tags: ${h.tags.slice(0, 3).join(', ')}, Combo: ${cp.signatureCombo})`;
+      })
+      .join('\n  ') || 'None locked yet';
 
-  const prompt = `You are a world-champion MPL / M-Series MLBB Itemization, Emblem & Battle Spell Specialist (Season 42 · Patch 2.2.23).
-Optimize the EXACT Battle Spell, Custom Emblem (3-tier talents including War Cry & Temporal Reign), and 6-Item Build for this hero, STRICTLY obeying Patch 2.2.23 item rules:
+  const fmtEnemies = (list: Hero[]) =>
+    list
+      .map((h) => {
+        const cp = getHeroCombatProfile(h);
+        const gmsDelta = plan.hero.empiricalCounters?.[h.id];
+        const gmsStr = typeof gmsDelta === 'number' ? `, GMS vs Target ${gmsDelta > 0 ? '+' : ''}${gmsDelta.toFixed(1)}%` : '';
+        return `${h.name} (${h.roles.join('/')}, ${h.damageType}, CC: ${cp.ccType} ${cp.ccDurationSec}s, Burst ${h.attributes.burst}/DPS ${h.attributes.sustainedDps}/Sustain ${h.attributes.sustain}${gmsStr}, CounterItems: ${h.counterItems.slice(0, 3).join('/')}, Skill: ${cp.signatureCombo})`;
+      })
+      .join('\n  ') || 'None locked yet';
+
+  const earlyRushStr =
+    plan.earlyComponentRushes && plan.earlyComponentRushes.length > 0
+      ? plan.earlyComponentRushes.map((r) => `${r.itemName} (${r.costGold}g @ ${r.buyMinute} -> ${r.buildsInto}: ${r.reason})`).join('; ')
+      : 'Standard Boots -> Core #1';
+
+  const prompt = `You are a world-champion MPL / M-Series MLBB Itemization, Emblem & Battle Spell Specialist (Season 42 · Patch 2.2.23 · Backed by Live 698-Game MPL Tournament Telemetry).
+Analyze EVERY detail of this hero's skill mechanics, stat scaling, power-spike timeline, active build archetype (Full Tank / Semi-Tank / Full Damage / Support), all 5 teammates, all 5 enemies' skills & counter-items, and the match scenario — then optimize the EXACT Battle Spell, Custom 3-Tier Emblem, Buy Order, and 6-Item Build.
+
+STRICT PATCH 2.2.23 ITEM & EMBLEM RULES:
 - REMOVED ITEMS (NEVER RECOMMEND): Twilight Armor (replaced by Chastise Pauldron!), Necklace of Durance (merged into Glowing Wand), Bloodlust Axe (merged into War Axe), Scarlet Phantom, Calamity Reaper, Shadow Twinblades, Winter Truncheon (now Winter Crown).
-- CURRENT PATCH 2.2.23 ITEMS:
-  * Chastise Pauldron (+900 HP, +40 Phys DEF): cuts attacker's Attack Speed & Attack Speed cap to 80% + heals 20% Max HP below 30% HP — #1 anti-Trinity/anti-ASpd Marksman item!
-  * Dominance Ice (reworked): Hybrid Defense (Phys + Magic DEF) + Lifebane Anti-Heal (-50% heal/shield) + Fortress Shield (no longer has Arctic Cold ASpd slow).
+- CURRENT PATCH 2.2.23 KEY ITEMS:
+  * Chastise Pauldron (+900 HP, +40 Phys DEF): cuts attacker's Attack Speed & cap to 80% + 20% Max HP Redemption heal <30% HP (#1 anti-Trinity/ASpd MM item!).
+  * Dominance Ice (reworked): Hybrid DEF (Phys+Magic) + Lifebane Anti-Heal (-50% heal/shield) + Fortress Shield (no longer slows ASpd).
   * Rose Gold Meteor (revamped): +30 Phys ATK, +20% ASpd, +10% Lifesteal + Dragon Scale (converts extra Phys ATK into up to +50 Hybrid DEF, full on Fighters / halved on non-Fighters) + Lifeline shield + 50% MS.
-  * Thunder Belt (infinite Hybrid DEF stacks), Glowing Wand (Burn + Lifebane Anti-Heal), Wishing Lantern (%HP Magic shred), Malefic Gun (Basic Attack range + % Phys PEN), Sky Piercer (snowball execute), Winter Crown (Adaptive ATK + Frozen stasis), Queen's Wings (Adaptive ATK + Spell Vamp + 30% DMG red).
-  * Roam Blessings: Conceal & Dire Hit now require dealing active hero damage for bonus gold; Favor & Encourage keep support income.
-- STRICTLY CONSIDER:
-1. All 5 Teammates (e.g. ally Diggie cleanse frees carries from Purify; ally healers/peel; team anti-heal coverage)
-2. All 5 Enemy Heroes & their SPECIFIC PATCH 2.2.23 SKILLS (e.g. Purify CANNOT cleanse true Suppress like Franco/Barats; Revamped Kaja [Patch 2.1.95] flies over walls with S2 Soaring Wings and casts AoE Divine Binding lasso zone — Purify/Winter Crown CAN counter it; Revamped Rafaela has global Divine Resurrection ally revive; Revamped Grock has all-skill CC immunity + pull-wall S2; Revamped Eudora has AoE Superconductor bounce-stun & 40% MS chain; Revamped Aulus has 4-stack %HP slam + S2 recast dash + Cleaving Axe Ult; Revamped Alice uses NO Mana; Revamped Kimmy converts ASpd 1:1 to Magic Power; Revamped Masha breaks Wounds into Feral State; Revamped Popol mounts Kupa; Revamped Granger uses infinite Demonic Energy; Hirara drag-combines S1+S2; Marcel converts HP to Hybrid DEF; Obsidia Ult tethers dashes!)
-3. The selected Match Scenario: ${SCENARIO_FOCUS_LABEL[scenarioFocus]}
+  * Thunder Belt (infinite Hybrid DEF stacks + True DMG slow), Guardian Helmet (massive HP scaling for Masha 3-HP-bar / Marcel Hybrid DEF / Belerick), Glowing Wand (Burn + Anti-Heal), Wishing Lantern (%HP Magic shred), Malefic Gun (Basic Attack range + % Phys PEN), Sky Piercer (snowball execute), Winter Crown (Adaptive ATK + Frozen stasis), Queen's Wings (Adaptive ATK + Spell Vamp + 30% DMG red), War Axe (Fighter Spell Vamp + True DMG), Flask of the Oasis (healer clutch shield).
+  * Roam Blessings: Conceal & Dire Hit require dealing active hero damage for bonus gold; Favor & Encourage keep support income.
+- VALID PATCH 2.2.23 EMBLEMS & 3-TIER TALENTS ONLY:
+  * Emblems: Tank, Assassin, Mage, Fighter, Support, Marksman, Common
+  * Tier 1: Thrill (+16 Adaptive ATK), Swift (+10% ASpd), Vitality (+225 HP), Rupture (+5 Adaptive PEN), Inspire (+5% CDR), Firmness (+6 Hybrid DEF), Agility (+4% MS), Fatal (+5% Crit, +10% Crit DMG)
+  * Tier 2: Wilderness Blessing (+10% River/Jungle MS), Seasoned Hunter (+15% Lord/Turtle/Jungle DMG), Tenacity (+15 Hybrid DEF <50% HP), Master Assassin (+7% 1v1 DMG), Bargain Hunter (-5% Item Cost), Festival of Blood (+Spell Vamp), Pull Yourself Together (-15% Spell & Active Item CD), Weapon Master (+5% Bonus ATK/Magic Power)
+  * Tier 3 Core: Impure Rage, Quantum Charge, Concussive Blast, Killing Spree, Lethal Ignition, Brave Smite, Focusing Mark, Weakness Finder, War Cry (+8% All DMG after 3 hits), Temporal Reign (1.5x Skill CD speed after Ult)
+- PATCH 2.2.23 HERO MECHANIC TRUTHS:
+  * Purify CANNOT cleanse true Suppress (ONLY Franco & Barats!).
+  * Revamped Kaja (2.1.95) flies over walls (S2 Soaring Wings) & casts AoE Divine Binding lasso (Purify/Winter Crown CAN counter!).
+  * Revamped Masha (2.2.16) has 3 HP bars & Wound-Break Feral state — goes Full Tank (Guardian Helmet + Thunder Belt) in Roam, Semi-Tank if team lacks frontline/vs burst, or Full Damage if ally tank covers frontline!
+  * Revamped Rafaela has global Divine Resurrection ally revive; Revamped Grock has all-skill CC immunity + pull-wall S2; Revamped Eudora has AoE Superconductor bounce-stun + 40% MS chain; Revamped Aulus has 4-stack %HP slam + S2 recast dash + Cleaving Axe Ult; Revamped Freya has 6 Sacred Orbs sustained ASpd; Revamped Alice has NO Mana (HP/sustain scaling!); Revamped Kimmy converts ASpd 1:1 to Magic Power; Revamped Popol mounts Kupa; Revamped Granger uses infinite Demonic Energy; Hirara drag-combines S1+S2; Marcel converts HP to Hybrid DEF; Obsidia Ult tethers dashes!
 
-TARGET HERO: ${plan.hero.name} (${plan.lane}, ${plan.hero.roles.join('/')}, ${plan.hero.damageType})
-BUILD ARCHETYPE: ${plan.buildArchetypeLabel ?? plan.buildArchetype ?? 'Standard'} — ${plan.buildArchetypeReason ?? 'Adapt Full Tank vs Semi-Tank vs Full Damage to lane, team frontline count & enemy comp!'}
-BRACKET: ${bracket}
-ALLIED TEAM: ${fmtHeroes(allyHeroes)}
-ENEMY TEAM: ${fmtHeroes(enemyHeroes)}
-BASELINE DETERMINISTIC PLAN:
-- Spell: ${plan.battleSpell}
-- Emblem: ${plan.emblem}
-- Items: ${plan.items.map((i) => i.name).join(' → ')}
+TARGET HERO FULL DOSSIER:
+- Hero: ${plan.hero.name} (${plan.lane} Lane, ${plan.hero.roles.join('/')}, ${plan.hero.damageType} Damage)
+- Active Build Archetype: ${plan.buildArchetypeLabel ?? plan.buildArchetype ?? 'Standard'} — ${plan.buildArchetypeReason ?? 'Adapt Full Tank / Semi-Tank / Full Damage to lane, team frontline & enemy comp.'}
+- Skill Kit & Combo: ${targetCombat.signatureCombo} | Roles: ${targetCombat.comboRoles.join(', ')} | CC: ${targetCombat.ccType} (${targetCombat.ccDurationSec}s) | Poke ${targetCombat.pokeRangeUnits}u / Engage ${targetCombat.engageRangeUnits}u
+- Attributes (0-100): Burst=${a.burst}, DPS=${a.sustainedDps}, CC=${a.cc}, Frontline=${a.frontline}, Mobility=${a.mobility}, Sustain=${a.sustain}, Objective=${a.objective}
+- Scaling & Power Spikes: Early=${ps.early} / Mid=${ps.mid} / Late=${ps.late} | Live GMS Win Curve: ${timeCurveText}
+- Mobility & Lane Fit: ${targetMob.effectiveMs} MS (${targetMob.kitNote}) | Lane Compat: ${targetCompat.compatibilityPct}% (${targetCompat.tierLabel}) | ${formatHeroMplBrief(plan.hero, plan.lane)}
+- Match Scenario Focus: ${SCENARIO_FOCUS_LABEL[scenarioFocus]} | Bracket: ${bracket}
+- Team Context: ${allyFrontliners.length} other Ally Frontliners | Ally Damage Split: ${allyPhysCount} Phys / ${allyMagicCount} Magic
+- ALL 5 TEAMMATES:
+  ${fmtAllies(allyHeroes)}
+- ALL 5 ENEMIES (WITH SKILLS, CC & COUNTER ITEMS):
+  ${fmtEnemies(enemyHeroes)}
+- BASELINE DETERMINISTIC PLAN:
+  * Spell: ${plan.battleSpell} (${plan.battleSpellReason})
+  * Emblem: ${plan.emblem}
+  * Early Component Rush: ${earlyRushStr}
+  * Items: ${plan.items.map((i) => i.name).join(' → ')}
 
 Return ONLY valid JSON matching this exact schema (no markdown fences):
 {
+  "recommendedArchetype": "Exact build style label (e.g. Full Tank Roam / Semi-Tank Bruiser / Full Damage Carry / Support Utility)",
+  "scalingAndPowerSpikeNote": "1-2 sharp sentences explaining this hero's exact skill scaling (HP/ATK/Magic/ASpd/True DMG) and exact item/minute power-spike window.",
+  "buyOrderNote": "1 crisp sentence stating exact early component rush (e.g. Steel Legplates / Silence Robe / Dreadnaught Armor / Magic Blade) + Core 1-2-3 order.",
   "battleSpell": "Exact MLBB Battle Spell",
-  "battleSpellReason": "1-2 sharp sentences citing specific enemy skills AND ally peel/cleanse.",
+  "battleSpellReason": "1-2 sharp sentences citing specific enemy skills/CC type AND ally peel/cleanse.",
   "altSpellScenario": "When to swap to an alternative spell in loading screen.",
-  "emblemName": "Exact MLBB Emblem (e.g. Assassin Emblem / Mage Emblem / Tank Emblem / Fighter Emblem / Support Emblem / Marksman Emblem)",
-  "emblemTalents": ["Tier 1 Talent", "Tier 2 Talent", "Tier 3 Core Talent"],
-  "emblemReason": "Why these 3 talents beat this exact enemy lane & team comp.",
+  "emblemName": "Exact MLBB Emblem (Tank/Assassin/Mage/Fighter/Support/Marksman/Common Emblem)",
+  "emblemTalents": ["Exact Tier 1 Talent", "Exact Tier 2 Talent", "Exact Tier 3 Core Talent"],
+  "emblemReason": "Why this exact Emblem + 3 talents beat this enemy lane, match hero scaling, and fit team comp.",
   "items": [
-    { "name": "Item 1 (Boots)", "role": "boots|core|counter|defense", "why": "Specific reason vs enemy/with ally" },
+    { "name": "Item 1 (Boots)", "role": "boots|core|counter|defense", "why": "Specific reason tying hero scaling + enemy/ally matchup" },
     { "name": "Item 2", "role": "core|counter|defense", "why": "..." },
     { "name": "Item 3", "role": "core|counter|defense", "why": "..." },
     { "name": "Item 4", "role": "core|counter|defense", "why": "..." },
     { "name": "Item 5", "role": "core|counter|defense", "why": "..." },
     { "name": "Item 6", "role": "core|counter|defense", "why": "..." }
   ],
-  "teammateComboNote": "How your build/spell/emblem specifically adapts to your drafted teammates.",
+  "teammateComboNote": "How your build/spell/emblem specifically adapts to your drafted teammates (frontline, anti-heal, Diggie/healer, combos).",
   "enemySkillWatchlist": ["Specific enemy skill/combo #1 to counter/respect", "Specific enemy skill/combo #2", "Specific enemy skill/combo #3"],
   "scenarioSwaps": {
     "ifAhead": "Exact item swap when snowballing early.",
     "ifBehind": "Exact defensive sub-item/pivot when behind.",
-    "lateGameSwap": "Exact 15+ min late-game swap (e.g. Immortality/Winter Crown/Wind of Nature)."
+    "lateGameSwap": "Exact 15+ min late-game swap (e.g. Immortality/Winter Crown/Wind of Nature/Rose Gold)."
   }
 }`;
 
@@ -652,9 +729,10 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
       throw new Error('Incomplete build JSON returned by Gemini');
     }
 
+    const fb = buildFallbackBuildPrecision({ plan, allyHeroes, enemyHeroes, scenarioFocus });
     const talents = Array.isArray(parsed.emblemTalents) && parsed.emblemTalents.length >= 3
       ? ([String(parsed.emblemTalents[0]), String(parsed.emblemTalents[1]), String(parsed.emblemTalents[2])] as [string, string, string])
-      : buildFallbackBuildPrecision({ plan, allyHeroes, enemyHeroes, scenarioFocus }).emblemTalents;
+      : fb.emblemTalents;
 
     return {
       data: {
@@ -665,6 +743,9 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
         heroName: plan.hero.name,
         lane: plan.lane,
         scenarioFocus,
+        recommendedArchetype: parsed.recommendedArchetype ?? fb.recommendedArchetype,
+        scalingAndPowerSpikeNote: parsed.scalingAndPowerSpikeNote ?? fb.scalingAndPowerSpikeNote,
+        buyOrderNote: parsed.buyOrderNote ?? fb.buyOrderNote,
         battleSpell: parsed.battleSpell,
         battleSpellReason: parsed.battleSpellReason ?? plan.battleSpellReason,
         altSpellScenario: parsed.altSpellScenario ?? 'Adjust spell if enemy flexes lanes.',

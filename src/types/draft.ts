@@ -1341,6 +1341,9 @@ export interface AiBuildPrecisionAdvice {
   heroName: string;
   lane: Lane;
   scenarioFocus: AiBuildScenarioFocus;
+  recommendedArchetype?: string;
+  scalingAndPowerSpikeNote?: string;
+  buyOrderNote?: string;
   battleSpell: string;
   battleSpellReason: string;
   altSpellScenario: string;
