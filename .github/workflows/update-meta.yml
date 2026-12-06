@@ -23,8 +23,8 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Pull latest official Moonton GMS telemetry (all 133+ heroes)
-        run: node scripts/sync_live_meta.mjs
+      - name: Pull latest official Moonton GMS Mythical Glory+ & 4-region MPL telemetry
+        run: node scripts/sync-meta.mjs
 
       - name: Verify production build with refreshed dataset
         run: |
