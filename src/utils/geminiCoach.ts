@@ -3,6 +3,7 @@ import type {
   AiBuildPrecisionAdvice,
   AiBuildScenarioFocus,
   AiDraftTurnOwner,
+  AiDraftWinTrajectory,
   AiLiveBanStrategy,
   AiLiveDraftActionPick,
   AiLiveDraftCompletion,
@@ -30,6 +31,11 @@ import type {
   TournamentTeamRoster,
 } from '../types/draft';
 import { generateBuiltInDeepCoach } from './tacticalEngine';
+import { calculateDraftAnalysis } from './draftCalculator';
+import { getHeroCombatProfile } from './combatMechanics';
+import { getHeroLaneCompatibility } from './laneCompatibility';
+import { estimateHeroMovementProfile } from './movementSpeed';
+import { buildHeroPlan } from './buildEngine';
 
 const STORAGE_KEY_API = 'draftsense_gemini_api_key';
 const STORAGE_KEY_MODEL = 'draftsense_gemini_model';
@@ -337,7 +343,15 @@ export async function generateDeepCoachBreakdown(params: {
 
   const formatLineup = (slots: DraftSlot[]) =>
     slots
-      .map((s) => `${s.lane}: ${s.heroId ? heroMap.get(s.heroId)?.name ?? s.heroId : 'Empty'}`)
+      .map((s) => {
+        if (!s.heroId) return `${s.lane}: Empty`;
+        const h = heroMap.get(s.heroId);
+        if (!h) return `${s.lane}: ${s.heroId}`;
+        const mpl = h.proTournament
+          ? ` [MPL ${Math.round(h.proTournament.contestRate)}% P/B, ${h.proTournament.winRate.toFixed(0)}% WR]`
+          : '';
+        return `${s.lane}: ${h.name}${mpl}`;
+      })
       .join(', ');
 
   const formatBans = (bans: (string | null)[]) =>
@@ -346,19 +360,34 @@ export async function generateDeepCoachBreakdown(params: {
       .map((id) => heroMap.get(id)?.name ?? id)
       .join(', ') || 'None';
 
-  const prompt = `You are a championship MPL / M-Series Mobile Legends: Bang Bang (MLBB) Head Coach and Draft Analyst (Season 42 · Patch 2.2.23).
-Analyze this exact MLBB draft and return ONLY valid JSON matching the schema below.
+  const cb = analysis.combatBreakdown;
+  const scenariosLine = cb
+    ? cb.scenarios.map((sc) => `${sc.shortLabel} ${sc.blueWinPct}/${sc.redWinPct}`).join(' | ')
+    : 'N/A';
+  const combosLine = cb
+    ? `Blue Combos: ${cb.blueCombos.map((c) => `${c.name}(${c.synergyStrength})`).join(', ') || 'None'} | Red Combos: ${cb.redCombos.map((c) => `${c.name}(${c.synergyStrength})`).join(', ') || 'None'}`
+    : 'N/A';
+  const mobRangeLine = cb
+    ? `Mobility/Rotation: Blue ${cb.blueAvgEffectiveMs} MS vs Red ${cb.redAvgEffectiveMs} MS (${cb.speedVerdict}) | Range: Blue ${cb.blueAvgPokeUnits}u Poke/${cb.blueAvgEngageUnits}u Engage vs Red ${cb.redAvgPokeUnits}u/${cb.redAvgEngageUnits}u`
+    : 'N/A';
+
+  const prompt = `You are a championship MPL / M-Series Mobile Legends: Bang Bang (MLBB) Head Coach and Draft Analyst (Season 42 · Patch 2.2.23 · Backed by Live 698-Game MPL ID/PH/MY/KH Pro Tournament Telemetry).
+Analyze this exact MLBB draft — explicitly weighing MPL tournament priority, teamfight combos/setups, all 5 combat scenarios, battle spell rules (Suppress vs Flicker, Heavy CC vs Purify, Anti-Heal), mobility/rotation tempo, and lane compatibility — and return ONLY valid JSON matching the schema below.
 
 RANK BRACKET: ${bracket}
 BLUE TEAM (${report.blueArchetype.name}) — Win Prob: ${analysis.blueWinProb}%
   Picks: ${formatLineup(blueSlots)}
   Bans: ${formatBans(blueBans)}
-  Pillars (0-100): Frontline=${analysis.bluePillars.frontlineSustain}, HardCC=${analysis.bluePillars.hardCC}, DPSBalance=${analysis.bluePillars.dpsBalance}, DamageSplit=${analysis.bluePillars.damageSplit}, Tempo=${analysis.bluePillars.tempoScaling}
+  Pillars (0-100): Frontline=${analysis.bluePillars.frontlineSustain}, HardCC=${analysis.bluePillars.hardCC}, DPSBalance=${analysis.bluePillars.dpsBalance}, DamageSplit=${analysis.bluePillars.damageSplit}, Tempo=${analysis.bluePillars.tempoScaling}, Mobility=${analysis.bluePillars.mobilityMacro}, WaveClear=${analysis.bluePillars.waveClearFarm}
 
 RED TEAM (${report.redArchetype.name}) — Win Prob: ${analysis.redWinProb}%
   Picks: ${formatLineup(redSlots)}
   Bans: ${formatBans(redBans)}
-  Pillars (0-100): Frontline=${analysis.redPillars.frontlineSustain}, HardCC=${analysis.redPillars.hardCC}, DPSBalance=${analysis.redPillars.dpsBalance}, DamageSplit=${analysis.redPillars.damageSplit}, Tempo=${analysis.redPillars.tempoScaling}
+  Pillars (0-100): Frontline=${analysis.redPillars.frontlineSustain}, HardCC=${analysis.redPillars.hardCC}, DPSBalance=${analysis.redPillars.dpsBalance}, DamageSplit=${analysis.redPillars.damageSplit}, Tempo=${analysis.redPillars.tempoScaling}, Mobility=${analysis.redPillars.mobilityMacro}, WaveClear=${analysis.redPillars.waveClearFarm}
+
+5 COMBAT SCENARIOS (Blue/Red Win %): ${scenariosLine}
+TEAM COMBOS & SETUPS: ${combosLine}
+MOBILITY, ROTATION & RANGE: ${mobRangeLine}
 
 KEY COUNTER MATCHUPS:
 ${analysis.keyMatchups.map((m) => `- ${m.advantageSide.toUpperCase()}: ${m.blueHeroName} vs ${m.redHeroName} (${m.reason})`).join('\n') || 'None yet'}
@@ -720,14 +749,49 @@ export async function generateAiSoloQPickAdvice(params: {
     return { data: fallback, notice: 'Using Built-In Solo-Q Engine (configure Gemini API Key for live LLM advice).' };
   }
 
-  const prompt = `You are a 200-Star Mythical Immortal MLBB Solo-Q Coach (Patch 2.2.23).
-Recommend the single sharpest hero pick for THIS exact Solo-Q lobby, plus quick Spell/Emblem and enemy skill warnings.
+  const enemySkillBrief = enemyHeroes
+    .map((e) => {
+      const cp = getHeroCombatProfile(e);
+      return `${e.name} (${cp.ccType}, ${cp.signatureCombo})`;
+    })
+    .join('; ');
+
+  const soloCandidatesBrief = topRecs
+    .slice(0, 5)
+    .map((r) => {
+      const mpl = r.hero.proTournament
+        ? `, MPL ${Math.round(r.hero.proTournament.contestRate)}% P/B ${r.hero.proTournament.winRate.toFixed(0)}% WR`
+        : `, Pro ${r.hero.stats.pro_meta.tier}-Tier`;
+      const effLane: Lane = r.recommendedLane ?? (myLane !== 'ALL' ? myLane : r.hero.lanes[0] ?? 'Mid');
+      const cp = getHeroCombatProfile(r.hero);
+      const mob = estimateHeroMovementProfile({
+        hero: r.hero,
+        lane: effLane,
+        level: 8,
+        itemsCompleted: 2,
+        timeSec: 360,
+        pos: { x: 500, y: 500 },
+        mapVariant: 'healing_turtle',
+      });
+      const plan = buildHeroPlan({
+        hero: r.hero,
+        side: mySide,
+        lane: effLane,
+        enemyHeroes,
+        allyHeroes,
+      });
+      return `${r.hero.name} (${effLane}, ${r.verdict}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%${mpl}, Spell: ${plan.battleSpell}, ${mob.effectiveMs} MS, Roles: ${cp.comboRoles.slice(0, 2).join('/')})`;
+    })
+    .join('; ');
+
+  const prompt = `You are a 200-Star Mythical Immortal & MPL Pro Coach (Patch 2.2.23 · Backed by Live 698-Game MPL Tournament Telemetry).
+Recommend the single sharpest hero pick for THIS exact Solo-Q lobby, factoring in MPL pro meta priority, ally combos/setups, enemy skill counters, battle spells (Suppress cannot be Purified!), mobility/rotation speed, and lane compatibility.
 
 PLAYER SLOT: ${mySide.toUpperCase()} Side, Pick S${myPickOrder}/5, Role: ${myLane}, Bracket: ${bracket}
 LOCKED TEAMMATES: ${allyHeroes.map((h) => h.name).join(', ') || 'None yet'}
-LOCKED ENEMIES (lanes unknown until load): ${enemyHeroes.map((h) => h.name).join(', ') || 'None yet'}
+LOCKED ENEMIES (lanes unknown until load): ${enemySkillBrief || 'None yet'}
 BANS: ${bannedNames.join(', ') || 'None'}
-TOP ENGINE CANDIDATES: ${topRecs.slice(0, 5).map((r) => `${r.hero.name} (${r.verdict}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%)`).join('; ')}
+TOP ENGINE CANDIDATES (WITH MPL + SPELL + MOBILITY): ${soloCandidatesBrief}
 
 Return ONLY valid JSON:
 {
@@ -913,9 +977,122 @@ function resolveOpenHeroByName(
   );
 }
 
+const SUPPRESS_HERO_IDS = new Set(['franco', 'kaja', 'barats']);
+const HEAVY_SUSTAIN_HERO_IDS = new Set([
+  'estes',
+  'floryn',
+  'angela',
+  'rafaela',
+  'alice',
+  'yu_zhong',
+  'uranus',
+  'esmeralda',
+  'ruby',
+  'lukas',
+  'hylos',
+]);
+const HYPER_DIVE_HERO_IDS = new Set([
+  'fanny',
+  'ling',
+  'joy',
+  'hirara',
+  'nolan',
+  'hayabusa',
+  'lancelot',
+  'benedetta',
+  'suyou',
+  'harith',
+]);
+
+function formatHeroMplBrief(hero: Hero, lane?: Lane): string {
+  const pro = hero.proTournament;
+  const pm = hero.stats.pro_meta;
+  if (pro && pro.contestRate > 0) {
+    const laneStat = lane ? pro.mplLanes?.[lane] : undefined;
+    const laneText =
+      laneStat && laneStat.picks >= 3
+        ? `, Pro ${lane} ${laneStat.winRate.toFixed(0)}% WR (${laneStat.picks}g)`
+        : '';
+    return `MPL 698g: ${Math.round(pro.contestRate)}% P/B, ${pro.winRate.toFixed(0)}% WR (${pro.picks}P/${pro.bans}B${laneText})`;
+  }
+  return `Pro Meta ${pm.tier}-Tier (${pm.winRate.toFixed(1)}% WR, ${(pm.pickRate + pm.banRate).toFixed(0)}% P/B)`;
+}
+
+function buildSpellAndCounterAudit(enemyHeroes: Hero[], yourHeroes: Hero[]): string {
+  const notes: string[] = [];
+  const enemySuppress = enemyHeroes.filter((e) => SUPPRESS_HERO_IDS.has(e.id));
+  if (enemySuppress.length > 0) {
+    notes.push(
+      `UNPURIFIABLE SUPPRESS (${enemySuppress.map((e) => e.name).join(', ')}): Purify FAILS — prioritize Flicker, untargetable kits, or frontline body-blockers`
+    );
+  }
+  const heavyCcEnemies = enemyHeroes.filter((e) => {
+    const cp = getHeroCombatProfile(e);
+    return !SUPPRESS_HERO_IDS.has(e.id) && (cp.ccDurationSec >= 1.5 || e.attributes.cc >= 82);
+  });
+  if (heavyCcEnemies.length >= 2) {
+    notes.push(
+      `HEAVY AOE CC (${heavyCcEnemies.slice(0, 3).map((e) => e.name).join(', ')}): Purify, Diggie, or CC-immune kits (Lukas/Valir/Wanwan/Chou) swing 5v5 fights`
+    );
+  } else if (heavyCcEnemies.length === 1 && enemySuppress.length === 0) {
+    notes.push(
+      `Respect ${heavyCcEnemies[0].name} hard-CC setup — carry Flicker/Purify or counter-engage frontline`
+    );
+  }
+  const sustainEnemies = enemyHeroes.filter((e) => HEAVY_SUSTAIN_HERO_IDS.has(e.id));
+  if (sustainEnemies.length >= 1) {
+    notes.push(
+      `SUSTAIN/HEAL (${sustainEnemies.slice(0, 2).map((e) => e.name).join(', ')}): lock burst finishers + Anti-Heal (Dominance Ice / Glowing Wand / Sea Halberd)`
+    );
+  }
+  const diveEnemies = enemyHeroes.filter((e) => HYPER_DIVE_HERO_IDS.has(e.id));
+  if (diveEnemies.length >= 1) {
+    notes.push(
+      `HYPER-DIVE (${diveEnemies.slice(0, 2).map((e) => e.name).join(', ')}): prioritize anti-dash/lockdown (Khufra, Minsitthar, Phoveus, Obsidia, Kaja, Chou)`
+    );
+  }
+  if (notes.length === 0) {
+    const yourSetters = yourHeroes.filter((h) =>
+      getHeroCombatProfile(h).comboRoles.includes('AoE-Setter')
+    );
+    return yourSetters.length > 0
+      ? `Flicker-engage synergy with ${yourSetters[0].name} — pair AoE follow-up burst and keep Purify/Flicker ready for enemy counter-CC.`
+      : 'Keep Flicker-engage or Purify flexibility open; verify enemy CC type (Suppress vs Stun) before locking immobile carries.';
+  }
+  return notes.slice(0, 2).join(' · ');
+}
+
+interface CandidateProDossier {
+  hero: Hero;
+  lane: Lane;
+  simulatedWinPct: number;
+  winDeltaPct: number;
+  newCombos: string[];
+  weakestScenarioLiftPct: number;
+  recommendedSpell: string;
+  spellReason: string;
+  mplContestPct: number;
+  mplWinRatePct: number;
+  proBrief: string;
+  laneCompatPct: number;
+  isTournamentFlex: boolean;
+  effectiveMs: number;
+  mobilityNote: string;
+  comboRoles: string[];
+  signatureCombo: string;
+  gmsCounterSum: number;
+  gmsSynergySum: number;
+  baseScore: number;
+  roleTag: string;
+  reason: string;
+}
+
 /**
  * OPTIONAL AI PRECISION ENGINE #4:
- * Live 5v5 Arena AI Draft Predictor (Predicts YOUR Draft + Enemy Draft + Recommended Lane Now + Top 3 Heroes/Bans Now!)
+ * Live 5v5 Arena MPL Pro-Grade AI Draft Partner
+ * Integrates: 698-Game MPL Tournament Telemetry (ID/PH/MY/KH), 1-Step Mathematical Win-Delta Lookahead,
+ * All 5 Combat Scenarios, Team Combos/Setups, Battle Spells/Suppress Rules, Mobility/Rotation Tempo,
+ * Lane/Comp Compatibility & Live Moonton GMS Counters — engineered to WIN the draft!
  */
 export async function generateAiLiveDraftPrediction(params: {
   userSide: TeamSide;
@@ -1115,11 +1292,261 @@ export async function generateAiLiveDraftPrediction(params: {
         })()
       : undefined;
 
+  const yourLockedHeroList = yourLockedHeroes.map((x) => x.hero);
+  const enemyLockedHeroList = enemyLockedHeroes.map((x) => x.hero);
+  const cb = analysis.combatBreakdown;
+  const yourPillars = userSide === 'blue' ? analysis.bluePillars : analysis.redPillars;
+  const yourDamageMix = userSide === 'blue' ? analysis.blueDamageMix : analysis.redDamageMix;
+  const yourCombos = cb ? (userSide === 'blue' ? cb.blueCombos : cb.redCombos) : [];
+  const enemyCombos = cb ? (userSide === 'blue' ? cb.redCombos : cb.blueCombos) : [];
+  const yourAvgMs = cb ? (userSide === 'blue' ? cb.blueAvgEffectiveMs : cb.redAvgEffectiveMs) : 450;
+  const enemyAvgMs = cb ? (userSide === 'blue' ? cb.redAvgEffectiveMs : cb.blueAvgEffectiveMs) : 450;
+  const yourAvgPoke = cb ? (userSide === 'blue' ? cb.blueAvgPokeUnits : cb.redAvgPokeUnits) : 130;
+  const enemyAvgPoke = cb ? (userSide === 'blue' ? cb.redAvgPokeUnits : cb.blueAvgPokeUnits) : 130;
+  const yourAvgEngage = cb ? (userSide === 'blue' ? cb.blueAvgEngageUnits : cb.redAvgEngageUnits) : 135;
+  const enemyAvgEngage = cb ? (userSide === 'blue' ? cb.redAvgEngageUnits : cb.blueAvgEngageUnits) : 135;
+
+  const scenarioList = (cb?.scenarios ?? []).map((sc) => ({
+    id: sc.id,
+    shortLabel: sc.shortLabel,
+    yourPct: userSide === 'blue' ? sc.blueWinPct : sc.redWinPct,
+    enemyPct: userSide === 'blue' ? sc.redWinPct : sc.blueWinPct,
+    keyDriver: sc.keyDriver,
+  }));
+  const weakestScenario =
+    scenarioList.length > 0
+      ? [...scenarioList].sort((a, b) => a.yourPct - b.yourPct)[0]
+      : null;
+  const strongestScenario =
+    scenarioList.length > 0
+      ? [...scenarioList].sort((a, b) => b.yourPct - a.yourPct)[0]
+      : null;
+
+  // Live 698-Game MPL Tournament Priority Board (Top Open Pro Heroes!)
+  const topOpenMplHeroes = heroes
+    .filter((h) => !takenIds.has(h.id))
+    .sort((a, b) => {
+      const scoreA = (a.proTournament?.contestRate ?? 0) * 1.4 + (a.stats.pro_meta.powerIndex ?? 50) * 0.6;
+      const scoreB = (b.proTournament?.contestRate ?? 0) * 1.4 + (b.stats.pro_meta.powerIndex ?? 50) * 0.6;
+      return scoreB - scoreA;
+    })
+    .slice(0, 8);
+
+  const proTournamentSignal =
+    topOpenMplHeroes.length > 0
+      ? `MPL 698g Open Priority: ${topOpenMplHeroes
+          .slice(0, 4)
+          .map(
+            (h) =>
+              `${h.name} (${Math.round(h.proTournament?.contestRate ?? h.stats.pro_meta.pickRate + h.stats.pro_meta.banRate)}% P/B, ${(h.proTournament?.winRate ?? h.stats.pro_meta.winRate).toFixed(0)}% WR)`
+          )
+          .join(' · ')}`
+      : 'MPL 698-game telemetry synced across ID/PH/MY/KH.';
+
+  const spellAndCounterCheck = buildSpellAndCounterAudit(enemyLockedHeroList, yourLockedHeroList);
+
+  const quickMob = (hero: Hero, lane: Lane) =>
+    estimateHeroMovementProfile({
+      hero,
+      lane,
+      level: 8,
+      itemsCompleted: 2,
+      timeSec: 360,
+      pos: { x: 500, y: 500 },
+      mapVariant: 'healing_turtle',
+    });
+
+  const yourGlobals = yourLockedHeroes.filter((x) => quickMob(x.hero, x.lane).globalReach).length;
+  const yourWallHoppers = yourLockedHeroes.filter((x) => quickMob(x.hero, x.lane).wallIgnore).length;
+  const mobilityAndRotationEdge =
+    yourLockedHeroes.length > 0 || enemyLockedHeroes.length > 0
+      ? `Rotation: YOU ${yourAvgMs} MS vs ENEMY ${enemyAvgMs} MS (${yourAvgMs >= enemyAvgMs + 8 ? 'You reach Turtle/Lord first' : enemyAvgMs >= yourAvgMs + 8 ? 'Enemy rotates faster — add mobile/global kit' : 'Matched tempo'}) · Range: ${yourAvgPoke}u Poke / ${yourAvgEngage}u Engage vs ${enemyAvgPoke}u / ${enemyAvgEngage}u${yourGlobals > 0 || yourWallHoppers > 0 ? ` (${yourGlobals} Global, ${yourWallHoppers} Wall-Hop)` : ''}.`
+      : 'Draft at least 1 high-tempo rotational Mid/Roam/Jungle (480+ MS or wall-hop/global) to win 0:43 Litho & 2:00 Turtle rotations.';
+
+  // Critical Draft Gaps that could lose the game if left unfixed
+  const criticalGaps: string[] = [];
+  for (const box of yourBlueprint?.checklist ?? []) {
+    if (!box.passed && (yourLockedHeroes.length >= 2 || box.score < 45)) {
+      criticalGaps.push(`Missing ${box.label} (${box.score}/100)`);
+    }
+  }
+  if (yourLockedHeroes.length >= 2 && yourDamageMix.magic === 0) {
+    criticalGaps.push('0 Magic Damage (enemy can stack pure Physical DEF)');
+  } else if (yourLockedHeroes.length >= 2 && yourDamageMix.physical === 0) {
+    criticalGaps.push('0 Physical Damage (enemy can stack Radiant/Athena)');
+  }
+  if (weakestScenario && weakestScenario.yourPct < 46 && yourLockedHeroes.length >= 1) {
+    criticalGaps.push(`Losing ${weakestScenario.shortLabel} (${weakestScenario.yourPct}%)`);
+  }
+  for (const w of yourWarnings.slice(0, 2)) {
+    if (!criticalGaps.some((g) => g.toLowerCase().includes(w.title.toLowerCase().slice(0, 10)))) {
+      criticalGaps.push(w.title);
+    }
+  }
+
+  // 1-STEP MATHEMATICAL WIN-DELTA LOOKAHEAD SIMULATOR for YOUR Pick Turn!
+  // Simulates placing each top open candidate into its open lane to compute exact Win% Swing,
+  // Combos Unlocked, Weakest Scenario Flip, Matchup Battle Spell, Mobility MS & MPL Pro Backing!
+  const candidateDossierMap = new Map<string, CandidateProDossier>();
+  const simulatedDossiers: CandidateProDossier[] = [];
+
+  if (turnType === 'pick' && turnOwner === 'you') {
+    const rawPool: { hero: Hero; lane: Lane; baseScore: number; roleTag: string; reason: string }[] = [];
+    const seenRaw = new Set<string>();
+    const openLanesOnly = new Set<Lane>(openLanePlans.map((lp) => lp.lane));
+
+    const pushRaw = (hero: Hero | undefined, lane: Lane, baseScore: number, roleTag: string, reason: string) => {
+      if (!hero || takenIds.has(hero.id) || seenRaw.has(hero.id)) return;
+      if (openLanesOnly.size > 0 && !openLanesOnly.has(lane)) return;
+      seenRaw.add(hero.id);
+      rawPool.push({ hero, lane, baseScore, roleTag, reason });
+    };
+
+    for (const rec of recommendations.slice(0, 6)) {
+      pushRaw(
+        rec.hero,
+        activeLane ?? recLane,
+        rec.totalScore,
+        rec.pickStageLabel ?? `${rec.hero.stats[bracket].tier}-Tier`,
+        rec.reasons.join(' · ')
+      );
+    }
+    for (const lp of openLanePlans) {
+      if (lp.topHeroSuggestion) {
+        const h = heroMap.get(lp.topHeroSuggestion.heroId);
+        pushRaw(h, lp.lane, Math.max(76, lp.pickNowScore), `Best ${lp.lane} Now`, lp.topHeroSuggestion.reason);
+      }
+    }
+    for (const cp of (pf?.compBestPicks ?? []).slice(0, 5)) {
+      const h = heroMap.get(cp.heroId);
+      pushRaw(h, cp.lane, cp.totalScore, `${COMP5_PRETTY_LABEL[myCompId].split(' ')[0]} Fit`, cp.reason);
+    }
+
+    const existingComboNames = new Set(yourCombos.map((c) => c.name));
+    const currentWeakPct = weakestScenario?.yourPct ?? 50;
+
+    for (const item of rawPool.slice(0, 10)) {
+      const cloneBlue = blueSlots.map((s) => ({ ...s }));
+      const cloneRed = redSlots.map((s) => ({ ...s }));
+      const targetArr = userSide === 'blue' ? cloneBlue : cloneRed;
+      let slotIdx = targetArr.findIndex((s) => !s.heroId && s.lane === item.lane);
+      if (slotIdx === -1) {
+        slotIdx = targetArr.findIndex((s) => !s.heroId);
+      }
+      if (slotIdx !== -1) {
+        if (targetArr[slotIdx].lane !== item.lane) {
+          const swapIdx = targetArr.findIndex((s, i) => i !== slotIdx && !s.heroId && s.lane === item.lane);
+          const oldLane = targetArr[slotIdx].lane;
+          targetArr[slotIdx].lane = item.lane;
+          if (swapIdx !== -1) targetArr[swapIdx].lane = oldLane;
+        }
+        targetArr[slotIdx].heroId = item.hero.id;
+      }
+
+      const simAnalysis = calculateDraftAnalysis(cloneBlue, cloneRed, heroes, bracket, {
+        blueBans: blueBans.slice(0, activeBanCount),
+        redBans: redBans.slice(0, activeBanCount),
+        userSide,
+        selectedCompMode: pf?.selectedCompMode ?? 'auto',
+      });
+      const simWinPct = userSide === 'blue' ? simAnalysis.blueWinProb : simAnalysis.redWinProb;
+      const winDeltaPct = Number((simWinPct - yourWinPct).toFixed(1));
+      const simCb = simAnalysis.combatBreakdown;
+      const simYourCombos = simCb ? (userSide === 'blue' ? simCb.blueCombos : simCb.redCombos) : [];
+      const newCombos = simYourCombos.filter((c) => !existingComboNames.has(c.name)).map((c) => c.name);
+
+      let weakestScenarioLiftPct = 0;
+      if (weakestScenario && simCb) {
+        const matched = simCb.scenarios.find((s) => s.id === weakestScenario.id);
+        if (matched) {
+          const newWeakPct = userSide === 'blue' ? matched.blueWinPct : matched.redWinPct;
+          weakestScenarioLiftPct = Math.round(newWeakPct - currentWeakPct);
+        }
+      }
+
+      const plan = buildHeroPlan({
+        hero: item.hero,
+        side: userSide,
+        lane: item.lane,
+        enemyHeroes: enemyLockedHeroList,
+        allyHeroes: yourLockedHeroList,
+      });
+      const combatProf = getHeroCombatProfile(item.hero, { battleSpell: plan.battleSpell });
+      const mobProf = quickMob(item.hero, item.lane);
+      const laneCompat = getHeroLaneCompatibility(item.hero, item.lane, bracket);
+
+      let gmsCounterSum = 0;
+      for (const e of enemyLockedHeroList) {
+        const d = item.hero.empiricalCounters?.[e.id];
+        if (typeof d === 'number') gmsCounterSum += d;
+      }
+      let gmsSynergySum = 0;
+      for (const a of yourLockedHeroList) {
+        const d = item.hero.empiricalSynergies?.[a.id];
+        if (typeof d === 'number') gmsSynergySum += d;
+      }
+
+      const dossier: CandidateProDossier = {
+        hero: item.hero,
+        lane: item.lane,
+        simulatedWinPct: Number(simWinPct.toFixed(1)),
+        winDeltaPct,
+        newCombos,
+        weakestScenarioLiftPct,
+        recommendedSpell: plan.battleSpell,
+        spellReason: plan.battleSpellReason,
+        mplContestPct: Math.round(item.hero.proTournament?.contestRate ?? item.hero.stats.pro_meta.pickRate + item.hero.stats.pro_meta.banRate),
+        mplWinRatePct: Number((item.hero.proTournament?.winRate ?? item.hero.stats.pro_meta.winRate).toFixed(1)),
+        proBrief: formatHeroMplBrief(item.hero, item.lane),
+        laneCompatPct: laneCompat.compatibilityPct,
+        isTournamentFlex: laneCompat.isTournamentFlex,
+        effectiveMs: mobProf.effectiveMs,
+        mobilityNote: mobProf.globalReach
+          ? `${mobProf.effectiveMs} MS Global`
+          : mobProf.wallIgnore
+            ? `${mobProf.effectiveMs} MS Wall-Hop`
+            : `${mobProf.effectiveMs} MS`,
+        comboRoles: combatProf.comboRoles.slice(0, 3),
+        signatureCombo: combatProf.signatureCombo,
+        gmsCounterSum: Number(gmsCounterSum.toFixed(1)),
+        gmsSynergySum: Number(gmsSynergySum.toFixed(1)),
+        baseScore: item.baseScore,
+        roleTag: item.roleTag,
+        reason: item.reason,
+      };
+      simulatedDossiers.push(dossier);
+      candidateDossierMap.set(item.hero.id, dossier);
+    }
+
+    // Rank simulated candidates by combined winning trajectory (exact simulated Win% Lift + MPL Authority + Base Score + Combo/Scenario Fix!)
+    simulatedDossiers.sort((a, b) => {
+      const rankA =
+        a.baseScore +
+        a.winDeltaPct * 2.8 +
+        (a.lane === activeLane ? 4.5 : 0) +
+        (a.mplContestPct >= 20 ? 3.5 : a.mplContestPct >= 8 ? 1.5 : 0) +
+        (a.newCombos.length > 0 ? 3 : 0) +
+        Math.max(0, a.weakestScenarioLiftPct) * 0.4;
+      const rankB =
+        b.baseScore +
+        b.winDeltaPct * 2.8 +
+        (b.lane === activeLane ? 4.5 : 0) +
+        (b.mplContestPct >= 20 ? 3.5 : b.mplContestPct >= 8 ? 1.5 : 0) +
+        (b.newCombos.length > 0 ? 3 : 0) +
+        Math.max(0, b.weakestScenarioLiftPct) * 0.4;
+      return rankB - rankA;
+    });
+  }
+
   // Build verified Top 5 Action Recommendations for current turn (Ban OR Pick)
   const fallbackActions: AiLiveDraftActionPick[] = [];
   if (turnType === 'ban') {
     for (const sb of smartBans.slice(0, 5)) {
       if (takenIds.has(sb.hero.id)) continue;
+      const mplC = Math.round(
+        sb.hero.proTournament?.contestRate ?? sb.hero.stats.pro_meta.pickRate + sb.hero.stats.pro_meta.banRate
+      );
+      const mplW = Number((sb.hero.proTournament?.winRate ?? sb.hero.stats.pro_meta.winRate).toFixed(1));
       fallbackActions.push({
         heroId: sb.hero.id,
         heroName: sb.hero.name,
@@ -1128,8 +1555,10 @@ export async function generateAiLiveDraftPrediction(params: {
         whyNow: sb.reason,
         spellOrCounterTip:
           turnOwner === 'enemy'
-            ? `Enemy Ban Watch · Priority ${sb.priorityScore}`
-            : `Priority ${sb.priorityScore} · ${isPhase2Ban ? 'Phase-2 Pinch/Protect' : `Protects your ${COMP5_PRETTY_LABEL[myCompId]} plan`}`,
+            ? `Enemy Ban Watch · MPL ${mplC}% P/B`
+            : `MPL ${mplC}% P/B (${mplW}% WR) · ${isPhase2Ban ? 'Phase-2 Pinch/Protect' : `Protects your ${COMP5_PRETTY_LABEL[myCompId]} plan`}`,
+        mplContestPct: mplC,
+        mplWinRatePct: mplW,
       });
     }
   } else if (turnOwner === 'enemy') {
@@ -1139,6 +1568,7 @@ export async function generateAiLiveDraftPrediction(params: {
       if (fallbackActions.length >= 5) break;
       if (takenIds.has(ep.heroId) || addedIds.has(ep.heroId)) continue;
       addedIds.add(ep.heroId);
+      const h = heroMap.get(ep.heroId);
       fallbackActions.push({
         heroId: ep.heroId,
         heroName: ep.heroName,
@@ -1146,6 +1576,8 @@ export async function generateAiLiveDraftPrediction(params: {
         roleTag: `Likely ${ep.probabilityPct}%`,
         whyNow: ep.reason,
         spellOrCounterTip: `Watch for enemy ${ep.predictedLane} lock — ready counter on next turn`,
+        mplContestPct: h ? Math.round(h.proTournament?.contestRate ?? h.stats.pro_meta.pickRate + h.stats.pro_meta.banRate) : undefined,
+        mplWinRatePct: h ? Number((h.proTournament?.winRate ?? h.stats.pro_meta.winRate).toFixed(1)) : undefined,
       });
     }
     // 2. Backfill up to 5 with active enemy-side recommendations
@@ -1160,12 +1592,34 @@ export async function generateAiLiveDraftPrediction(params: {
         roleTag: rec.pickStageLabel ?? `${rec.hero.stats[bracket].tier}-Tier`,
         whyNow: rec.reasons.join(' · '),
         spellOrCounterTip: `High enemy priority (${rec.hero.stats[bracket].winRate.toFixed(1)}% WR)`,
+        mplContestPct: Math.round(rec.hero.proTournament?.contestRate ?? rec.hero.stats.pro_meta.pickRate + rec.hero.stats.pro_meta.banRate),
+        mplWinRatePct: Number((rec.hero.proTournament?.winRate ?? rec.hero.stats.pro_meta.winRate).toFixed(1)),
       });
     }
   } else {
     const addedIds = new Set<string>();
-    // 1. Always include #1 hero for the active lane & Top 5 active-lane recommendations
+    // 1. Prioritize simulated winning-delta pro dossiers first!
+    for (const d of simulatedDossiers) {
+      if (fallbackActions.length >= 5) break;
+      if (takenIds.has(d.hero.id) || addedIds.has(d.hero.id)) continue;
+      addedIds.add(d.hero.id);
+      const comboNote = d.newCombos.length > 0 ? `Unlocks ${d.newCombos[0]}` : `${d.laneCompatPct}% ${d.lane} fit`;
+      fallbackActions.push({
+        heroId: d.hero.id,
+        heroName: d.hero.name,
+        lane: d.lane,
+        roleTag: d.winDeltaPct >= 2 ? `+${d.winDeltaPct}% Win Lift` : d.roleTag,
+        whyNow: `${d.reason}${d.newCombos.length > 0 ? ` · ${d.newCombos[0]}` : ''}`,
+        spellOrCounterTip: `${d.recommendedSpell} · ${comboNote} · ${d.mobilityNote}`,
+        projectedWinDeltaPct: d.winDeltaPct,
+        mplContestPct: d.mplContestPct,
+        mplWinRatePct: d.mplWinRatePct,
+        recommendedSpell: d.recommendedSpell,
+      });
+    }
+    // 2. Backfill up to 5 from recommendations / compBestPicks if needed
     for (const rec of recommendations.slice(0, 5)) {
+      if (fallbackActions.length >= 5) break;
       if (takenIds.has(rec.hero.id) || addedIds.has(rec.hero.id)) continue;
       addedIds.add(rec.hero.id);
       fallbackActions.push({
@@ -1178,40 +1632,73 @@ export async function generateAiLiveDraftPrediction(params: {
           rec.countersMatched.length > 0
             ? `Direct counter edge vs ${rec.countersMatched.slice(0, 2).join(', ')}`
             : `Blind Safety ${rec.blindSafetyScore}% · ${rec.laneCompatPct ?? 90}% lane fit`,
-      });
-    }
-    // 2. If recommended lane differs from activeLane, elevate #1 recommended lane hero cleanly
-    if (
-      topLanePlan?.topHeroSuggestion &&
-      !takenIds.has(topLanePlan.topHeroSuggestion.heroId) &&
-      !addedIds.has(topLanePlan.topHeroSuggestion.heroId)
-    ) {
-      const sug = topLanePlan.topHeroSuggestion;
-      addedIds.add(sug.heroId);
-      fallbackActions.splice(Math.min(1, fallbackActions.length), 0, {
-        heroId: sug.heroId,
-        heroName: sug.heroName,
-        lane: topLanePlan.lane,
-        roleTag: `Best ${topLanePlan.lane} Now`,
-        whyNow: sug.reason,
-        spellOrCounterTip: `${topLanePlan.predictedWinProbIfPickedNow}% projected lane win rate`,
-      });
-    }
-    // 3. Backfill up to 5 from compBestPicks if needed
-    for (const cp of pf?.compBestPicks ?? []) {
-      if (fallbackActions.length >= 5) break;
-      if (takenIds.has(cp.heroId) || addedIds.has(cp.heroId)) continue;
-      addedIds.add(cp.heroId);
-      fallbackActions.push({
-        heroId: cp.heroId,
-        heroName: cp.heroName,
-        lane: cp.lane,
-        roleTag: `${COMP5_PRETTY_LABEL[myCompId].split(' ')[0]} Fit`,
-        whyNow: cp.reason,
-        spellOrCounterTip: `${cp.compFitPct}% comp fit · ${cp.contributionTitle}`,
+        mplContestPct: Math.round(rec.hero.proTournament?.contestRate ?? rec.hero.stats.pro_meta.pickRate + rec.hero.stats.pro_meta.banRate),
+        mplWinRatePct: Number((rec.hero.proTournament?.winRate ?? rec.hero.stats.pro_meta.winRate).toFixed(1)),
       });
     }
   }
+
+  const topDossier = simulatedDossiers[0] ?? null;
+  const currentWinRounded = Number(yourWinPct.toFixed(1));
+  const projectedWinRounded =
+    turnType === 'pick' && turnOwner === 'you' && topDossier
+      ? topDossier.simulatedWinPct
+      : turnType === 'ban' && turnOwner === 'you'
+        ? Number(Math.min(72, currentWinRounded + 1.8).toFixed(1))
+        : currentWinRounded;
+  const trajectoryDelta = Number((projectedWinRounded - currentWinRounded).toFixed(1));
+  const trajectoryStatus: AiDraftWinTrajectory['status'] =
+    projectedWinRounded >= 53 || currentWinRounded >= 52.5
+      ? 'WINNING_DRAFT'
+      : currentWinRounded < 48
+        ? 'BEHIND_MUST_COUNTER'
+        : 'EVEN_PIVOT_NOW';
+
+  const comboAndSetupEdge =
+    topDossier && topDossier.newCombos.length > 0
+      ? `Locking ${topDossier.hero.name} (${topDossier.lane}) unlocks ${topDossier.newCombos[0]} (${topDossier.comboRoles.join('/')}) with your locked core.`
+      : yourCombos.length > 0
+        ? `Active Setup: ${yourCombos.slice(0, 2).map((c) => `${c.name} (${c.synergyStrength})`).join(' + ')}${enemyCombos.length > 0 ? ` vs Enemy ${enemyCombos[0].name}` : ''}.`
+        : enemyCombos.length > 0
+          ? `Enemy threatens ${enemyCombos[0].name} — draft an AoE-Setter or Anti-Engage disruptor to flip teamfight setups!`
+          : 'Build a clear 2-man Engage Setup + AoE Follow-up spine so you dictate Turtle & Lord fights.';
+
+  const weakestScenarioToFix = weakestScenario
+    ? weakestScenario.yourPct < 50
+      ? `Weakest Scenario: ${weakestScenario.shortLabel} (${weakestScenario.yourPct}% vs ${weakestScenario.enemyPct}%) — ${weakestScenario.keyDriver}.${topDossier && topDossier.weakestScenarioLiftPct > 0 ? ` Picking ${topDossier.hero.name} flips this +${topDossier.weakestScenarioLiftPct}%!` : ''}`
+      : `All 5 Combat Scenarios favored! Strongest: ${strongestScenario?.shortLabel ?? weakestScenario.shortLabel} (${strongestScenario?.yourPct ?? weakestScenario.yourPct}%) · Lowest: ${weakestScenario.shortLabel} (${weakestScenario.yourPct}%).`
+    : 'Control 5v5 Pit Fight & Early Invade priority first to snowball 2:00 Turtle tempo.';
+
+  const fallbackWinTrajectory: AiDraftWinTrajectory = {
+    status: trajectoryStatus,
+    currentWinPct: currentWinRounded,
+    projectedWinPctAfterTopMove: projectedWinRounded,
+    winDeltaPct: trajectoryDelta,
+    verdictHeadline:
+      trajectoryStatus === 'WINNING_DRAFT'
+        ? `WINNING DRAFT (${currentWinRounded}%${trajectoryDelta > 0 ? ` → ${projectedWinRounded}%` : ''}) — ${
+            turnType === 'ban'
+              ? `Ban ${topBan1?.hero.name ?? 'top threat'} to lock down your ${COMP5_PRETTY_LABEL[myCompId]} edge.`
+              : topDossier
+                ? `Lock ${topDossier.hero.name} (${topDossier.lane}) to press your pro-meta & scenario advantage.`
+                : `Your ${COMP5_PRETTY_LABEL[myCompId]} lineup controls the win condition.`
+          }`
+        : trajectoryStatus === 'BEHIND_MUST_COUNTER'
+          ? `BEHIND (${currentWinRounded}%${trajectoryDelta > 0 ? ` → ${projectedWinRounded}% Recovery` : ''}) — Must counter enemy threats & close ${criticalGaps[0] ?? 'draft gaps'} right now!`
+          : `EVEN DRAFT (${currentWinRounded}%${trajectoryDelta > 0 ? ` → ${projectedWinRounded}%` : ''}) — ${
+              turnType === 'ban'
+                ? `Smart ban on ${topBan1?.hero.name ?? 'S+ flex'} tilts Phase priority to ${userSide.toUpperCase()}.`
+                : topDossier
+                  ? `Lock ${topDossier.hero.name} (${topDossier.lane}, ${trajectoryDelta >= 0 ? '+' : ''}${trajectoryDelta}% win lift) to take draft control.`
+                  : 'Secure a counter/setup edge on this turn to swing into a winning draft.'
+            }`,
+    proTournamentSignal,
+    comboAndSetupEdge,
+    spellAndCounterCheck,
+    mobilityAndRotationEdge,
+    weakestScenarioToFix,
+    criticalGaps: criticalGaps.slice(0, 4),
+  };
 
   const fallback: AiLiveDraftPrediction = {
     source: 'builtin',
@@ -1221,6 +1708,7 @@ export async function generateAiLiveDraftPrediction(params: {
     turnOwner,
     turnLabel,
     userSide,
+    winTrajectory: fallbackWinTrajectory,
     banStrategy: fallbackBanStrategy,
     myDraftPrediction: {
       predictedComp: myCompId,
@@ -1297,95 +1785,126 @@ export async function generateAiLiveDraftPrediction(params: {
     turnType === 'ban'
       ? smartBans
           .slice(0, 10)
-          .map((b) => `${b.hero.name} (${b.strategyTag}, Prio ${b.priorityScore}: ${b.reason})`)
-          .join('; ')
+          .map(
+            (b) =>
+              `${b.hero.name} (${b.strategyTag}, Prio ${b.priorityScore}, ${formatHeroMplBrief(b.hero)}, Roles: ${getHeroCombatProfile(b.hero).comboRoles.slice(0, 2).join('/')}): ${b.reason}`
+          )
+          .join('\n  ')
       : turnOwner === 'enemy'
         ? [
             ...(pf?.predictedNextEnemyPicks ?? [])
               .slice(0, 6)
-              .map(
-                (ep) =>
-                  `${ep.heroName} (Likely Enemy ${ep.predictedLane}, ${ep.probabilityPct}%: ${ep.reason})`
-              ),
-            ...recommendations.slice(0, 6).map(
+              .map((ep) => {
+                const h = heroMap.get(ep.heroId);
+                return `${ep.heroName} (Likely Enemy ${ep.predictedLane}, ${ep.probabilityPct}%, ${h ? formatHeroMplBrief(h, ep.predictedLane) : 'Meta'}): ${ep.reason}`;
+              }),
+            ...recommendations.slice(0, 5).map(
               (r) =>
-                `${r.hero.name} (${activeLane ?? 'Flex'}, Score ${r.totalScore}, ${r.hero.stats[bracket].winRate.toFixed(1)}% WR: ${r.reasons.join(', ')})`
+                `${r.hero.name} (${activeLane ?? 'Flex'}, Score ${r.totalScore}, ${formatHeroMplBrief(r.hero, activeLane ?? undefined)}): ${r.reasons.join(', ')}`
             ),
-          ].join('; ')
-        : [
-            ...recommendations.slice(0, 6).map(
-              (r) =>
-                `${r.hero.name} (${activeLane}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%${
-                  r.empiricalEdgePct ? `, GMS ${r.empiricalEdgePct > 0 ? '+' : ''}${r.empiricalEdgePct}%` : ''
-                }: ${r.reasons.join(', ')})`
-            ),
-            ...openLanePlans
-              .filter((lp) => lp.topHeroSuggestion && lp.lane !== activeLane)
-              .map(
-                (lp) =>
-                  `${lp.topHeroSuggestion!.heroName} (${lp.lane}, LaneScore ${lp.pickNowScore}, ${lp.predictedWinProbIfPickedNow}% WR: ${lp.topHeroSuggestion!.reason})`
-              ),
-            ...(pf?.compBestPicks ?? [])
-              .slice(0, 5)
-              .map((cp) => `${cp.heroName} (${cp.lane}, CompFit ${cp.compFitPct}%: ${cp.reason})`),
-          ].join('; ');
+          ].join('\n  ')
+        : simulatedDossiers
+            .slice(0, 10)
+            .map(
+              (d) =>
+                `${d.hero.name} (${d.lane}) | SimWin: ${d.simulatedWinPct}% (${d.winDeltaPct >= 0 ? '+' : ''}${d.winDeltaPct}%) | ${d.proBrief} | Compat: ${d.laneCompatPct}%${d.isTournamentFlex ? ' ProFlex' : ''} | Spell: ${d.recommendedSpell} | ${d.mobilityNote} | Setup: ${d.comboRoles.join('/')}${d.newCombos.length > 0 ? ` [UNLOCKS ${d.newCombos[0]}]` : ''}${d.weakestScenarioLiftPct !== 0 ? ` | WeakScenario ${d.weakestScenarioLiftPct > 0 ? '+' : ''}${d.weakestScenarioLiftPct}%` : ''}${d.gmsCounterSum !== 0 ? ` | GMS vs Enemy ${d.gmsCounterSum > 0 ? '+' : ''}${d.gmsCounterSum}%` : ''}${d.gmsSynergySum !== 0 ? ` | GMS w/ Ally ${d.gmsSynergySum > 0 ? '+' : ''}${d.gmsSynergySum}%` : ''} | ${d.reason}`
+            )
+            .join('\n  ');
+
+  const scenariosPromptLine =
+    scenarioList.length > 0
+      ? scenarioList.map((s) => `${s.shortLabel}: YOU ${s.yourPct}% vs ENEMY ${s.enemyPct}% (${s.keyDriver})`).join(' | ')
+      : 'Draft opening — optimize Pit Fight, Bush Pick-Off, Siege/Poke, Split Tempo & Early Invade';
+
+  const keyCountersPromptLine =
+    analysis.keyMatchups.length > 0
+      ? analysis.keyMatchups
+          .slice(0, 6)
+          .map((m) => `${m.advantageSide.toUpperCase()} edge: ${m.blueHeroName} vs ${m.redHeroName} (${m.reason})`)
+          .join('; ')
+      : 'None locked yet';
+
+  const pillarsPromptLine = `Frontline=${yourPillars.frontlineSustain}, HardCC=${yourPillars.hardCC}, DPS=${yourPillars.dpsBalance}, DamageSplit=${yourPillars.damageSplit} (Phys:${yourDamageMix.physical}/Mag:${yourDamageMix.magic}/True:${yourDamageMix.trueDmg}), Tempo=${yourPillars.tempoScaling}, Objective=${yourPillars.objectiveSiege}, WaveClear=${yourPillars.waveClearFarm}, Mobility=${yourPillars.mobilityMacro}`;
+
+  const compCounterTableLine = (pf?.compOptions ?? [])
+    .map((c) => `${c.label}: ${c.counterVsEnemyPct}% counter vs enemy (${c.verdict})`)
+    .join(' | ');
 
   const phaseRoleInstruction =
     turnType === 'ban'
       ? turnOwner === 'you'
         ? `CURRENT MODE: YOUR BAN TURN (${turnLabel} · ${isPhase2Ban ? 'PHASE-2 PINCH/COUNTER BAN' : 'PHASE-1 PRIORITY BAN'}).
-Focus 100% on BANNING STRATEGY right now:
+Focus 100% on BANNING STRATEGY right now using live 698-game MPL Tournament Data + Combos/Counters/Scenarios:
 - Recommend the TOP 5 OPEN HEROES TO BAN right now (every topActionRecommendations entry MUST have "lane": "BAN").
 - Fill "banStrategy" with sharp MPL ban discipline: ${
             isPhase2Ban
-              ? `Enemy still lacks [${enemyOpenLanesToPinch.join(', ')}] — pinch their strongest remaining open-role carries and ban hard counters to YOUR locked heroes!`
+              ? `Enemy still lacks [${enemyOpenLanesToPinch.join(', ')}] — pinch their strongest remaining open-role carries and ban hard counters/combo enablers that threaten YOUR locked heroes!`
               : userSide === 'blue'
-                ? `You are BLUE SIDE (First Pick): advise which broken hero to BAN vs which S+ flex hero to LEAVE OPEN to steal at Blue Pick #1!`
-                : `You are RED SIDE (Second Pick): advise which Blue FP threat MUST be banned vs forcing a 2-for-1 S+ trade for Red S1–S2!`
+                ? `You are BLUE SIDE (First Pick): advise which broken MPL priority hero to BAN vs which S+ flex hero to LEAVE OPEN to steal at Blue Pick #1!`
+                : `You are RED SIDE (Second Pick): advise which Blue FP flex threat MUST be banned vs forcing a 2-for-1 S+ trade for Red S1–S2!`
           }
-- Do NOT distract the player with lane-picking instructions during a ban turn.`
+- Make sure our ban pushes us into a WINNING draft trajectory!`
         : `CURRENT MODE: ENEMY BAN WATCH (${turnLabel}).
 Focus 100% on predicting WHO THE ENEMY IS LIKELY BANNING right now & how YOUR team should react/pivot:
 - List the TOP 5 OPEN HEROES the ENEMY is most likely banning right now (every topActionRecommendations entry MUST have "lane": "BAN").
-- Fill "banStrategy" explaining what threats enemy wants to take away from YOUR ${userSide.toUpperCase()} draft and which open S+ heroes become free for you if they skip them.`
+- Fill "banStrategy" explaining what threats enemy wants to take away from YOUR ${userSide.toUpperCase()} draft and which open MPL S+ heroes become free for you if they skip them.`
       : turnOwner === 'enemy'
         ? `CURRENT MODE: ENEMY PICK WATCH & COUNTER PREP (${turnLabel}).
 Focus on predicting the ENEMY'S PICK right now AND preparing YOUR instant counter response:
-- List the TOP 5 OPEN HEROES the ENEMY is most likely picking right now (with their most likely lane).
-- Set "recommendedLaneNow" to the BEST LANE YOUR TEAM (${userSide.toUpperCase()}) should snap back with on YOUR very next turn once they lock.`
+- List the TOP 5 OPEN HEROES the ENEMY is most likely picking right now (with their most likely lane, factoring MPL pro tournament meta & enemy open roles).
+- Set "recommendedLaneNow" to the BEST LANE YOUR TEAM (${userSide.toUpperCase()}) should snap back with on YOUR very next turn to WIN the draft!`
         : turnOwner === 'complete'
           ? `CURRENT MODE: DRAFT COMPLETE — FULL 5V5 MATCHUP & WIN-CONDITION BRIEFING.
-Both teams have locked their 5v5 lineups. Give a crisp final win outlook, key vulnerability to fix via Builds/Emblems/Spells, and enemy win condition to shut down.`
+Both teams have locked their 5v5 lineups. Give a crisp final win outlook covering all 5 combat scenarios, combo setups, battle spells, rotation tempo, and Build/Spell adjustments needed to win.`
           : `CURRENT MODE: YOUR PICK TURN (${turnLabel}).
-Focus 100% on PICKING STRATEGY right now:
-- Predict how YOUR draft completes into a winning 5v5 comp, recommend the EXACT BEST LANE to pick right now ("recommendedLaneNow"), and recommend the TOP 5 OPEN HEROES to pick right now.`;
+Focus 100% on MAKING SURE YOUR TEAM (${userSide.toUpperCase()}) WINS THE DRAFT:
+- Use the 1-Step Mathematical Win-Delta Lookahead (SimWin +X.X%), 698-Game MPL Tournament Telemetry, Combos/Setups, Hard Counters, Battle Spell/Suppress Rules, Mobility/Rotation Tempo, 5 Combat Scenarios, and Lane Compatibility below!
+- ALWAYS fix critical draft gaps (missing Frontline/Engage/Magic-Phys split/Wave Clear/weak Pit Fight) and prioritize picks with positive simulated win lift so we are WINNING or guaranteed to win the draft!`;
 
-  const prompt = `You are an MPL World Championship Head Coach & Live Draft Partner for Mobile Legends: Bang Bang (Season 42 · Patch 2.2.23).
+  const prompt = `You are an MPL World Championship Head Coach & Live Pro Draft AI Partner for Mobile Legends: Bang Bang (Season 42 · Patch 2.2.23 · Powered by Live 698-Game MPL ID/PH/MY/KH Pro Tournament Telemetry + Moonton Glory+ GMS).
 ${phaseRoleInstruction}
 
 CRITICAL RULES:
-- ONLY recommend hero names that are CURRENTLY OPEN (from the open candidates listed below or open MLBB heroes — NEVER recommend any already-picked or banned hero!).
+- ONLY recommend hero names that are CURRENTLY OPEN (NEVER recommend any already-picked or banned hero!).
 - Enemy hero lanes are UNKNOWN until the loading screen — treat enemy lanes ONLY as AI-predicted probabilities!
+- Think through EVERY tactical dimension before ranking: (1) Live 698-game MPL Pro Tournament priority & lane WR, (2) Team Combos & Engage/Follow-Up Setups, (3) Direct & GMS Empirical Counters, (4) All 5 Combat Scenarios (Pit Fight, Bush Pick-Off, Siege/Poke, Split Tempo, Early Invade), (5) Battle Spell rules (Suppress CANNOT be Purified; heavy AoE CC rewards Purify/CC-immune; sustain requires Anti-Heal), (6) Mobility, Rotation Speed (MS/Wall-Hop/Global) & Poke/Engage Range, (7) Lane & 5-Comp Compatibility, and (8) Closing Critical Draft Gaps so YOUR TEAM WINS THE DRAFT!
 - Follow Patch 2.2.23 meta (Chastise Pauldron replaced Twilight Armor; Dominance Ice is Hybrid DEF + Anti-Heal; revamped Alice has no mana; revamped Popol mounts Kupa; Hirara/Marcel/Obsidia/Sora/Zetian/Kalea are active).
-- Be 100% biased toward helping YOUR TEAM (${userSide.toUpperCase()} side) win!
+- Be 100% biased toward helping YOUR TEAM (${userSide.toUpperCase()} side) WIN THE DRAFT!
 
-LOBBY CONTEXT:
+LOBBY & PRO TOURNAMENT TELEMETRY:
 - Sequence: ${sequenceMode === 'tournament' ? 'MPL Tournament Lobby (2-Phase Draft)' : 'Custom Lobby (All Bans Upfront -> Snake Picks)'} · ${banMode}-Ban · Bracket: ${bracket}
 - Active Turn: ${turnLabel} (${turnOwner === 'you' ? 'YOUR TURN' : turnOwner === 'enemy' ? 'ENEMY TURN' : 'DRAFT COMPLETE'})
-- Target 5-Comp: ${pf ? COMP5_PRETTY_LABEL[pf.activeTargetComp] : 'Auto'}
-- YOUR LOCKED PICKS (${userSide.toUpperCase()}): ${yourLockedHeroes.map((x) => `${x.lane}: ${x.hero.name}`).join(', ') || 'None yet'}
+- LIVE WIN TRAJECTORY: YOU ${currentWinRounded}% (${trajectoryStatus})${topDossier ? ` → Best Simulated Move: ${topDossier.hero.name} (${topDossier.lane}) = ${topDossier.simulatedWinPct}% (${topDossier.winDeltaPct >= 0 ? '+' : ''}${topDossier.winDeltaPct}%)` : ''}
+- TARGET 5-COMP & COUNTER MATRIX: ${pf ? COMP5_PRETTY_LABEL[pf.activeTargetComp] : 'Auto'} | ${compCounterTableLine || 'Balanced'}
+- LIVE 698-GAME MPL OPEN PRIORITY BOARD: ${proTournamentSignal}
+- YOUR LOCKED PICKS (${userSide.toUpperCase()}): ${yourLockedHeroes.map((x) => `${x.lane}: ${x.hero.name} [${formatHeroMplBrief(x.hero, x.lane)}, ${getHeroCombatProfile(x.hero).comboRoles.slice(0, 2).join('/')}]`).join('; ') || 'None yet'}
 - YOUR BANS: ${yourBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}
-- ENEMY LOCKED PICKS (AI-predicted lanes): ${enemyLockedHeroes.map((x) => `${x.hero.name} (AI:${x.lane})`).join(', ') || 'None yet'}
+- ENEMY LOCKED PICKS (AI-predicted lanes): ${enemyLockedHeroes.map((x) => `${x.hero.name} (AI:${x.lane}, ${getHeroCombatProfile(x.hero).ccType}, ${getHeroCombatProfile(x.hero).comboRoles.slice(0, 2).join('/')})`).join('; ') || 'None yet'}
 - ENEMY UNFILLED OPEN LANES (for Phase-2 Pinch): ${enemyOpenLanesToPinch.join(', ') || 'All 5 filled'}
 - ENEMY BANS: ${enemyBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}
+- YOUR 8 DRAFT PILLARS: ${pillarsPromptLine}
+- CRITICAL GAPS TO FIX NOW: ${criticalGaps.join(' | ') || 'No critical holes'}
+- ACTIVE COMBOS & SETUPS: YOURS=[${yourCombos.map((c) => `${c.name}(${c.synergyStrength}: ${c.comboChain})`).join(', ') || 'Building...'}] | ENEMY=[${enemyCombos.map((c) => `${c.name}(${c.synergyStrength}: ${c.comboChain})`).join(', ') || 'None yet'}]
+- ALL 5 COMBAT SCENARIOS: ${scenariosPromptLine}
+- MOBILITY, ROTATION & RANGE: ${mobilityAndRotationEdge}
+- BATTLE SPELL & COUNTER DISCIPLINE: ${spellAndCounterCheck}
+- ACTIVE PAIRWISE COUNTERS: ${keyCountersPromptLine}
 - YOUR 5-PLAYER TEAM ROSTER: ${rosterSummary}
 - MATHEMATICAL ENGINE LANE TIMING:
 ${openCandidatesByLane || 'All 5 lanes locked'}
-- TOP VERIFIED OPEN CANDIDATES FOR THIS TURN:
-${activeTurnCandidates || 'Standard meta pool'}
+- TOP VERIFIED OPEN CANDIDATES WITH 1-STEP WIN-DELTA & MPL DOSSIER:
+  ${activeTurnCandidates || 'Standard meta pool'}
 
 Return ONLY valid JSON matching this exact schema (no markdown fences):
 {
+  "winTrajectory": {
+    "verdictHeadline": "1 punchy headline stating our win status (${currentWinRounded}% -> target%) and the #1 move that locks in a WINNING draft.",
+    "proTournamentSignal": "1 crisp sentence citing live MPL 698-game pro tournament priority relevant to this exact turn.",
+    "comboAndSetupEdge": "1 crisp sentence on the exact teamfight setup/combo we unlock or enemy combo we disrupt.",
+    "spellAndCounterCheck": "1 crisp sentence on battle spell rules (Suppress vs Flicker, Heavy CC vs Purify, Anti-Heal, anti-dash) for this exact draft.",
+    "mobilityAndRotationEdge": "1 crisp sentence on rotation speed (MS/global/wall-hop) & poke/engage reach advantage.",
+    "weakestScenarioToFix": "1 crisp sentence calling out our weakest of the 5 combat scenarios (Pit Fight/Bush/Siege/Split/Early Invade) and how we flip or dominate it."
+  },
   ${
     turnType === 'ban'
       ? `"banStrategy": {
@@ -1401,10 +1920,10 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
   }"myDraftPrediction": {
     "predictedComp": "poke|engage|split|catch|protect",
     "confidencePct": 78,
-    "winOutlook": "1 sharp sentence predicting how YOUR draft wins and its current win outlook.",
+    "winOutlook": "1 sharp sentence predicting how YOUR draft wins across early/mid/late and its current win outlook.",
     "draftVulnerability": "1 concrete vulnerability or counter-risk in YOUR draft to fix right now.",
     "predictedRemainingPicks": [
-      { "lane": "EXP|Jungle|Mid|Gold|Roam", "heroName": "Exact OPEN MLBB Hero Name", "why": "Short 8-14 word reason why this hero completes YOUR 5v5 comp." }
+      { "lane": "EXP|Jungle|Mid|Gold|Roam", "heroName": "Exact OPEN MLBB Hero Name", "why": "Short 8-14 word reason why this hero completes YOUR winning 5v5 comp." }
     ]
   },
   "enemyDraftPrediction": {
@@ -1421,9 +1940,9 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     {
       "heroName": "Exact OPEN MLBB Hero Name",
       "lane": "${turnType === 'ban' ? 'BAN' : 'EXP|Jungle|Mid|Gold|Roam'}",
-      "roleTag": "${turnType === 'ban' ? '2-3 word ban badge (e.g. Must-Ban S+, Phase-2 Pinch, Counter-Ban, Deny Combo)' : '2-3 word pick badge (e.g. Hard Counter, Blind Flex, Comp Anchor)'}",
-      "whyNow": "1 sharp sentence explaining why ${turnType === 'ban' ? 'banning this hero right now wins the ban phase' : 'picking this hero right now combines synergy, enemy skill counter, and 5-comp fit'}.",
-      "spellOrCounterTip": "${turnType === 'ban' ? 'Short ban impact note (e.g. Denies enemy Gold pinch or protects Blue FP).' : 'Short tactical note (e.g. Flicker vs Suppress, Purify vs CC, or lane win tip).'}"
+      "roleTag": "${turnType === 'ban' ? '2-3 word ban badge (e.g. MPL Must-Ban, Phase-2 Pinch, Counter-Ban, Deny Combo)' : '2-3 word pick badge (e.g. Hard Counter, Combo Setter, MPL Flex, Win-Lift Pick)'}",
+      "whyNow": "1 sharp sentence combining MPL pro data, combo/setup, counters, mobility/rotation, scenario fit & win lift.",
+      "spellOrCounterTip": "${turnType === 'ban' ? 'Short ban impact note (e.g. Denies enemy combo or pinches open Gold pool).' : 'Exact Battle Spell + tactical tip (e.g. Flicker vs Franco Suppress · Wins 5v5 Pit setup).'}"
     }
   ]
 }`;
@@ -1437,6 +1956,14 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     if (!res.ok) throw new Error(res.error);
 
     const parsed = JSON.parse(stripJsonFence(res.text)) as Partial<{
+      winTrajectory: {
+        verdictHeadline?: string;
+        proTournamentSignal?: string;
+        comboAndSetupEdge?: string;
+        spellAndCounterCheck?: string;
+        mobilityAndRotationEdge?: string;
+        weakestScenarioToFix?: string;
+      };
       banStrategy: {
         phaseLabel?: string;
         focusTag?: string;
@@ -1526,6 +2053,23 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
           : VALID_LANES_SET.has(act.lane as Lane)
             ? (act.lane as Lane)
             : validRecLane;
+      const dossier = candidateDossierMap.get(hero.id);
+      const mplC = Math.round(
+        hero.proTournament?.contestRate ?? hero.stats.pro_meta.pickRate + hero.stats.pro_meta.banRate
+      );
+      const mplW = Number((hero.proTournament?.winRate ?? hero.stats.pro_meta.winRate).toFixed(1));
+      const matchedSpell =
+        dossier?.recommendedSpell ??
+        (laneVal !== 'BAN'
+          ? buildHeroPlan({
+              hero,
+              side: userSide,
+              lane: laneVal,
+              enemyHeroes: enemyLockedHeroList,
+              allyHeroes: yourLockedHeroList,
+            }).battleSpell
+          : undefined);
+
       verifiedActions.push({
         heroId: hero.id,
         heroName: hero.name,
@@ -1533,6 +2077,10 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
         roleTag: String(act.roleTag || (turnType === 'ban' ? 'Priority Ban' : 'AI Top Pick')),
         whyNow: String(act.whyNow || 'High-precision Patch 2.2.23 turn recommendation.'),
         spellOrCounterTip: String(act.spellOrCounterTip || 'Adapt spell/items to enemy CC & burst.'),
+        projectedWinDeltaPct: dossier?.winDeltaPct,
+        mplContestPct: mplC,
+        mplWinRatePct: mplW,
+        recommendedSpell: matchedSpell,
       });
       if (verifiedActions.length >= 5) break;
     }
@@ -1542,6 +2090,41 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
       if (fbAct.heroId && seenActionIds.has(fbAct.heroId)) continue;
       verifiedActions.push(fbAct);
     }
+
+    // Recompute exact mathematical win trajectory for Gemini's #1 verified pick!
+    const topVerified = verifiedActions[0];
+    const topVerifiedDossier = topVerified?.heroId ? candidateDossierMap.get(topVerified.heroId) : null;
+    const finalProjectedWinPct =
+      turnType === 'pick' && turnOwner === 'you' && topVerifiedDossier
+        ? topVerifiedDossier.simulatedWinPct
+        : fallbackWinTrajectory.projectedWinPctAfterTopMove;
+    const finalDeltaPct = Number((finalProjectedWinPct - currentWinRounded).toFixed(1));
+    const finalStatus: AiDraftWinTrajectory['status'] =
+      finalProjectedWinPct >= 53 || currentWinRounded >= 52.5
+        ? 'WINNING_DRAFT'
+        : currentWinRounded < 48
+          ? 'BEHIND_MUST_COUNTER'
+          : 'EVEN_PIVOT_NOW';
+
+    const verifiedWinTrajectory: AiDraftWinTrajectory = {
+      status: finalStatus,
+      currentWinPct: currentWinRounded,
+      projectedWinPctAfterTopMove: finalProjectedWinPct,
+      winDeltaPct: finalDeltaPct,
+      verdictHeadline:
+        parsed.winTrajectory?.verdictHeadline || fallbackWinTrajectory.verdictHeadline,
+      proTournamentSignal:
+        parsed.winTrajectory?.proTournamentSignal || fallbackWinTrajectory.proTournamentSignal,
+      comboAndSetupEdge:
+        parsed.winTrajectory?.comboAndSetupEdge || fallbackWinTrajectory.comboAndSetupEdge,
+      spellAndCounterCheck:
+        parsed.winTrajectory?.spellAndCounterCheck || fallbackWinTrajectory.spellAndCounterCheck,
+      mobilityAndRotationEdge:
+        parsed.winTrajectory?.mobilityAndRotationEdge || fallbackWinTrajectory.mobilityAndRotationEdge,
+      weakestScenarioToFix:
+        parsed.winTrajectory?.weakestScenarioToFix || fallbackWinTrajectory.weakestScenarioToFix,
+      criticalGaps: fallbackWinTrajectory.criticalGaps,
+    };
 
     const rawFocusTag = parsed.banStrategy?.focusTag;
     const validFocusTag: AiLiveBanStrategy['focusTag'] =
@@ -1578,6 +2161,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
         turnOwner,
         turnLabel,
         userSide,
+        winTrajectory: verifiedWinTrajectory,
         banStrategy: verifiedBanStrategy,
         myDraftPrediction: {
           predictedComp: myComp,

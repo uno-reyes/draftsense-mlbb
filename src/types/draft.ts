@@ -1380,6 +1380,10 @@ export interface AiLiveDraftActionPick {
   roleTag: string;
   whyNow: string;
   spellOrCounterTip: string;
+  projectedWinDeltaPct?: number;
+  mplContestPct?: number;
+  mplWinRatePct?: number;
+  recommendedSpell?: string;
 }
 
 export interface AiLiveDraftCompletion {
@@ -1390,6 +1394,20 @@ export interface AiLiveDraftCompletion {
 }
 
 export type AiDraftTurnOwner = 'you' | 'enemy' | 'complete';
+
+export interface AiDraftWinTrajectory {
+  status: 'WINNING_DRAFT' | 'EVEN_PIVOT_NOW' | 'BEHIND_MUST_COUNTER';
+  currentWinPct: number;
+  projectedWinPctAfterTopMove: number;
+  winDeltaPct: number;
+  verdictHeadline: string;
+  proTournamentSignal: string;
+  comboAndSetupEdge: string;
+  spellAndCounterCheck: string;
+  mobilityAndRotationEdge: string;
+  weakestScenarioToFix: string;
+  criticalGaps: string[];
+}
 
 export interface AiLiveBanStrategy {
   phaseLabel: string;
@@ -1414,6 +1432,7 @@ export interface AiLiveDraftPrediction {
   turnOwner: AiDraftTurnOwner;
   turnLabel: string;
   userSide: TeamSide;
+  winTrajectory?: AiDraftWinTrajectory;
   banStrategy?: AiLiveBanStrategy;
   myDraftPrediction: {
     predictedComp: CompArchetype5Id;

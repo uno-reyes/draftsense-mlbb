@@ -290,6 +290,9 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       laneCompatLabel?: string;
       isTournamentFlex?: boolean;
       empiricalEdgePct?: number;
+      projectedWinDeltaPct?: number;
+      mplContestPct?: number;
+      recommendedSpell?: string;
       aiRank: number | null;
       aiForEnemy: boolean;
       aiRoleTag: string | null;
@@ -334,6 +337,11 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           laneCompatLabel: det?.laneCompatLabel ?? compat?.tierLabel,
           isTournamentFlex: det?.isTournamentFlex ?? compat?.isTournamentFlex,
           empiricalEdgePct: det?.empiricalEdgePct,
+          projectedWinDeltaPct: act.projectedWinDeltaPct,
+          mplContestPct:
+            act.mplContestPct ??
+            Math.round(h.proTournament?.contestRate ?? h.stats.pro_meta.pickRate + h.stats.pro_meta.banRate),
+          recommendedSpell: act.recommendedSpell,
           aiRank: idx + 1,
           aiForEnemy: isEnemyOwner,
           aiRoleTag: act.roleTag,
@@ -357,6 +365,12 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         laneCompatLabel: rec.laneCompatLabel,
         isTournamentFlex: rec.isTournamentFlex,
         empiricalEdgePct: rec.empiricalEdgePct,
+        projectedWinDeltaPct: undefined,
+        mplContestPct: Math.round(
+          rec.hero.proTournament?.contestRate ??
+            rec.hero.stats.pro_meta.pickRate + rec.hero.stats.pro_meta.banRate
+        ),
+        recommendedSpell: undefined,
         aiRank: null,
         aiForEnemy: false,
         aiRoleTag: null,
@@ -388,6 +402,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
     const items: {
       hero: Hero;
       banRate: number;
+      mplContestPct?: number;
       category: SmartBanRecommendation['category'];
       strategyTag: string;
       reason: string;
@@ -417,6 +432,9 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         items.push({
           hero: h,
           banRate: det?.banRate ?? h.stats[bracket].banRate,
+          mplContestPct:
+            act.mplContestPct ??
+            Math.round(h.proTournament?.contestRate ?? h.stats.pro_meta.pickRate + h.stats.pro_meta.banRate),
           category: det?.category ?? 'draft_threat',
           strategyTag: act.roleTag || det?.strategyTag || (isEnemyOwner ? 'Likely Enemy Ban' : 'AI Priority Ban'),
           reason: act.whyNow,
@@ -446,6 +464,10 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       items.push({
         hero: sb.hero,
         banRate: sb.banRate,
+        mplContestPct: Math.round(
+          sb.hero.proTournament?.contestRate ??
+            sb.hero.stats.pro_meta.pickRate + sb.hero.stats.pro_meta.banRate
+        ),
         category: sb.category,
         strategyTag: sb.strategyTag,
         reason: sb.reason,
@@ -752,6 +774,99 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               {aiDraftNotice && (
                 <div className="text-[10.5px] text-amber-200/90 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1">
                   {aiDraftNotice}
+                </div>
+              )}
+
+              {/* LIVE DRAFT WIN-TRAJECTORY + PRO 698-GAME MPL / COMBO / SPELL / MOBILITY / SCENARIO MATRIX */}
+              {aiDraftPrediction.winTrajectory && (
+                <div className="rounded-lg bg-[#0A0E17]/90 border border-white/10 p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono-num font-extrabold uppercase border ${
+                          aiDraftPrediction.winTrajectory.status === 'WINNING_DRAFT'
+                            ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200'
+                            : aiDraftPrediction.winTrajectory.status === 'BEHIND_MUST_COUNTER'
+                              ? 'bg-[#FF2A5F]/20 border-[#FF2A5F]/55 text-rose-200'
+                              : 'bg-amber-500/20 border-amber-400/55 text-amber-200'
+                        }`}
+                      >
+                        <Trophy className="w-3 h-3" />
+                        {aiDraftPrediction.winTrajectory.status === 'WINNING_DRAFT'
+                          ? 'WINNING DRAFT'
+                          : aiDraftPrediction.winTrajectory.status === 'BEHIND_MUST_COUNTER'
+                            ? 'BEHIND — COUNTER NOW'
+                            : 'EVEN — PIVOT TO WIN'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10.5px] font-mono-num font-bold text-white">
+                        {aiDraftPrediction.winTrajectory.currentWinPct.toFixed(1)}%
+                        {aiDraftPrediction.winTrajectory.winDeltaPct > 0.2 && (
+                          <span className="text-emerald-300">
+                            {' '}
+                            → {aiDraftPrediction.winTrajectory.projectedWinPctAfterTopMove.toFixed(1)}% (+
+                            {aiDraftPrediction.winTrajectory.winDeltaPct.toFixed(1)}%)
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-100 leading-snug">
+                        {aiDraftPrediction.winTrajectory.verdictHeadline}
+                      </span>
+                    </div>
+                  </div>
+
+                  {aiDraftPrediction.winTrajectory.criticalGaps.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[9.5px] font-mono-num font-bold uppercase text-amber-300">
+                        Fix To Win:
+                      </span>
+                      {aiDraftPrediction.winTrajectory.criticalGaps.map((gap) => (
+                        <span
+                          key={`gap-${gap}`}
+                          className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-[9.5px] font-bold text-amber-200"
+                        >
+                          ⚠ {gap}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 text-[10px] leading-snug">
+                    <div className="rounded-md bg-[#111828]/90 border border-[#F5B700]/30 p-2">
+                      <div className="font-mono-num font-bold uppercase text-[9px] text-[#F5B700] mb-0.5">
+                        MPL 698g Pro Data
+                      </div>
+                      <div className="text-slate-200">
+                        {aiDraftPrediction.winTrajectory.proTournamentSignal}
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-[#111828]/90 border border-violet-400/30 p-2">
+                      <div className="font-mono-num font-bold uppercase text-[9px] text-violet-300 mb-0.5">
+                        Combos &amp; Setup
+                      </div>
+                      <div className="text-slate-200">
+                        {aiDraftPrediction.winTrajectory.comboAndSetupEdge}
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-[#111828]/90 border border-[#00E5FF]/30 p-2">
+                      <div className="font-mono-num font-bold uppercase text-[9px] text-[#00E5FF] mb-0.5">
+                        Spells &amp; Counters
+                      </div>
+                      <div className="text-slate-200">
+                        {aiDraftPrediction.winTrajectory.spellAndCounterCheck}
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-[#111828]/90 border border-emerald-400/30 p-2">
+                      <div className="font-mono-num font-bold uppercase text-[9px] text-emerald-300 mb-0.5">
+                        Mobility, Rotation &amp; Scenarios
+                      </div>
+                      <div className="text-slate-200">
+                        {aiDraftPrediction.winTrajectory.weakestScenarioToFix} ·{' '}
+                        <span className="text-slate-300">
+                          {aiDraftPrediction.winTrajectory.mobilityAndRotationEdge}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1223,6 +1338,24 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                               {rec.recommendedLane}
                             </span>
                           )}
+                          {rec.projectedWinDeltaPct !== undefined &&
+                            !rec.aiForEnemy &&
+                            rec.projectedWinDeltaPct >= 0.4 && (
+                              <span
+                                className="text-[8.5px] font-mono-num font-extrabold px-1 rounded bg-emerald-500/22 text-emerald-200 border border-emerald-400/50"
+                                title="Simulated 1-step 5v5 win-rate lift if you pick this hero now"
+                              >
+                                +{rec.projectedWinDeltaPct.toFixed(1)}% Win
+                              </span>
+                            )}
+                          {rec.mplContestPct !== undefined && rec.mplContestPct >= 12 && (
+                            <span
+                              className="text-[8.5px] font-mono-num font-bold px-1 rounded bg-[#F5B700]/18 text-[#F5B700] border border-[#F5B700]/45"
+                              title="Live 698-game MPL ID/PH/MY/KH Pro Tournament Pick+Ban Contest Rate"
+                            >
+                              MPL {rec.mplContestPct}%
+                            </span>
+                          )}
                           <TierBadge tier={st.tier} compact />
                           <span className="text-[10px] font-mono-num text-slate-300">
                             {st.winRate.toFixed(1)}%
@@ -1370,6 +1503,14 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                         }`}
                       >
                         {sb.aiForEnemy ? `👁 Enemy #${sb.aiRank}` : `✨ AI #${sb.aiRank}`}
+                      </span>
+                    )}
+                    {sb.mplContestPct !== undefined && sb.mplContestPct >= 12 && (
+                      <span
+                        className="px-1 py-0.2 rounded text-[8.5px] font-mono-num font-bold bg-[#F5B700]/18 text-[#F5B700] border border-[#F5B700]/45"
+                        title="Live 698-game MPL ID/PH/MY/KH Pro Tournament Pick+Ban Contest Rate"
+                      >
+                        MPL {sb.mplContestPct}%
                       </span>
                     )}
                     <span
