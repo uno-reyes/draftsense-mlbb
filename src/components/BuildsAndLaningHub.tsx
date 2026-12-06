@@ -17,6 +17,7 @@ import {
 import type {
   AiBuildPrecisionAdvice,
   AiBuildScenarioFocus,
+  BuildArchetypeOverride,
   DraftSlot,
   Hero,
   HeroBuildPlan,
@@ -106,6 +107,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
   const [subTab, setSubTab] = useState<BuildsSubTab>('builds');
   const [buildFilter, setBuildFilter] = useState<BuildFilter>('all');
   const [scenarioFocus, setScenarioFocus] = useState<AiBuildScenarioFocus>('balanced');
+  const [archetypeOverrides, setArchetypeOverrides] = useState<Record<string, BuildArchetypeOverride>>({});
   const [viabilityHeroKey, setViabilityHeroKey] = useState<string | null>(null);
 
   // Optional Per-Hero AI Precision Build, Emblem & Battle Spell state
@@ -193,8 +195,9 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
         heroMap,
         userSide,
         userSlotIndex,
+        archetypeOverrides,
       }),
-    [blueSlots, redSlots, heroMap, userSide, userSlotIndex]
+    [blueSlots, redSlots, heroMap, userSide, userSlotIndex, archetypeOverrides]
   );
 
   const allyBuilds =
@@ -217,7 +220,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
   ];
 
   const handleRunAiBuildPrecision = async (plan: HeroBuildPlan) => {
-    const cacheKey = `${plan.side}-${plan.hero.id}-${scenarioFocus}`;
+    const cacheKey = `${plan.side}-${plan.hero.id}-${scenarioFocus}-${plan.buildArchetype ?? 'auto'}`;
     setAiLoadingKey(cacheKey);
     try {
       const ownSlots = plan.side === 'blue' ? blueSlots : redSlots;
@@ -461,7 +464,9 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
               {visibleBuilds.map((plan) => {
                 const isBlue = plan.side === 'blue';
-                const cacheKey = `${plan.side}-${plan.hero.id}-${scenarioFocus}`;
+                const overrideKey = `${plan.side}-${plan.hero.id}`;
+                const activeOverride: BuildArchetypeOverride = archetypeOverrides[overrideKey] ?? 'auto';
+                const cacheKey = `${plan.side}-${plan.hero.id}-${scenarioFocus}-${plan.buildArchetype ?? 'auto'}`;
                 const aiRes = aiAdviceByKey[cacheKey];
                 const isAiLoading = aiLoadingKey === cacheKey;
 
@@ -540,6 +545,70 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                         </div>
                       </div>
                     </div>
+
+                    {/* Dynamic Build Archetype Banner + 1-Click Tank / Semi / Damage Flex Switcher */}
+                    {plan.buildArchetypeLabel && (
+                      <div className="rounded-lg bg-[#0A101E] border border-slate-800 px-2.5 py-2 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono-num font-extrabold uppercase border ${
+                              plan.buildArchetype === 'tank'
+                                ? 'bg-sky-500/18 text-sky-200 border-sky-400/50'
+                                : plan.buildArchetype === 'semi'
+                                  ? 'bg-amber-500/18 text-amber-200 border-amber-400/50'
+                                  : plan.buildArchetype === 'support'
+                                    ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/50'
+                                    : 'bg-[#FF2A5F]/18 text-rose-200 border-[#FF2A5F]/50'
+                            }`}
+                          >
+                            {plan.buildArchetypeLabel}
+                          </span>
+                          {plan.supportsFlexArchetype && (
+                            <div
+                              className="inline-flex items-center gap-1"
+                              role="group"
+                              aria-label={`Build style for ${plan.hero.name}`}
+                            >
+                              {(
+                                [
+                                  { id: 'auto', label: 'Auto' },
+                                  { id: 'tank', label: 'Tank' },
+                                  { id: 'semi', label: 'Semi' },
+                                  { id: 'damage', label: 'Dmg' },
+                                ] as { id: BuildArchetypeOverride; label: string }[]
+                              ).map((opt) => {
+                                const selected = activeOverride === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setArchetypeOverrides((prev) => ({
+                                        ...prev,
+                                        [overrideKey]: opt.id,
+                                      }))
+                                    }
+                                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition-colors cursor-pointer ${
+                                      selected
+                                        ? 'bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF]/60'
+                                        : 'bg-[#0D1424] text-slate-400 border-slate-700/80 hover:text-white'
+                                    }`}
+                                    title={`Switch ${plan.hero.name} build to ${opt.label}`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                        {plan.buildArchetypeReason && (
+                          <p className="text-[10px] text-slate-300 leading-snug">
+                            {plan.buildArchetypeReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Battle Spell Reason + Structured 3-Tier Emblem Strip */}
                     <div className="rounded-lg bg-[#090E1A] border border-violet-500/30 px-2.5 py-2 space-y-1.5">

@@ -605,6 +605,7 @@ Optimize the EXACT Battle Spell, Custom Emblem (3-tier talents including War Cry
 3. The selected Match Scenario: ${SCENARIO_FOCUS_LABEL[scenarioFocus]}
 
 TARGET HERO: ${plan.hero.name} (${plan.lane}, ${plan.hero.roles.join('/')}, ${plan.hero.damageType})
+BUILD ARCHETYPE: ${plan.buildArchetypeLabel ?? plan.buildArchetype ?? 'Standard'} — ${plan.buildArchetypeReason ?? 'Adapt Full Tank vs Semi-Tank vs Full Damage to lane, team frontline count & enemy comp!'}
 BRACKET: ${bracket}
 ALLIED TEAM: ${fmtHeroes(allyHeroes)}
 ENEMY TEAM: ${fmtHeroes(enemyHeroes)}

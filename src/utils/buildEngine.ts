@@ -1,4 +1,6 @@
 import type {
+  BuildArchetypeOverride,
+  BuildArchetypeStyle,
   BuildItemRecommendation,
   DraftSlot,
   EarlyComponentRush,
@@ -634,9 +636,282 @@ function chooseEarlyComponentRushes(
   return rushes.slice(0, 2);
 }
 
+// Flex-archetype heroes whose optimal build shifts between Full Tank, Semi-Tank Bruiser & Full Damage
+// depending on Lane (e.g. Masha Roam Tank vs EXP Semi/Damage), Ally Frontline count & Enemy Comp!
+const FLEX_ARCHETYPE_HERO_IDS = new Set([
+  'masha',
+  'chou',
+  'khaleed',
+  'arlott',
+  'badang',
+  'hilda',
+  'jawhead',
+  'kaja',
+  'grock',
+  'edith',
+  'paquito',
+  'suyou',
+  'lukas',
+  'freya',
+  'ruby',
+  'guinevere',
+  'silvanna',
+  'gatotkaca',
+  'alice',
+  'esmeralda',
+  'fredrinn',
+  'baxia',
+  'carmilla',
+  'minotaur',
+  'belerick',
+  'yu_zhong',
+  'phoveus',
+  'terizla',
+  'alpha',
+  'sora',
+  'lapu_lapu',
+  'thamuz',
+  'sun',
+  'julian',
+  'mathilda',
+  'natalia',
+]);
+
+const PURE_SETTER_FLEX_IDS = new Set([
+  'grock',
+  'chou',
+  'badang',
+  'hilda',
+  'kaja',
+  'gatotkaca',
+  'edith',
+  'fredrinn',
+  'baxia',
+  'carmilla',
+  'minotaur',
+  'belerick',
+]);
+
+const DAMAGE_CAPABLE_FLEX_IDS = new Set([
+  'masha',
+  'chou',
+  'paquito',
+  'suyou',
+  'khaleed',
+  'arlott',
+  'badang',
+  'hilda',
+  'jawhead',
+  'kaja',
+  'grock',
+  'guinevere',
+  'freya',
+  'alice',
+  'julian',
+  'sora',
+  'lukas',
+  'sun',
+  'thamuz',
+  'alpha',
+  'silvanna',
+  'natalia',
+  'mathilda',
+]);
+
+function resolveDynamicBuildArchetype(params: {
+  hero: Hero;
+  lane: Lane;
+  allyHeroes: Hero[];
+  enemyHeroes: Hero[];
+  threats: ThreatProfile;
+  override?: BuildArchetypeOverride;
+}): {
+  archetype: BuildArchetypeStyle;
+  label: string;
+  reason: string;
+  supportsFlex: boolean;
+} {
+  const { hero, lane, allyHeroes, enemyHeroes, threats, override } = params;
+  const supportsFlex = FLEX_ARCHETYPE_HERO_IDS.has(hero.id);
+  const isHealerSupport =
+    hero.tags.includes('Healer') ||
+    ['mathilda', 'angela', 'floryn', 'estes', 'rafaela', 'diggie'].includes(hero.id);
+
+  const otherAllies = allyHeroes.filter((a) => a.id !== hero.id);
+  const allyFrontliners = otherAllies.filter(
+    (a) => a.attributes.frontline >= 80 || a.roles.includes('Tank')
+  );
+  const enemySquishies = enemyHeroes.filter((e) => e.attributes.frontline <= 45);
+  const enemyHeavyBurst =
+    threats.magicBurstHeroes.length + threats.physSkillBurstHeroes.length >= 2;
+
+  if (override && override !== 'auto') {
+    const labelMap: Record<BuildArchetypeStyle, string> = {
+      tank: '🛡 Full Tank (Manual)',
+      semi: '⚔️ Semi-Tank Bruiser (Manual)',
+      damage: '💥 Full Damage (Manual)',
+      support: '✨ Support Utility (Manual)',
+    };
+    return {
+      archetype: override,
+      label: labelMap[override],
+      reason: `Manually locked ${hero.name} (${lane}) to ${override.toUpperCase()} build style.`,
+      supportsFlex,
+    };
+  }
+
+  // 1. ROAM LANE
+  if (lane === 'Roam') {
+    if (isHealerSupport) {
+      return {
+        archetype: 'support',
+        label: '✨ Support Utility',
+        reason: `Roam support core (Flask of the Oasis + Fleeting Time) maximizing ally peel & sustain.`,
+        supportsFlex,
+      };
+    }
+    if (hero.id === 'masha') {
+      return {
+        archetype: 'tank',
+        label: '🛡 Full Tank (Roam)',
+        reason: `Revamped Masha in Roam maximizes her 3-HP-bar scaling with Guardian Helmet + Thunder Belt + utility tanking.`,
+        supportsFlex: true,
+      };
+    }
+    if (allyFrontliners.length >= 2 && DAMAGE_CAPABLE_FLEX_IDS.has(hero.id) && enemySquishies.length >= 3) {
+      return {
+        archetype: 'semi',
+        label: '⚔️ Semi-Tank Roam',
+        reason: `Team already has ${allyFrontliners.length} tanky frontliners (${allyFrontliners.map((a) => a.name).slice(0, 2).join(' + ')}) — pivots Semi-Tank for extra pick-off threat vs ${enemySquishies.length} squishies.`,
+        supportsFlex,
+      };
+    }
+    return {
+      archetype: 'tank',
+      label: '🛡 Full Tank (Roam)',
+      reason: `Roam frontline & vision anchor — absorbs engage and carries Hybrid DEF + Anti-Heal.`,
+      supportsFlex,
+    };
+  }
+
+  // 2. FLEX HEROES IN EXP / JUNGLE / GOLD / MID (e.g. Revamped Masha, Chou, Khaleed, Arlott, Badang, Paquito, Suyou, Grock, Kaja...)
+  if (supportsFlex) {
+    // Special Patch 2.2.23 Revamped Masha multi-style intelligence
+    if (hero.id === 'masha') {
+      if (allyFrontliners.length === 0 && otherAllies.length >= 2) {
+        return {
+          archetype: 'semi',
+          label: '⚔️ Semi-Tank (Team Needs Frontline)',
+          reason: `Your team has 0 other Tank frontliners — Masha (${lane}) pivots Semi-Tank (Thunder Belt + Sea Halberd + Guardian Helmet + Rose Gold) to absorb engage while melting carries.`,
+          supportsFlex: true,
+        };
+      }
+      if (enemyHeavyBurst) {
+        return {
+          archetype: 'semi',
+          label: '⚔️ Semi-Tank (Vs Enemy Burst)',
+          reason: `Heavy enemy burst detected — Masha (${lane}) builds Semi-Tank (Thunder Belt + Sea Halberd + Rose Gold) so she survives initial burst to trigger Feral state.`,
+          supportsFlex: true,
+        };
+      }
+      return {
+        archetype: 'damage',
+        label: '💥 Full Damage (Feral Carry)',
+        reason:
+          allyFrontliners.length >= 1
+            ? `Ally frontline (${allyFrontliners[0].name}) absorbs engage — Masha (${lane}) goes Full Damage (Sea Halberd + Heptaseas + BoD) to delete backline & shred objectives.`
+            : `Masha (${lane}) Full Damage Feral burst maximizes 1v1 Wound-break kills and turret/Lord shred.`,
+        supportsFlex: true,
+      };
+    }
+
+    // Team has 0 other frontliners -> flex fighter/tank MUST step up as Tank or Semi-Tank!
+    if (allyFrontliners.length === 0 && otherAllies.length >= 2) {
+      if (PURE_SETTER_FLEX_IDS.has(hero.id)) {
+        return {
+          archetype: 'tank',
+          label: '🛡 Full Tank (Frontline Anchor)',
+          reason: `Your team has 0 other Tank frontliners — ${hero.name} (${lane}) pivots Full Tank so your carries have a real frontline.`,
+          supportsFlex: true,
+        };
+      }
+      return {
+        archetype: 'semi',
+        label: '⚔️ Semi-Tank (Team Needs Frontline)',
+        reason: `Your team lacks a primary Tank — ${hero.name} (${lane}) builds Semi-Tank Bruiser to front-to-back safely while keeping dive threat.`,
+        supportsFlex: true,
+      };
+    }
+
+    // Team HAS frontline AND enemy has 3+ squishy targets & low burst -> Full Damage punish!
+    if (
+      allyFrontliners.length >= 1 &&
+      enemySquishies.length >= 3 &&
+      !enemyHeavyBurst &&
+      DAMAGE_CAPABLE_FLEX_IDS.has(hero.id) &&
+      !TANK_JUNGLERS.has(hero.id)
+    ) {
+      return {
+        archetype: 'damage',
+        label: '💥 Full Damage (Squishy Punish)',
+        reason: `Ally ${allyFrontliners[0].name} covers frontline & enemy has ${enemySquishies.length} squishies — ${hero.name} (${lane}) goes Full Damage to 1-shot carries.`,
+        supportsFlex: true,
+      };
+    }
+
+    // Tank Junglers default Tank; Sustain/Bruisers default Semi-Tank; Assassins default Damage
+    if (TANK_JUNGLERS.has(hero.id) || (hero.roles[0] === 'Tank' && hero.attributes.frontline >= 85)) {
+      return {
+        archetype: 'tank',
+        label: '🛡 Full Tank',
+        reason: `Primary Tank frontline & objective anchor for ${lane}.`,
+        supportsFlex: true,
+      };
+    }
+    if (hero.roles[0] === 'Assassin' && !enemyHeavyBurst) {
+      return {
+        archetype: 'damage',
+        label: '💥 Full Damage',
+        reason: `High-tempo assassin burst to eliminate enemy backline carries.`,
+        supportsFlex: true,
+      };
+    }
+    return {
+      archetype: 'semi',
+      label: '⚔️ Semi-Tank Bruiser',
+      reason: `Balanced damage + survivability for ${lane} trades, 2:00 Turtle & 5v5 skirmishes.`,
+      supportsFlex: true,
+    };
+  }
+
+  // 3. Standard Non-Flex Heroes
+  if (hero.roles[0] === 'Tank' && hero.attributes.frontline >= 85) {
+    return {
+      archetype: 'tank',
+      label: '🛡 Full Tank',
+      reason: `Primary Tank frontline & CC anchor.`,
+      supportsFlex: false,
+    };
+  }
+  if (hero.roles[0] === 'Fighter' && hero.attributes.burst < 84) {
+    return {
+      archetype: 'semi',
+      label: '⚔️ Semi-Tank Bruiser',
+      reason: `Fighter sustain & bruiser teamfight durability.`,
+      supportsFlex: false,
+    };
+  }
+  return {
+    archetype: 'damage',
+    label: '💥 Full Damage',
+    reason: `Primary carry DPS & burst scaling for ${lane}.`,
+    supportsFlex: false,
+  };
+}
+
 /**
  * Generates a complete, reactive 6-item build for a single hero based on
- * their archetype AND the opposing team's drafted heroes.
+ * their dynamic build archetype (Full Tank / Semi-Tank / Full Damage), lane, allies & enemies.
  */
 export function buildHeroPlan(params: {
   hero: Hero;
@@ -645,9 +920,26 @@ export function buildHeroPlan(params: {
   enemyHeroes: Hero[];
   allyHeroes: Hero[];
   isUserHero?: boolean;
+  archetypeOverride?: BuildArchetypeOverride;
 }): HeroBuildPlan {
-  const { hero, side, lane, enemyHeroes, allyHeroes, isUserHero = false } = params;
+  const {
+    hero,
+    side,
+    lane,
+    enemyHeroes,
+    allyHeroes,
+    isUserHero = false,
+    archetypeOverride = 'auto',
+  } = params;
   const threats = analyzeEnemyThreats(enemyHeroes);
+  const archInfo = resolveDynamicBuildArchetype({
+    hero,
+    lane,
+    allyHeroes,
+    enemyHeroes,
+    threats,
+    override: archetypeOverride,
+  });
   const boots = chooseBoots(hero, lane, threats);
   const { spell, spellReason, emblem } = chooseBattleSpellAndEmblem(hero, lane, threats, allyHeroes);
 
@@ -658,17 +950,20 @@ export function buildHeroPlan(params: {
     items.push(item);
   };
 
-  const isTankOrSupport =
-    lane === 'Roam' || (hero.roles[0] === 'Tank' && hero.attributes.frontline >= 85);
+  const isTankOrSupport = archInfo.archetype === 'tank' || archInfo.archetype === 'support';
+  const isSemiTankFlex = archInfo.archetype === 'semi';
   const isMageStyle =
     !isTankOrSupport &&
+    !isSemiTankFlex &&
     (hero.damageType === 'Magic' || (hero.roles.includes('Mage') && hero.damageType !== 'Physical'));
-  const isMarksmanStyle = !isTankOrSupport && !isMageStyle && hero.roles.includes('Marksman');
+  const isMarksmanStyle =
+    !isTankOrSupport && !isSemiTankFlex && !isMageStyle && hero.roles.includes('Marksman');
   const isAssassinBurst =
     !isTankOrSupport &&
+    !isSemiTankFlex &&
     !isMageStyle &&
     !isMarksmanStyle &&
-    (hero.roles.includes('Assassin') || hero.attributes.burst >= 84);
+    (archInfo.archetype === 'damage' || hero.roles.includes('Assassin') || hero.attributes.burst >= 84);
 
   // Determine if ally team already covers anti-heal on a tank/mage
   const needAntiHeal = threats.sustainHeroes.length >= 1;
@@ -707,6 +1002,22 @@ export function buildHeroPlan(params: {
         slotType: 'core',
         category: 'Defense',
         reason: 'Infinite Hybrid Defense stacking + AoE True-Damage slow on basic attack after skills',
+      });
+    }
+
+    // Revamped Masha Full Tank (Roam / Frontline): Guardian Helmet + Thunder Belt supercharges 3 HP bars!
+    if (hero.id === 'masha') {
+      pushUnique({
+        name: 'Guardian Helmet',
+        slotType: 'core',
+        category: 'Defense',
+        reason: 'Massive HP pool & regen directly multiplies Revamped Masha’s 3-HP-bar durability & Roam presence',
+      });
+      pushUnique({
+        name: 'Thunder Belt',
+        slotType: 'core',
+        category: 'Defense',
+        reason: 'Infinite Hybrid DEF stacking + True-Damage slow on Masha’s rapid claw trades',
       });
     }
 
@@ -1326,35 +1637,64 @@ export function buildHeroPlan(params: {
           : 'Revive safety to escape or finish backline combos',
     });
   } else {
-    // Sustain / Bruiser Fighter (Terizla, Yu Zhong, Phoveus, Lukas, Arlott, Alpha, Ruby, Cici, Khaleed, Sora)
-    if (THUNDER_BELT_HEROES.has(hero.id)) {
+    // Semi-Tank / Sustain Bruiser (Masha Semi-Tank, Terizla, Yu Zhong, Phoveus, Lukas, Arlott, Alpha, Ruby, Cici, Khaleed, Sora, Chou/Paquito Semi)
+    if (hero.id === 'masha') {
+      // Patch 2.2.23 Revamped Masha Semi-Tank Bruiser (survives engage + shreds carries!)
       pushUnique({
         name: 'Thunder Belt',
         slotType: 'core',
         category: 'Defense',
-        reason: 'Infinite Hybrid Defense stacking + True-Damage slow on trades',
+        reason: 'Stacking Hybrid DEF + True-Damage slow lets Semi-Tank Masha frontline while sticking to carries',
+      });
+      pushUnique({
+        name: 'Sea Halberd',
+        slotType: needAntiHeal ? 'counter' : 'core',
+        category: 'Attack',
+        reason: 'Attack Speed + Punish bonus damage + Anti-Heal for Feral claw sweeps',
+        triggeredBy: needAntiHeal ? sustainNames : undefined,
+      });
+      pushUnique({
+        name: 'Guardian Helmet',
+        slotType: 'core',
+        category: 'Defense',
+        reason: 'Huge HP boost amplifying Masha’s 3 HP bars & out-of-combat sustain',
+      });
+      pushUnique({
+        name: 'Rose Gold Meteor',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Dragon Scale Hybrid DEF + Lifeline shield + 50% MS to survive counter-burst',
+      });
+    } else {
+      if (THUNDER_BELT_HEROES.has(hero.id)) {
+        pushUnique({
+          name: 'Thunder Belt',
+          slotType: 'core',
+          category: 'Defense',
+          reason: 'Infinite Hybrid Defense stacking + True-Damage slow on trades',
+        });
+      }
+      pushUnique({
+        name: 'War Axe',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Core Fighter spell vamp, true damage stacks & 10% CDR (absorbed Bloodlust Axe)',
+      });
+      pushUnique({
+        name: ROSE_GOLD_FIGHTERS.has(hero.id)
+          ? 'Rose Gold Meteor'
+          : hero.attributes.sustain >= 82
+            ? "Queen's Wings"
+            : 'Hunter Strike',
+        slotType: 'core',
+        category: ROSE_GOLD_FIGHTERS.has(hero.id) ? 'Attack' : 'Defense',
+        reason: ROSE_GOLD_FIGHTERS.has(hero.id)
+          ? 'Full Fighter Dragon Scale value (+50 Hybrid DEF) + Lifesteal + Lifeline shield'
+          : hero.attributes.sustain >= 82
+            ? 'Adaptive ATK + Spell Vamp + 30% damage reduction at low HP'
+            : 'Physical PEN & chase speed for diving backline carries',
       });
     }
-    pushUnique({
-      name: 'War Axe',
-      slotType: 'core',
-      category: 'Attack',
-      reason: 'Core Fighter spell vamp, true damage stacks & 10% CDR (absorbed Bloodlust Axe)',
-    });
-    pushUnique({
-      name: ROSE_GOLD_FIGHTERS.has(hero.id)
-        ? 'Rose Gold Meteor'
-        : hero.attributes.sustain >= 82
-          ? "Queen's Wings"
-          : 'Hunter Strike',
-      slotType: 'core',
-      category: ROSE_GOLD_FIGHTERS.has(hero.id) ? 'Attack' : 'Defense',
-      reason: ROSE_GOLD_FIGHTERS.has(hero.id)
-        ? 'Full Fighter Dragon Scale value (+50 Hybrid DEF) + Lifesteal + Lifeline shield'
-        : hero.attributes.sustain >= 82
-          ? 'Adaptive ATK + Spell Vamp + 30% damage reduction at low HP'
-          : 'Physical PEN & chase speed for diving backline carries',
-    });
 
     if (needAntiHeal) {
       pushUnique({
@@ -1472,7 +1812,31 @@ export function buildHeroPlan(params: {
       : `Spike around ${items[1]?.name} + ${items[2]?.name} (approx. 6–8 mins) to control Turtle/Mid pressure.`;
 
   const finalItems = items.slice(0, 6);
-  const emblemSet = buildEmblemTalentSet(hero, lane, threats);
+  const baseEmblemSet = buildEmblemTalentSet(hero, lane, threats);
+  const emblemSet: EmblemTalentSet =
+    archInfo.archetype === 'tank' && lane !== 'Roam'
+      ? {
+          emblemName: 'Tank Emblem',
+          tier1Talent: 'Vitality (+225 Max HP)',
+          tier2Talent: 'Tenacity (+15 Hybrid DEF <50% HP)',
+          tier3Talent: 'Concussive Blast (HP-Scaled AoE Wave/Clash)',
+          reason: `Full Tank archetype: maximizes HP/Hybrid DEF frontline durability (${archInfo.label}).`,
+          riverMsBonus: 0,
+          clashPowerBonus: 11,
+        }
+      : archInfo.archetype === 'damage' && lane === 'EXP'
+        ? {
+            emblemName: 'Assassin Emblem',
+            tier1Talent: 'Rupture (+5 Adaptive Pen)',
+            tier2Talent: 'Master Assassin (+7% 1v1 Dmg)',
+            tier3Talent: WAR_CRY_CORE_HEROES.has(hero.id)
+              ? 'War Cry (+8% All Dmg after 3 Hits)'
+              : 'Lethal Ignition (3-Hit Burst Burn)',
+            reason: `Full Damage archetype: maximizes penetration & backline 1-shot burst (${archInfo.label}).`,
+            riverMsBonus: 0,
+            clashPowerBonus: 10,
+          }
+        : baseEmblemSet;
   const earlyComponentRushes = chooseEarlyComponentRushes(hero, lane, threats, finalItems);
   const structuredEmblemLabel = `${emblemSet.emblemName} · ${emblemSet.tier1Talent.split(' (')[0]} + ${emblemSet.tier2Talent.split(' (')[0]} + ${emblemSet.tier3Talent.split(' (')[0]}`;
 
@@ -1481,6 +1845,10 @@ export function buildHeroPlan(params: {
     side,
     lane,
     isUserHero,
+    buildArchetype: archInfo.archetype,
+    buildArchetypeLabel: archInfo.label,
+    buildArchetypeReason: archInfo.reason,
+    supportsFlexArchetype: archInfo.supportsFlex,
     battleSpell: spell,
     battleSpellReason: spellReason,
     emblem: structuredEmblemLabel || emblem,
@@ -1501,12 +1869,13 @@ export function generateCombinedBuildAnalysis(params: {
   heroMap: Map<string, Hero>;
   userSide: TeamSide;
   userSlotIndex: number | null;
+  archetypeOverrides?: Record<string, BuildArchetypeOverride>;
 }): {
   blueBuilds: HeroBuildPlan[];
   redBuilds: HeroBuildPlan[];
   combinationInsights: TeamCombinationBuildInsight[];
 } {
-  const { blueSlots, redSlots, heroMap, userSide, userSlotIndex } = params;
+  const { blueSlots, redSlots, heroMap, userSide, userSlotIndex, archetypeOverrides } = params;
 
   const blueDrafted = blueSlots
     .map((s) => ({ slot: s, hero: s.heroId ? heroMap.get(s.heroId) ?? null : null }))
@@ -1526,6 +1895,7 @@ export function generateCombinedBuildAnalysis(params: {
       enemyHeroes: redHeroes,
       allyHeroes: blueHeroes,
       isUserHero: userSide === 'blue' && userSlotIndex === d.slot.slotIndex,
+      archetypeOverride: archetypeOverrides?.[`blue-${d.hero.id}`],
     })
   );
 
@@ -1537,6 +1907,7 @@ export function generateCombinedBuildAnalysis(params: {
       enemyHeroes: blueHeroes,
       allyHeroes: redHeroes,
       isUserHero: userSide === 'red' && userSlotIndex === d.slot.slotIndex,
+      archetypeOverride: archetypeOverrides?.[`red-${d.hero.id}`],
     })
   );
 

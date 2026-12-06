@@ -392,11 +392,19 @@ export interface EarlyComponentRush {
   triggeredBy: string[];
 }
 
+export type BuildArchetypeStyle = 'tank' | 'semi' | 'damage' | 'support';
+
+export type BuildArchetypeOverride = BuildArchetypeStyle | 'auto';
+
 export interface HeroBuildPlan {
   hero: Hero;
   side: TeamSide;
   lane: Lane;
   isUserHero: boolean;
+  buildArchetype?: BuildArchetypeStyle;
+  buildArchetypeLabel?: string;
+  buildArchetypeReason?: string;
+  supportsFlexArchetype?: boolean;
   battleSpell: string;
   battleSpellReason: string;
   emblem: string;
