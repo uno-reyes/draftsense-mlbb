@@ -1341,6 +1341,7 @@ function computeLaneTimingPlan(params: {
   enemyPositionForecasts: EnemyPositionForecast[];
   predictedNextEnemyPicks: PredictedNextEnemyThreat[];
   teamRoster?: TournamentTeamRoster | null;
+  activeTargetComp?: CompArchetype5Id;
 }): LaneTimingRecommendation[] {
   const {
     yourSlots,
@@ -1353,7 +1354,16 @@ function computeLaneTimingPlan(params: {
     enemyPositionForecasts,
     predictedNextEnemyPicks,
     teamRoster,
+    activeTargetComp,
   } = params;
+
+  const yourLockedHeroes = yourSlots
+    .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+    .filter((h): h is Hero => h !== null);
+  const yourPhysCount = yourLockedHeroes.filter((h) => h.damageType === 'Physical').length;
+  const yourMagicCount = yourLockedHeroes.filter((h) => h.damageType === 'Magic').length;
+  const needsMagicSplit = yourLockedHeroes.length >= 2 && yourMagicCount === 0 && yourPhysCount >= 2;
+  const needsPhysSplit = yourLockedHeroes.length >= 2 && yourPhysCount === 0 && yourMagicCount >= 2;
 
   const yourLockedCount = yourSlots.filter((s) => s.heroId).length;
   const enemyLockedCount = enemySlots.filter((s) => s.heroId).length;
@@ -1440,9 +1450,33 @@ function computeLaneTimingPlan(params: {
       const mpi = cand.stats[bracket].powerIndex ?? 58;
       const compat = getHeroLaneCompatibility(cand, lane, bracket);
       const compFit = getHeroCompCounterFit(cand, enemyCompPrediction.counterComps);
+      const targetCompAffinity = activeTargetComp
+        ? scoreHeroComp5Affinities(cand)[activeTargetComp]
+        : compFit.score;
+      const targetCompLift = activeTargetComp
+        ? (targetCompAffinity - 55) * 0.28
+        : compFit.score * 0.22;
       const isFlex = cand.lanes.length >= 2 || compat.isTournamentFlex;
       const readiness = computePlayerHeroReadiness(teamRoster, lane, cand.id);
       const readinessLift = readiness ? readiness.scoreDelta * 0.85 : 0;
+
+      // Ally empirical synergy + damage-split balance lift!
+      let allySynergyLift = 0;
+      for (const ally of yourLockedHeroes) {
+        const empSyn = cand.empiricalSynergies?.[ally.id] ?? ally.empiricalSynergies?.[cand.id];
+        if (typeof empSyn === 'number') {
+          allySynergyLift += clampVal(empSyn * 1.4, -6, 6);
+        } else if (cand.synergiesWith.includes(ally.id) || ally.synergiesWith.includes(cand.id)) {
+          allySynergyLift += 3;
+        }
+      }
+      allySynergyLift = clampVal(allySynergyLift, -8, 10);
+      const dmgSplitLift =
+        (needsMagicSplit && cand.damageType === 'Magic') || (needsPhysSplit && cand.damageType === 'Physical')
+          ? 7
+          : (needsMagicSplit && cand.damageType === 'Physical') || (needsPhysSplit && cand.damageType === 'Magic')
+            ? -5
+            : 0;
 
       // Probabilistic Expected Threat Risk against Enemy's Top Predicted Next Picks!
       let expectedRisk = 0;
@@ -1486,7 +1520,9 @@ function computeLaneTimingPlan(params: {
         const score =
           matchupPts * 1.35 +
           mpi * 0.45 +
-          compFit.score * 0.24 +
+          targetCompLift +
+          allySynergyLift +
+          dmgSplitLift +
           compat.compatibilityPct * 0.14 +
           readinessLift -
           expectedRisk * 0.8;
@@ -1518,7 +1554,9 @@ function computeLaneTimingPlan(params: {
           blindSafety * 0.62 +
           mpi * 0.52 +
           flexLift +
-          compFit.score * 0.22 +
+          targetCompLift +
+          allySynergyLift +
+          dmgSplitLift +
           readinessLift -
           expectedRisk * 1.1;
 
@@ -1557,8 +1595,10 @@ function computeLaneTimingPlan(params: {
     const rosterBonus = bestReadiness ? clampVal(Math.round(bestReadiness.scoreDelta * 0.4), -5, 8) : 0;
     let cComp = 0;
     if ((lane === 'Roam' || lane === 'EXP') && (missingFrontline || missingEngage)) cComp += 7;
-    if (lane === 'Roam' && missingPeel && enemyCompPrediction.counterComps.includes('protect')) cComp += 8;
-    if (lane === 'Mid' && yourLockedCount <= 2) cComp += 6;
+    if (lane === 'Roam' && missingPeel && (activeTargetComp === 'protect' || enemyCompPrediction.counterComps.includes('protect'))) cComp += 8;
+    if (lane === 'Mid' && (yourLockedCount <= 2 || needsMagicSplit)) cComp += 6;
+    if (lane === 'Jungle' && activeTargetComp === 'catch' && yourLockedCount <= 2) cComp += 5;
+    if (lane === 'Gold' && needsPhysSplit && yourLockedCount >= 2) cComp += 5;
 
     const pickNowScore = clampVal(
       Math.round(42 + rOpp + sBlind + pScarcity + cComp + rosterBonus - vCounter - bestPredictedRisk),
@@ -2085,6 +2125,19 @@ export function evaluateProDraftFramework(params: {
     enemyPositionForecasts,
   });
 
+  const enemyBlueprint = userSide === 'blue' ? red : blue;
+
+  const { activeTargetComp, compOptions, compBestPicks } = evaluateCompDeciderAndPicks({
+    selectedCompMode,
+    yourSlots,
+    enemyCompPrediction,
+    yourBlueprint,
+    allTakenIds,
+    heroMap,
+    bracket,
+    teamRoster,
+  });
+
   const laneTimingPlan = computeLaneTimingPlan({
     userSide,
     yourSlots,
@@ -2097,19 +2150,7 @@ export function evaluateProDraftFramework(params: {
     enemyPositionForecasts,
     predictedNextEnemyPicks,
     teamRoster,
-  });
-
-  const enemyBlueprint = userSide === 'blue' ? red : blue;
-
-  const { activeTargetComp, compOptions, compBestPicks } = evaluateCompDeciderAndPicks({
-    selectedCompMode,
-    yourSlots,
-    enemyCompPrediction,
-    yourBlueprint,
-    allTakenIds,
-    heroMap,
-    bracket,
-    teamRoster,
+    activeTargetComp,
   });
 
   // Hero-by-Hero 5-Comp Suitability & Contribution Breakdown (Your Picks, Enemy Picks with AI Lanes, & Top Open Heroes for Target Comp)

@@ -1373,6 +1373,51 @@ export interface AiStrategyMapAdvice {
   teamfightExecution: string;
 }
 
+export interface AiLiveDraftActionPick {
+  heroId: string | null;
+  heroName: string;
+  lane: Lane | 'BAN';
+  roleTag: string;
+  whyNow: string;
+  spellOrCounterTip: string;
+}
+
+export interface AiLiveDraftCompletion {
+  lane: Lane;
+  heroId: string | null;
+  heroName: string;
+  why: string;
+}
+
+export interface AiLiveDraftPrediction {
+  source: 'gemini' | 'builtin';
+  modelUsed: string;
+  generatedAt: string;
+  turnType: 'pick' | 'ban';
+  turnLabel: string;
+  userSide: TeamSide;
+  myDraftPrediction: {
+    predictedComp: CompArchetype5Id;
+    predictedCompLabel: string;
+    confidencePct: number;
+    winOutlook: string;
+    draftVulnerability: string;
+    predictedRemainingPicks: AiLiveDraftCompletion[];
+  };
+  enemyDraftPrediction: {
+    predictedComp: CompArchetype5Id;
+    predictedCompLabel: string;
+    confidencePct: number;
+    predictedNextMove: string;
+  };
+  recommendedLaneNow: {
+    lane: Lane;
+    timingTag: 'Counter Now' | 'Blind Safe' | 'Flex Disguise' | 'Anti-Pinch';
+    reason: string;
+  };
+  topActionRecommendations: AiLiveDraftActionPick[];
+}
+
 export interface DeepCoachResponse {
   source: 'gemini' | 'builtin';
   modelUsed: string;

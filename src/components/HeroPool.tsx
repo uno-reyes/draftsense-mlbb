@@ -3,20 +3,29 @@ import {
   AlertTriangle,
   ArrowUpDown,
   Ban,
+  CheckCircle2,
+  Compass,
   Crown,
   Filter,
+  Loader2,
+  RefreshCw,
   Search,
+  ShieldAlert,
   Sparkles,
+  X,
   Zap,
 } from 'lucide-react';
 import type {
   ActiveTarget,
+  AiLiveDraftPrediction,
   Hero,
   HeroRole,
   Lane,
+  LaneTimingRecommendation,
   PickRecommendation,
   RankBracket,
   SmartBanRecommendation,
+  TeamSide,
   Tier,
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
@@ -34,6 +43,7 @@ import {
 interface HeroPoolProps {
   heroes: Hero[];
   bracket: RankBracket;
+  userSide?: TeamSide;
   activeTarget: ActiveTarget;
   activeLane: Lane | null;
   pickedHeroIds: Set<string>;
@@ -42,8 +52,18 @@ interface HeroPoolProps {
   banRecommendations: Hero[];
   smartBans?: SmartBanRecommendation[];
   blueFirstPickTip?: string | null;
+  laneTimingPlan?: LaneTimingRecommendation[];
+  onSelectRecommendedLane?: (lane: Lane) => void;
+  aiDraftPrediction?: AiLiveDraftPrediction | null;
+  aiDraftLoading?: boolean;
+  aiDraftNotice?: string | null;
+  aiDraftStale?: boolean;
+  autoAiDraft?: boolean;
+  onToggleAutoAiDraft?: () => void;
+  onRunAiDraftPrediction?: () => void;
+  onCloseAiDraftPrediction?: () => void;
   disableSpeedDraft?: boolean;
-  onSelectHero: (heroId: string) => void;
+  onSelectHero: (heroId: string, preferredLane?: Lane) => void;
 }
 
 const ROLES: HeroRole[] = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
@@ -62,6 +82,7 @@ type SortMode =
 export const HeroPool: React.FC<HeroPoolProps> = ({
   heroes,
   bracket,
+  userSide = 'blue',
   activeTarget,
   activeLane,
   pickedHeroIds,
@@ -70,6 +91,16 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   banRecommendations,
   smartBans = [],
   blueFirstPickTip = null,
+  laneTimingPlan = [],
+  onSelectRecommendedLane,
+  aiDraftPrediction = null,
+  aiDraftLoading = false,
+  aiDraftNotice = null,
+  aiDraftStale = false,
+  autoAiDraft = false,
+  onToggleAutoAiDraft,
+  onRunAiDraftPrediction,
+  onCloseAiDraftPrediction,
   disableSpeedDraft = false,
   onSelectHero,
 }) => {
@@ -233,9 +264,387 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   };
 
   const activeStageLabel = recommendations[0]?.pickStageLabel;
+  const heroById = useMemo(() => new Map(heroes.map((h) => [h.id, h])), [heroes]);
+  const openLanePlans = useMemo(
+    () => laneTimingPlan.filter((l) => l.status !== 'LOCKED'),
+    [laneTimingPlan]
+  );
 
   return (
     <section className="hud-panel rounded-xl p-4 sm:p-5 space-y-4" aria-label="MLBB Hero Pool">
+      {/* LIVE RECOMMENDED LANE BAR + OPTIONAL GEMINI AI MY-DRAFT PREDICTOR */}
+      {(laneTimingPlan.length > 0 || onRunAiDraftPrediction) && (
+        <div className="rounded-xl p-3 bg-[#0B111E]/95 border border-violet-500/35 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {/* Left: Interactive Recommended Lane Priority Strip (click any open lane to target it next!) */}
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono-num font-bold uppercase tracking-wider text-slate-300 mr-1">
+                <Compass className="w-3.5 h-3.5 text-[#00E5FF]" />
+                Rec Lane ({userSide === 'blue' ? 'Blue' : 'Red'}):
+              </span>
+              {laneTimingPlan.map((lp, idx) => {
+                const isLocked = lp.status === 'LOCKED';
+                const isSelectedLane =
+                  activeTarget?.type === 'pick' &&
+                  activeTarget.side === userSide &&
+                  activeLane === lp.lane;
+                const badgeText =
+                  lp.status === 'LOCKED'
+                    ? 'LOCKED'
+                    : lp.status === 'PICK_NOW_COUNTER'
+                      ? `COUNTER ${lp.pickNowScore}`
+                      : lp.status === 'FLEX_BAIT'
+                        ? `FLEX ${lp.pickNowScore}`
+                        : lp.status === 'WAIT_FOR_ENEMY'
+                          ? 'WAIT'
+                          : `SAFE ${lp.pickNowScore}`;
+
+                const pillStyle = isLocked
+                  ? 'bg-slate-900/70 border-slate-800 text-slate-500 cursor-default opacity-65'
+                  : isSelectedLane
+                    ? 'bg-[#00E5FF]/22 border-[#00E5FF] text-white shadow-[0_0_10px_rgba(0,229,255,0.22)] cursor-pointer'
+                    : lp.status === 'PICK_NOW_COUNTER'
+                      ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/25 cursor-pointer'
+                      : lp.status === 'FLEX_BAIT'
+                        ? 'bg-violet-500/15 border-violet-400/45 text-violet-200 hover:bg-violet-500/25 cursor-pointer'
+                        : lp.status === 'WAIT_FOR_ENEMY'
+                          ? 'bg-amber-500/10 border-amber-500/35 text-amber-200 hover:bg-amber-500/20 cursor-pointer'
+                          : 'bg-[#121826] border-slate-700 text-slate-200 hover:border-[#00E5FF]/50 cursor-pointer';
+
+                return (
+                  <button
+                    key={`live-lane-${lp.lane}`}
+                    type="button"
+                    disabled={isLocked || !onSelectRecommendedLane}
+                    onClick={() => !isLocked && onSelectRecommendedLane?.(lp.lane)}
+                    title={`${lp.verdictText}${lp.topHeroSuggestion ? ` · Top Pick: ${lp.topHeroSuggestion.heroName}` : ''}`}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10.5px] font-bold transition-all ${pillStyle}`}
+                  >
+                    {idx === 0 && !isLocked && (
+                      <span className="text-[9px] font-mono-num px-1 rounded bg-[#F5B700] text-[#0A0E17] font-extrabold">
+                        #1
+                      </span>
+                    )}
+                    <LaneIcon lane={lp.lane} className="w-3 h-3" />
+                    <span>{lp.lane}</span>
+                    <span className="font-mono-num text-[9.5px] opacity-85">{badgeText}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Optional AI My-Draft & Next Pick Predictor Button + Auto-AI Toggle */}
+            {onRunAiDraftPrediction && (
+              <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+                {onToggleAutoAiDraft && (
+                  <button
+                    type="button"
+                    onClick={onToggleAutoAiDraft}
+                    className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer ${
+                      autoAiDraft
+                        ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/50'
+                        : 'bg-[#0A0E17] text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                    title="Automatically refresh Gemini AI Draft Predictor whenever it becomes your turn"
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        autoAiDraft ? 'bg-emerald-400' : 'bg-slate-500'
+                      }`}
+                    />
+                    Auto-AI
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={aiDraftLoading}
+                  onClick={onRunAiDraftPrediction}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-violet-500 to-cyan-500 text-white hover:brightness-110 transition-all shadow-[0_0_14px_rgba(139,92,246,0.3)] disabled:opacity-60 cursor-pointer"
+                  title="Ask Gemini AI to predict YOUR emerging 5v5 draft, ideal open-lane completions, enemy's next move, best lane NOW, and top 3 picks/bans"
+                >
+                  {aiDraftLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {aiDraftLoading
+                      ? 'AI Predicting Draft...'
+                      : aiDraftPrediction
+                        ? aiDraftStale
+                          ? '✨ Refresh AI Draft Prediction'
+                          : '✨ Re-Run AI Predictor'
+                        : '✨ AI Predict My Draft & Best Pick'}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Expandable Live AI My-Draft Predictor + Best Lane & Top 3 Picks/Bans Card */}
+          {aiDraftPrediction && (
+            <div className="rounded-xl p-3.5 bg-gradient-to-br from-violet-950/50 via-[#0E1526] to-cyan-950/35 border border-violet-400/50 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-violet-400/25">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-500/25 border border-violet-400/50 text-[10px] font-mono-num font-bold uppercase text-violet-100">
+                    <Sparkles className="w-3 h-3" />
+                    {aiDraftPrediction.source === 'gemini'
+                      ? `GEMINI AI · ${aiDraftPrediction.modelUsed}`
+                      : aiDraftPrediction.modelUsed}
+                  </span>
+                  <span className="text-xs font-display font-bold uppercase tracking-wide text-white">
+                    Live Draft Prediction · {aiDraftPrediction.turnLabel}
+                  </span>
+                  {aiDraftStale && (
+                    <button
+                      type="button"
+                      onClick={onRunAiDraftPrediction}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-[10px] font-bold text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+                    >
+                      <RefreshCw className="w-2.5 h-2.5" />
+                      Board changed — Refresh
+                    </button>
+                  )}
+                </div>
+
+                {onCloseAiDraftPrediction && (
+                  <button
+                    type="button"
+                    onClick={onCloseAiDraftPrediction}
+                    className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                    title="Hide AI prediction panel"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {aiDraftNotice && (
+                <div className="text-[10.5px] text-amber-200/90 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1">
+                  {aiDraftNotice}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                {/* Left 5 Cols: AI Prediction of YOUR Draft + Open-Lane Dream Completions + Enemy Next Move */}
+                <div className="lg:col-span-5 space-y-2.5">
+                  <div className="rounded-lg bg-[#0A0E17]/80 border border-[#00E5FF]/35 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#00E5FF]">
+                        AI Predicts YOUR Draft ({aiDraftPrediction.userSide.toUpperCase()})
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[10px] font-mono-num font-bold text-cyan-200">
+                        {aiDraftPrediction.myDraftPrediction.predictedCompLabel}{' '}
+                        {aiDraftPrediction.myDraftPrediction.confidencePct}%
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-200 leading-snug">
+                      {aiDraftPrediction.myDraftPrediction.winOutlook}
+                    </p>
+                    <div className="rounded-md bg-amber-500/10 border border-amber-500/30 px-2 py-1 text-[10.5px] text-amber-200 flex items-start gap-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-amber-100">Fix Risk:</strong>{' '}
+                        {aiDraftPrediction.myDraftPrediction.draftVulnerability}
+                      </span>
+                    </div>
+
+                    {/* AI Completed Remaining Blueprint for YOUR Open Lanes */}
+                    {aiDraftPrediction.myDraftPrediction.predictedRemainingPicks.length > 0 && (
+                      <div className="pt-1 border-t border-slate-800 space-y-1">
+                        <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                          AI Ideal Completion For Your Open Lanes
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                          {aiDraftPrediction.myDraftPrediction.predictedRemainingPicks.map((comp) => {
+                            const h = comp.heroId ? heroById.get(comp.heroId) ?? null : null;
+                            const isOpen = Boolean(
+                              h && !pickedHeroIds.has(h.id) && !bannedHeroIds.has(h.id)
+                            );
+                            return (
+                              <div
+                                key={`ai-comp-${comp.lane}-${comp.heroName}`}
+                                className="rounded-md bg-[#111828] border border-slate-800 px-2 py-1 flex items-center justify-between gap-1.5"
+                                title={comp.why}
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  {h && <HeroAvatar hero={h} size="xs" />}
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1 text-[10.5px] font-bold text-white truncate">
+                                      <span className="text-[9px] font-mono-num text-[#00E5FF]">
+                                        {comp.lane}
+                                      </span>
+                                      <span className="truncate">{comp.heroName}</span>
+                                    </div>
+                                    <div className="text-[9px] text-slate-400 truncate">
+                                      {comp.why}
+                                    </div>
+                                  </div>
+                                </div>
+                                {isOpen && isPicking && h && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectHero(h.id, comp.lane)}
+                                    className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[9.5px] font-bold text-[#00E5FF] hover:bg-[#00E5FF]/30 shrink-0 cursor-pointer"
+                                  >
+                                    Pick
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Enemy Draft & Next Move Prediction */}
+                  <div className="rounded-lg bg-[#0A0E17]/80 border border-[#FF2A5F]/35 p-2.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#FF2A5F]">
+                        AI Enemy Prediction
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/15 border border-[#FF2A5F]/40 text-[10px] font-mono-num font-bold text-rose-200">
+                        {aiDraftPrediction.enemyDraftPrediction.predictedCompLabel}{' '}
+                        {aiDraftPrediction.enemyDraftPrediction.confidencePct}%
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-rose-100/90 leading-snug">
+                      {aiDraftPrediction.enemyDraftPrediction.predictedNextMove}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right 7 Cols: AI Recommended Lane Right Now + AI Top 3 Heroes / Bans Right Now */}
+                <div className="lg:col-span-7 space-y-2.5">
+                  {/* AI Recommended Lane Right Now */}
+                  <div className="rounded-lg bg-emerald-500/[0.08] border border-emerald-400/45 p-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                        <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-emerald-300">
+                          AI Best Lane Right Now:
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/55 text-xs font-bold text-white">
+                          <LaneIcon
+                            lane={aiDraftPrediction.recommendedLaneNow.lane}
+                            className="w-3 h-3"
+                          />
+                          {aiDraftPrediction.recommendedLaneNow.lane}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/20 border border-[#F5B700]/45 text-[9.5px] font-bold text-[#F5B700]">
+                          {aiDraftPrediction.recommendedLaneNow.timingTag}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-emerald-100/90 leading-snug">
+                        {aiDraftPrediction.recommendedLaneNow.reason}
+                      </p>
+                    </div>
+                    {onSelectRecommendedLane &&
+                      openLanePlans.some((l) => l.lane === aiDraftPrediction.recommendedLaneNow.lane) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSelectRecommendedLane(aiDraftPrediction.recommendedLaneNow.lane)
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/22 border border-emerald-400/60 text-[11px] font-bold text-emerald-100 hover:bg-emerald-500/35 shrink-0 cursor-pointer"
+                        >
+                          Switch to {aiDraftPrediction.recommendedLaneNow.lane}
+                        </button>
+                      )}
+                  </div>
+
+                  {/* AI Top 3 Recommended Picks or Bans Right Now (1-Click Actionable!) */}
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#F5B700]">
+                      AI Top 3 {aiDraftPrediction.turnType === 'ban' ? 'Priority Bans' : 'Recommended Heroes'} Right Now
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                      {aiDraftPrediction.topActionRecommendations.map((act, idx) => {
+                        const h = act.heroId ? heroById.get(act.heroId) ?? null : null;
+                        const isOpen = Boolean(
+                          h && !pickedHeroIds.has(h.id) && !bannedHeroIds.has(h.id)
+                        );
+                        return (
+                          <div
+                            key={`ai-act-${idx}-${act.heroName}`}
+                            className="rounded-xl bg-[#0A0E17]/90 border border-[#F5B700]/40 p-2.5 flex flex-col justify-between gap-2"
+                          >
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-2">
+                                <div className="relative shrink-0">
+                                  {h ? (
+                                    <HeroAvatar hero={h} size="sm" />
+                                  ) : (
+                                    <div className="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-bold text-white">
+                                      #{idx + 1}
+                                    </div>
+                                  )}
+                                  <span className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-gradient-to-br from-violet-400 to-cyan-400 text-[#0A0E17] text-[9.5px] font-mono-num font-extrabold flex items-center justify-center">
+                                    {idx + 1}
+                                  </span>
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-display font-bold text-sm text-white truncate">
+                                    {act.heroName}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                                    <span
+                                      className={`text-[9px] font-mono-num font-bold px-1 rounded border ${
+                                        act.lane === 'BAN'
+                                          ? 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/50'
+                                          : 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/40'
+                                      }`}
+                                    >
+                                      {act.lane}
+                                    </span>
+                                    <span className="text-[9px] font-bold px-1 rounded bg-[#F5B700]/18 text-[#F5B700] border border-[#F5B700]/40 truncate">
+                                      {act.roleTag}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              <p className="text-[10.5px] text-slate-200 leading-snug">
+                                {act.whyNow}
+                              </p>
+                              <div className="text-[9.5px] text-cyan-200/85 bg-cyan-500/10 border border-cyan-500/25 rounded px-1.5 py-0.5 leading-snug">
+                                {act.spellOrCounterTip}
+                              </div>
+                            </div>
+
+                            {isOpen && h && activeTarget && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSelectHero(
+                                    h.id,
+                                    act.lane !== 'BAN' ? act.lane : undefined
+                                  )
+                                }
+                                className={`w-full py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                                  aiDraftPrediction.turnType === 'ban'
+                                    ? 'bg-[#FF2A5F]/22 text-rose-100 border border-[#FF2A5F]/55 hover:bg-[#FF2A5F]/35'
+                                    : 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/55 hover:bg-[#00E5FF]/32'
+                                }`}
+                              >
+                                {aiDraftPrediction.turnType === 'ban'
+                                  ? `Ban ${h.name}`
+                                  : `Lock ${h.name}${act.lane !== 'BAN' ? ` (${act.lane})` : ''}`}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Top 5 Smart Pick or Ban Recommendations Strip */}
       {isPicking && recommendations.length > 0 && (
         <div

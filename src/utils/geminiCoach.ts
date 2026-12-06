@@ -1,10 +1,17 @@
 import type {
+  ActiveTarget,
   AiBuildPrecisionAdvice,
   AiBuildScenarioFocus,
+  AiLiveDraftActionPick,
+  AiLiveDraftCompletion,
+  AiLiveDraftPrediction,
   AiSoloQPickAdvice,
   AiStrategyMapAdvice,
+  BanMode,
+  CompArchetype5Id,
   DeepCoachResponse,
   DraftAnalysisResult,
+  DraftSequenceMode,
   DraftSlot,
   Hero,
   HeroBuildPlan,
@@ -12,10 +19,13 @@ import type {
   LiveScenarioBranchChance,
   MapVariantId,
   PickOrder,
+  PickRecommendation,
   RankBracket,
+  SmartBanRecommendation,
   SoloQRecommendation,
   TacticalReportData,
   TeamSide,
+  TournamentTeamRoster,
 } from '../types/draft';
 import { generateBuiltInDeepCoach } from './tacticalEngine';
 
@@ -860,5 +870,504 @@ Return ONLY valid JSON:
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Gemini unavailable';
     return { data: fallback, notice: `AI unavailable (${msg}) — showing Built-In Macro Shotcaller.` };
+  }
+}
+
+const COMP5_PRETTY_LABEL: Record<CompArchetype5Id, string> = {
+  poke: 'Poke & Siege',
+  engage: 'Hard Engage / Wombo',
+  split: 'Split Push / 1-3-1 Macro',
+  catch: 'Catch / Pick-Off',
+  protect: 'Protect-the-Carry / UBE',
+};
+
+const VALID_LANES_SET = new Set<Lane>(['EXP', 'Jungle', 'Mid', 'Gold', 'Roam']);
+const VALID_COMP5_SET = new Set<CompArchetype5Id>(['poke', 'engage', 'split', 'catch', 'protect']);
+
+function normalizeHeroLookupKey(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function resolveOpenHeroByName(
+  rawName: string | undefined | null,
+  heroes: Hero[],
+  takenIds: Set<string>
+): Hero | null {
+  if (!rawName) return null;
+  const norm = normalizeHeroLookupKey(rawName);
+  if (!norm) return null;
+  const exact = heroes.find(
+    (h) =>
+      !takenIds.has(h.id) &&
+      (normalizeHeroLookupKey(h.name) === norm || normalizeHeroLookupKey(h.id) === norm)
+  );
+  if (exact) return exact;
+  return (
+    heroes.find(
+      (h) =>
+        !takenIds.has(h.id) &&
+        (normalizeHeroLookupKey(h.name).includes(norm) || norm.includes(normalizeHeroLookupKey(h.name)))
+    ) ?? null
+  );
+}
+
+/**
+ * OPTIONAL AI PRECISION ENGINE #4:
+ * Live 5v5 Arena AI Draft Predictor (Predicts YOUR Draft + Enemy Draft + Recommended Lane Now + Top 3 Heroes/Bans Now!)
+ */
+export async function generateAiLiveDraftPrediction(params: {
+  userSide: TeamSide;
+  sequenceMode: DraftSequenceMode;
+  banMode: BanMode;
+  activeTarget: ActiveTarget;
+  activeLane: Lane | null;
+  blueSlots: DraftSlot[];
+  redSlots: DraftSlot[];
+  blueBans: (string | null)[];
+  redBans: (string | null)[];
+  heroes: Hero[];
+  bracket: RankBracket;
+  analysis: DraftAnalysisResult;
+  recommendations: PickRecommendation[];
+  smartBans: SmartBanRecommendation[];
+  teamRoster?: TournamentTeamRoster | null;
+}): Promise<{ data: AiLiveDraftPrediction; notice?: string }> {
+  const {
+    userSide,
+    sequenceMode,
+    banMode,
+    activeTarget,
+    activeLane,
+    blueSlots,
+    redSlots,
+    blueBans,
+    redBans,
+    heroes,
+    bracket,
+    analysis,
+    recommendations,
+    smartBans,
+    teamRoster,
+  } = params;
+
+  const heroMap = new Map(heroes.map((h) => [h.id, h]));
+  const activeBanCount = banMode / 2;
+  const takenIds = new Set<string>();
+  for (const s of blueSlots) if (s.heroId) takenIds.add(s.heroId);
+  for (const s of redSlots) if (s.heroId) takenIds.add(s.heroId);
+  for (const id of blueBans.slice(0, activeBanCount)) if (id) takenIds.add(id);
+  for (const id of redBans.slice(0, activeBanCount)) if (id) takenIds.add(id);
+
+  const yourSlots = userSide === 'blue' ? blueSlots : redSlots;
+  const enemySlots = userSide === 'blue' ? redSlots : blueSlots;
+  const yourBans = (userSide === 'blue' ? blueBans : redBans)
+    .slice(0, activeBanCount)
+    .filter((x): x is string => Boolean(x));
+  const enemyBans = (userSide === 'blue' ? redBans : blueBans)
+    .slice(0, activeBanCount)
+    .filter((x): x is string => Boolean(x));
+
+  const yourLockedHeroes = yourSlots
+    .map((s) => (s.heroId ? { lane: s.lane, hero: heroMap.get(s.heroId) ?? null } : null))
+    .filter((x): x is { lane: Lane; hero: Hero } => Boolean(x && x.hero));
+  const enemyLockedHeroes = enemySlots
+    .map((s) => (s.heroId ? { lane: s.lane, hero: heroMap.get(s.heroId) ?? null } : null))
+    .filter((x): x is { lane: Lane; hero: Hero } => Boolean(x && x.hero));
+
+  const pf = analysis.proFramework;
+  const yourBlueprint = pf ? (userSide === 'blue' ? pf.blue : pf.red) : null;
+  const myCompId: CompArchetype5Id =
+    yourLockedHeroes.length > 0 && yourBlueprint
+      ? yourBlueprint.primaryComp5
+      : pf?.activeTargetComp ?? 'engage';
+  const myCompConfidence =
+    yourLockedHeroes.length === 0
+      ? 52
+      : Math.min(96, Math.max(54, Math.round((yourBlueprint?.comp5Scores[myCompId] ?? 65) + yourLockedHeroes.length * 4)));
+
+  const enemyCompId: CompArchetype5Id = pf?.enemyCompPrediction.predictedComp ?? 'engage';
+  const enemyCompConfidence = pf?.enemyCompPrediction.confidencePct ?? 25;
+
+  const openLanePlans = (pf?.laneTimingPlan ?? []).filter((l) => l.status !== 'LOCKED');
+  const topLanePlan = openLanePlans[0] ?? null;
+  const recLane: Lane = topLanePlan?.lane ?? activeLane ?? 'Mid';
+  const recTimingTag: AiLiveDraftPrediction['recommendedLaneNow']['timingTag'] =
+    topLanePlan?.status === 'PICK_NOW_COUNTER'
+      ? 'Counter Now'
+      : topLanePlan?.status === 'FLEX_BAIT'
+        ? 'Flex Disguise'
+        : (topLanePlan?.poolScarcityCount ?? 9) <= 4
+          ? 'Anti-Pinch'
+          : 'Blind Safe';
+
+  // Deduplicated ideal open-lane completions for YOUR remaining draft
+  const usedCompletionIds = new Set<string>(takenIds);
+  const fallbackCompletions: AiLiveDraftCompletion[] = openLanePlans.map((lp) => {
+    let sugId = lp.topHeroSuggestion?.heroId ?? null;
+    let sugName = lp.topHeroSuggestion?.heroName ?? 'Meta Flex';
+    let why = lp.topHeroSuggestion?.reason ?? lp.verdictText;
+    if (sugId && usedCompletionIds.has(sugId)) {
+      const alt = (pf?.compBestPicks ?? []).find(
+        (cp) => cp.lane === lp.lane && !usedCompletionIds.has(cp.heroId)
+      );
+      if (alt) {
+        sugId = alt.heroId;
+        sugName = alt.heroName;
+        why = alt.reason;
+      }
+    }
+    if (sugId) usedCompletionIds.add(sugId);
+    return { lane: lp.lane, heroId: sugId, heroName: sugName, why };
+  });
+
+  const yourWarnings = userSide === 'blue' ? analysis.blueWarnings : analysis.redWarnings;
+  const yourWinPct = userSide === 'blue' ? analysis.blueWinProb : analysis.redWinProb;
+  const topEnemyNext = pf?.predictedNextEnemyPicks[0];
+  const turnType: 'pick' | 'ban' = activeTarget?.type === 'ban' ? 'ban' : 'pick';
+  const turnLabel = activeTarget
+    ? `${activeTarget.side.toUpperCase()} ${turnType === 'ban' ? `BAN #${activeTarget.index + 1}` : `PICK #${activeTarget.index + 1}${activeLane ? ` (${activeLane})` : ''}`}`
+    : `${userSide.toUpperCase()} LIVE DRAFT REVIEW`;
+
+  // Build verified Top 3 Action Recommendations for current turn (Ban OR Pick)
+  const fallbackActions: AiLiveDraftActionPick[] = [];
+  if (turnType === 'ban') {
+    for (const sb of smartBans.slice(0, 3)) {
+      if (takenIds.has(sb.hero.id)) continue;
+      fallbackActions.push({
+        heroId: sb.hero.id,
+        heroName: sb.hero.name,
+        lane: 'BAN',
+        roleTag: sb.strategyTag,
+        whyNow: sb.reason,
+        spellOrCounterTip: `Priority ${sb.priorityScore} · Protects your ${COMP5_PRETTY_LABEL[myCompId]} plan`,
+      });
+    }
+  } else {
+    const addedIds = new Set<string>();
+    // 1. Always surface #1 hero for the active lane (or #1 recommended lane if different!)
+    for (const rec of recommendations.slice(0, 3)) {
+      if (takenIds.has(rec.hero.id) || addedIds.has(rec.hero.id)) continue;
+      addedIds.add(rec.hero.id);
+      fallbackActions.push({
+        heroId: rec.hero.id,
+        heroName: rec.hero.name,
+        lane: activeLane ?? recLane,
+        roleTag: rec.pickStageLabel ?? `${rec.hero.stats[bracket].tier}-Tier`,
+        whyNow: rec.reasons.join(' · '),
+        spellOrCounterTip:
+          rec.countersMatched.length > 0
+            ? `Direct counter edge vs ${rec.countersMatched.slice(0, 2).join(', ')}`
+            : `Blind Safety ${rec.blindSafetyScore}% · ${rec.laneCompatPct ?? 90}% lane fit`,
+      });
+    }
+    // 2. If recommended lane differs from activeLane, ensure #1 recommended lane hero is included cleanly
+    if (
+      topLanePlan?.topHeroSuggestion &&
+      !takenIds.has(topLanePlan.topHeroSuggestion.heroId) &&
+      !addedIds.has(topLanePlan.topHeroSuggestion.heroId)
+    ) {
+      const sug = topLanePlan.topHeroSuggestion;
+      fallbackActions.splice(Math.min(1, fallbackActions.length), 0, {
+        heroId: sug.heroId,
+        heroName: sug.heroName,
+        lane: topLanePlan.lane,
+        roleTag: `Best ${topLanePlan.lane} Now`,
+        whyNow: sug.reason,
+        spellOrCounterTip: `${topLanePlan.predictedWinProbIfPickedNow}% projected lane win rate`,
+      });
+    }
+  }
+
+  const fallback: AiLiveDraftPrediction = {
+    source: 'builtin',
+    modelUsed: 'Built-In MPL Draft Predictor',
+    generatedAt: new Date().toISOString(),
+    turnType,
+    turnLabel,
+    userSide,
+    myDraftPrediction: {
+      predictedComp: myCompId,
+      predictedCompLabel: COMP5_PRETTY_LABEL[myCompId],
+      confidencePct: myCompConfidence,
+      winOutlook:
+        yourLockedHeroes.length === 0
+          ? `Ready to build a ${COMP5_PRETTY_LABEL[myCompId]} draft from ${userSide.toUpperCase()} side (${userSide === 'blue' ? 'First Pick anchor' : 'Second Pick counter edge'}).`
+          : `Your ${userSide.toUpperCase()} draft currently projects ${yourWinPct.toFixed(1)}% win rate with ${COMP5_PRETTY_LABEL[myCompId]} identity.`,
+      draftVulnerability:
+        yourWarnings[0]?.detail ??
+        (yourLockedHeroes.length < 3
+          ? 'Keep your EXP & Gold counter picks hidden until enemy reveals theirs, and secure reliable frontline CC before Phase 2.'
+          : 'Watch enemy Phase-2 counter picks and protect your primary carry damage split.'),
+      predictedRemainingPicks: fallbackCompletions.slice(0, 5),
+    },
+    enemyDraftPrediction: {
+      predictedComp: enemyCompId,
+      predictedCompLabel: COMP5_PRETTY_LABEL[enemyCompId],
+      confidencePct: enemyCompConfidence,
+      predictedNextMove: topEnemyNext
+        ? `High chance (${topEnemyNext.probabilityPct}%) enemy targets ${topEnemyNext.heroName} (${topEnemyNext.predictedLane}) — ${topEnemyNext.reason}.`
+        : 'Enemy draft still wide open — track their next pick/ban confession to lock your counter comp.',
+    },
+    recommendedLaneNow: {
+      lane: recLane,
+      timingTag: recTimingTag,
+      reason:
+        topLanePlan?.verdictText ??
+        `Lock ${recLane} now to anchor your core spine while keeping counter-sensitive lanes open.`,
+    },
+    topActionRecommendations: fallbackActions.slice(0, 3),
+  };
+
+  const config = getSavedGeminiConfig();
+  let hasServerKey = false;
+  if (!config.apiKey) {
+    const status = await checkServerCoachStatus();
+    hasServerKey = status.serverKeyConfigured;
+  }
+  if (!config.apiKey && !hasServerKey) {
+    return {
+      data: fallback,
+      notice: 'Using Built-In Draft Predictor (configure Gemini API Key in top bar for live LLM draft intelligence).',
+    };
+  }
+
+  const rosterSummary =
+    teamRoster && teamRoster.enabled
+      ? (['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'] as Lane[])
+          .map((l) => {
+            const entries = (teamRoster.players[l]?.heroPool ?? [])
+              .filter((e) => !takenIds.has(e.heroId))
+              .slice(0, 3)
+              .map((e) => `${heroMap.get(e.heroId)?.name ?? e.heroId} (${e.winRate}% WR, Conf ${e.confidence}/5)`)
+              .join(', ');
+            return entries ? `${l}: ${entries}` : null;
+          })
+          .filter(Boolean)
+          .join(' | ')
+      : 'None provided';
+
+  const openCandidatesByLane = openLanePlans
+    .map(
+      (lp) =>
+        `${lp.lane} [${lp.status}, Score ${lp.pickNowScore}, Enemy ${lp.enemyRevealedHero ? `${lp.enemyRevealedHero} ${lp.enemyLaneProbPct}%` : 'Unrevealed'}]: Top=${lp.topHeroSuggestion?.heroName ?? 'Open'} (${lp.topHeroSuggestion?.reason ?? ''})`
+    )
+    .join('\n');
+
+  const activeTurnCandidates =
+    turnType === 'ban'
+      ? smartBans
+          .slice(0, 8)
+          .map((b) => `${b.hero.name} (${b.strategyTag}, Prio ${b.priorityScore}: ${b.reason})`)
+          .join('; ')
+      : [
+          ...recommendations.slice(0, 6).map(
+            (r) =>
+              `${r.hero.name} (${activeLane}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%: ${r.reasons.join(', ')})`
+          ),
+          ...(pf?.compBestPicks ?? [])
+            .slice(0, 4)
+            .map((cp) => `${cp.heroName} (${cp.lane}, CompFit ${cp.compFitPct}%: ${cp.reason})`),
+        ].join('; ');
+
+  const prompt = `You are an MPL World Championship Head Coach & Draft Analyst for Mobile Legends: Bang Bang (Season 42 · Patch 2.2.23).
+Analyze BOTH YOUR TEAM'S DRAFT AND THE ENEMY'S DRAFT right now in live pick/ban, predict how YOUR draft completes into a winning 5v5 comp, recommend the EXACT BEST LANE to pick right now, and recommend the TOP 3 OPEN HEROES (or BANS) for this exact turn.
+
+CRITICAL RULES:
+- ONLY recommend hero names that are CURRENTLY OPEN (from the open candidates listed below or open MLBB heroes — NEVER recommend any already-picked or banned hero!).
+- Enemy hero lanes are UNKNOWN until the loading screen — treat enemy lanes ONLY as AI-predicted probabilities!
+- Follow Patch 2.2.23 meta (Chastise Pauldron replaced Twilight Armor; Dominance Ice is Hybrid DEF + Anti-Heal; revamped Alice has no mana; revamped Popol mounts Kupa; Hirara/Marcel/Obsidia/Sora/Zetian/Kalea are active).
+- Be 100% biased toward helping YOUR TEAM (${userSide.toUpperCase()} side) win!
+
+LOBBY CONTEXT:
+- Sequence: ${sequenceMode === 'tournament' ? 'MPL Tournament Lobby (2-Phase Draft)' : 'Custom Lobby (All Bans Upfront -> Snake Picks)'} · ${banMode}-Ban · Bracket: ${bracket}
+- Active Turn: ${turnLabel} (${activeTarget?.side === userSide ? 'YOUR TURN' : 'ENEMY TURN — plan your immediate response'})
+- Target 5-Comp: ${pf ? COMP5_PRETTY_LABEL[pf.activeTargetComp] : 'Auto'}
+- YOUR LOCKED PICKS (${userSide.toUpperCase()}): ${yourLockedHeroes.map((x) => `${x.lane}: ${x.hero.name}`).join(', ') || 'None yet'}
+- YOUR BANS: ${yourBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}
+- ENEMY LOCKED PICKS (AI-predicted lanes): ${enemyLockedHeroes.map((x) => `${x.hero.name} (AI:${x.lane})`).join(', ') || 'None yet'}
+- ENEMY BANS: ${enemyBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}
+- YOUR 5-PLAYER TEAM DROP: ${rosterSummary}
+- MATHEMATICAL ENGINE LANE TIMING:
+${openCandidatesByLane || 'All 5 lanes locked'}
+- TOP VERIFIED OPEN CANDIDATES FOR THIS TURN:
+${activeTurnCandidates || 'Standard meta pool'}
+
+Return ONLY valid JSON matching this exact schema (no markdown fences):
+{
+  "myDraftPrediction": {
+    "predictedComp": "poke|engage|split|catch|protect",
+    "confidencePct": 78,
+    "winOutlook": "1 sharp sentence predicting how YOUR draft wins and its current win outlook.",
+    "draftVulnerability": "1 concrete vulnerability or counter-risk in YOUR draft to fix right now.",
+    "predictedRemainingPicks": [
+      { "lane": "EXP|Jungle|Mid|Gold|Roam", "heroName": "Exact OPEN MLBB Hero Name", "why": "Short 8-14 word reason why this hero completes YOUR 5v5 comp." }
+    ]
+  },
+  "enemyDraftPrediction": {
+    "predictedComp": "poke|engage|split|catch|protect",
+    "confidencePct": 72,
+    "predictedNextMove": "1 sharp sentence predicting the enemy's most likely next pick/ban & how to punish it."
+  },
+  "recommendedLaneNow": {
+    "lane": "EXP|Jungle|Mid|Gold|Roam",
+    "timingTag": "Counter Now|Blind Safe|Flex Disguise|Anti-Pinch",
+    "reason": "1 sharp sentence explaining WHY picking this lane right now wins the draft sequence."
+  },
+  "topActionRecommendations": [
+    {
+      "heroName": "Exact OPEN MLBB Hero Name",
+      "lane": "${turnType === 'ban' ? 'BAN' : 'EXP|Jungle|Mid|Gold|Roam'}",
+      "roleTag": "2-3 word badge (e.g. Hard Counter, Blind Flex, Comp Anchor, Must-Ban)",
+      "whyNow": "1 sharp sentence combining teammate synergy, enemy skill counter, and 5-comp fit.",
+      "spellOrCounterTip": "Short tactical note (e.g. Flicker vs Suppress, Purify vs CC, or lane win tip)."
+    }
+  ]
+}`;
+
+  try {
+    const res = await invokeCoachBackendOrDirect({
+      prompt,
+      model: config.model,
+      customApiKey: config.apiKey,
+    });
+    if (!res.ok) throw new Error(res.error);
+
+    const parsed = JSON.parse(stripJsonFence(res.text)) as Partial<{
+      myDraftPrediction: {
+        predictedComp?: string;
+        confidencePct?: number;
+        winOutlook?: string;
+        draftVulnerability?: string;
+        predictedRemainingPicks?: { lane?: string; heroName?: string; why?: string }[];
+      };
+      enemyDraftPrediction: {
+        predictedComp?: string;
+        confidencePct?: number;
+        predictedNextMove?: string;
+      };
+      recommendedLaneNow: {
+        lane?: string;
+        timingTag?: string;
+        reason?: string;
+      };
+      topActionRecommendations: {
+        heroName?: string;
+        lane?: string;
+        roleTag?: string;
+        whyNow?: string;
+        spellOrCounterTip?: string;
+      }[];
+    }>;
+
+    // Validate & ground every single hero returned by Gemini so zero taken/hallucinated heroes ever slip through!
+    const rawMyComp = parsed.myDraftPrediction?.predictedComp as CompArchetype5Id | undefined;
+    const myComp: CompArchetype5Id = rawMyComp && VALID_COMP5_SET.has(rawMyComp) ? rawMyComp : myCompId;
+    const rawEnemyComp = parsed.enemyDraftPrediction?.predictedComp as CompArchetype5Id | undefined;
+    const enemyComp: CompArchetype5Id =
+      rawEnemyComp && VALID_COMP5_SET.has(rawEnemyComp) ? rawEnemyComp : enemyCompId;
+
+    const openLanesSet = new Set(openLanePlans.map((l) => l.lane));
+    const verifiedCompletions: AiLiveDraftCompletion[] = [];
+    const seenCompletionHeroIds = new Set<string>();
+    for (const item of parsed.myDraftPrediction?.predictedRemainingPicks ?? []) {
+      const lane = item.lane as Lane;
+      if (!VALID_LANES_SET.has(lane) || (openLanesSet.size > 0 && !openLanesSet.has(lane))) continue;
+      if (verifiedCompletions.some((c) => c.lane === lane)) continue;
+      const hero = resolveOpenHeroByName(item.heroName, heroes, takenIds);
+      if (hero && !seenCompletionHeroIds.has(hero.id)) {
+        seenCompletionHeroIds.add(hero.id);
+        verifiedCompletions.push({
+          lane,
+          heroId: hero.id,
+          heroName: hero.name,
+          why: String(item.why || `Completes ${COMP5_PRETTY_LABEL[myComp]} cleanly`),
+        });
+      }
+    }
+    // Backfill any open lane Gemini omitted using deterministic fallback completions
+    for (const fb of fallbackCompletions) {
+      if (!verifiedCompletions.some((c) => c.lane === fb.lane)) {
+        verifiedCompletions.push(fb);
+      }
+    }
+
+    const rawRecLane = parsed.recommendedLaneNow?.lane as Lane | undefined;
+    const validRecLane: Lane =
+      rawRecLane && VALID_LANES_SET.has(rawRecLane) && (openLanesSet.size === 0 || openLanesSet.has(rawRecLane))
+        ? rawRecLane
+        : recLane;
+    const rawTag = parsed.recommendedLaneNow?.timingTag;
+    const validTag: AiLiveDraftPrediction['recommendedLaneNow']['timingTag'] =
+      rawTag === 'Counter Now' || rawTag === 'Blind Safe' || rawTag === 'Flex Disguise' || rawTag === 'Anti-Pinch'
+        ? rawTag
+        : recTimingTag;
+
+    const verifiedActions: AiLiveDraftActionPick[] = [];
+    const seenActionIds = new Set<string>();
+    for (const act of parsed.topActionRecommendations ?? []) {
+      const hero = resolveOpenHeroByName(act.heroName, heroes, takenIds);
+      if (!hero || seenActionIds.has(hero.id)) continue;
+      seenActionIds.add(hero.id);
+      const laneVal: Lane | 'BAN' =
+        turnType === 'ban'
+          ? 'BAN'
+          : VALID_LANES_SET.has(act.lane as Lane)
+            ? (act.lane as Lane)
+            : validRecLane;
+      verifiedActions.push({
+        heroId: hero.id,
+        heroName: hero.name,
+        lane: laneVal,
+        roleTag: String(act.roleTag || (turnType === 'ban' ? 'Priority Ban' : 'AI Top Pick')),
+        whyNow: String(act.whyNow || 'High-precision Patch 2.2.23 turn recommendation.'),
+        spellOrCounterTip: String(act.spellOrCounterTip || 'Adapt spell/items to enemy CC & burst.'),
+      });
+      if (verifiedActions.length >= 3) break;
+    }
+    // Backfill up to 3 strictly verified open picks/bans if needed
+    for (const fbAct of fallbackActions) {
+      if (verifiedActions.length >= 3) break;
+      if (fbAct.heroId && seenActionIds.has(fbAct.heroId)) continue;
+      verifiedActions.push(fbAct);
+    }
+
+    return {
+      data: {
+        source: 'gemini',
+        modelUsed: res.modelUsed,
+        generatedAt: new Date().toISOString(),
+        turnType,
+        turnLabel,
+        userSide,
+        myDraftPrediction: {
+          predictedComp: myComp,
+          predictedCompLabel: COMP5_PRETTY_LABEL[myComp],
+          confidencePct: Math.min(98, Math.max(40, Math.round(Number(parsed.myDraftPrediction?.confidencePct) || myCompConfidence))),
+          winOutlook: parsed.myDraftPrediction?.winOutlook || fallback.myDraftPrediction.winOutlook,
+          draftVulnerability:
+            parsed.myDraftPrediction?.draftVulnerability || fallback.myDraftPrediction.draftVulnerability,
+          predictedRemainingPicks: verifiedCompletions.slice(0, 5),
+        },
+        enemyDraftPrediction: {
+          predictedComp: enemyComp,
+          predictedCompLabel: COMP5_PRETTY_LABEL[enemyComp],
+          confidencePct: Math.min(98, Math.max(20, Math.round(Number(parsed.enemyDraftPrediction?.confidencePct) || enemyCompConfidence))),
+          predictedNextMove:
+            parsed.enemyDraftPrediction?.predictedNextMove || fallback.enemyDraftPrediction.predictedNextMove,
+        },
+        recommendedLaneNow: {
+          lane: validRecLane,
+          timingTag: validTag,
+          reason: parsed.recommendedLaneNow?.reason || fallback.recommendedLaneNow.reason,
+        },
+        topActionRecommendations: verifiedActions.slice(0, 3),
+      },
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Gemini unavailable';
+    return {
+      data: fallback,
+      notice: `AI unavailable (${msg}) — showing Built-In MPL Draft Predictor.`,
+    };
   }
 }

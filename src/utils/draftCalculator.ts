@@ -1110,11 +1110,18 @@ export function getTopRecommendations(
       gapBonus += 11;
       fillsGap = 'Fixes Missing Hard CC';
     } else if (needsMagic && candidate.damageType === 'Magic') {
-      gapBonus += 10;
+      gapBonus += 12;
       fillsGap = 'Balances Magic Damage';
     } else if (needsPhysical && candidate.damageType === 'Physical') {
-      gapBonus += 10;
+      gapBonus += 12;
       fillsGap = 'Balances Physical Damage';
+    } else if (
+      allyHeroes.length >= 3 &&
+      ((needsMagic && candidate.damageType === 'Physical') ||
+        (needsPhysical && candidate.damageType === 'Magic'))
+    ) {
+      // Prevent 4-5 single-damage-type armor/magic-DEF stacking traps!
+      gapBonus -= 7;
     }
 
     const baselineCombos = detectTeamSkillCombos(
@@ -1203,13 +1210,13 @@ export function getTopRecommendations(
         : null;
     const compCounterLift =
       explicitCompAff !== null
-        ? explicitCompAff >= 62
-          ? clamp(Math.round((explicitCompAff - 54) * 0.22), 2, 9)
-          : explicitCompAff < 42
-            ? -3
+        ? explicitCompAff >= 60
+          ? clamp(Math.round((explicitCompAff - 52) * 0.28), 3, 12)
+          : explicitCompAff < 45
+            ? -5
             : 0
-        : compFit && compFit.score >= 66 && enemyCompPred && enemyCompPred.confidencePct >= 28
-          ? clamp(Math.round((compFit.score - 58) * 0.16), 2, 6)
+        : compFit && compFit.score >= 65 && enemyCompPred && enemyCompPred.confidencePct >= 26
+          ? clamp(Math.round((compFit.score - 56) * 0.2), 2, 8)
           : 0;
 
     const totalScore = clamp(

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type {
   ActiveTarget,
+  AiLiveDraftPrediction,
   AppMode,
   BanMode,
   DeepCoachResponse,
@@ -46,6 +47,7 @@ import { countRosterHeroes, loadTeamRoster } from './utils/teamRoster';
 import { generateTacticalReport } from './utils/tacticalEngine';
 import {
   checkServerCoachStatus,
+  generateAiLiveDraftPrediction,
   generateDeepCoachBreakdown,
   getSavedGeminiConfig,
 } from './utils/geminiCoach';
@@ -224,6 +226,11 @@ export function App() {
   const [deepCoach, setDeepCoach] = useState<DeepCoachResponse | null>(null);
   const [deepCoachLoading, setDeepCoachLoading] = useState(false);
   const [deepCoachNotice, setDeepCoachNotice] = useState<string | null>(null);
+  const [aiDraftPrediction, setAiDraftPrediction] = useState<AiLiveDraftPrediction | null>(null);
+  const [aiDraftLoading, setAiDraftLoading] = useState(false);
+  const [aiDraftNotice, setAiDraftNotice] = useState<string | null>(null);
+  const [aiDraftStale, setAiDraftStale] = useState(false);
+  const [autoAiDraft, setAutoAiDraft] = useState(false);
   const [sharedSimState, setSharedSimState] =
     useState<InitialStrategySimState | null>(null);
   const [headerShareCopied, setHeaderShareCopied] = useState(false);
@@ -482,6 +489,7 @@ export function App() {
   const invalidateDeepCoach = () => {
     setDeepCoach(null);
     setDeepCoachNotice(null);
+    setAiDraftStale(true);
   };
 
   const handleChangeSlotLane = (
@@ -535,7 +543,7 @@ export function App() {
     invalidateDeepCoach();
   };
 
-  const handleSelectHero = (heroId: string) => {
+  const handleSelectHero = (heroId: string, preferredLane?: Lane) => {
     if (!activeTarget) return;
     if (pickedHeroIds.has(heroId) || bannedHeroIds.has(heroId)) return;
     pushDraftHistory();
@@ -555,22 +563,36 @@ export function App() {
       }
     } else {
       const isEnemyPick = activeTarget.side !== mySide;
-      if (activeTarget.side === 'blue') {
-        const rawBlue = blueSlots.map((slot, i) =>
+      const applyPickWithPreferredLane = (slots: DraftSlot[]) => {
+        let adjusted = slots;
+        if (!isEnemyPick && preferredLane && slots[activeTarget.index]?.lane !== preferredLane) {
+          const oldLane = slots[activeTarget.index]?.lane;
+          const swapIdx = slots.findIndex(
+            (s, i) => i !== activeTarget.index && !s.heroId && s.lane === preferredLane
+          );
+          if (swapIdx !== -1 && oldLane) {
+            adjusted = slots.map((s, i) => {
+              if (i === activeTarget.index) return { ...s, lane: preferredLane, laneAuto: false };
+              if (i === swapIdx) return { ...s, lane: oldLane };
+              return s;
+            });
+          }
+        }
+        return adjusted.map((slot, i) =>
           i === activeTarget.index
             ? { ...slot, heroId, laneAuto: isEnemyPick ? true : false }
             : slot
         );
+      };
+
+      if (activeTarget.side === 'blue') {
+        const rawBlue = applyPickWithPreferredLane(blueSlots);
         nextBlueSlots = isEnemyPick
           ? resolveAutoSlotLanes(rawBlue, heroMap, redSlots, bracket)
           : rawBlue;
         setBlueSlots(nextBlueSlots);
       } else {
-        const rawRed = redSlots.map((slot, i) =>
-          i === activeTarget.index
-            ? { ...slot, heroId, laneAuto: isEnemyPick ? true : false }
-            : slot
-        );
+        const rawRed = applyPickWithPreferredLane(redSlots);
         nextRedSlots = isEnemyPick
           ? resolveAutoSlotLanes(rawRed, heroMap, blueSlots, bracket)
           : rawRed;
@@ -1015,6 +1037,65 @@ export function App() {
       setSoloTarget(findNextSoloTarget(mySide, myPickOrder, blueSlots, redSlots));
     }
   };
+
+  const handleRunAiDraftPrediction = async () => {
+    if (heroes.length === 0) return;
+    setAiDraftLoading(true);
+    setAiDraftNotice(null);
+    try {
+      const res = await generateAiLiveDraftPrediction({
+        userSide: mySide,
+        sequenceMode,
+        banMode,
+        activeTarget,
+        activeLane,
+        blueSlots,
+        redSlots,
+        blueBans,
+        redBans,
+        heroes,
+        bracket,
+        analysis,
+        recommendations,
+        smartBans: smartBanResult.bans,
+        teamRoster,
+      });
+      setAiDraftPrediction(res.data);
+      setAiDraftNotice(res.notice ?? null);
+      setAiDraftStale(false);
+    } finally {
+      setAiDraftLoading(false);
+    }
+  };
+
+  // Optional Auto-AI Refresh whenever user enables `Auto-AI` and it becomes YOUR turn in 5v5 Arena!
+  const draftStateFingerprint = useMemo(
+    () =>
+      [
+        mySide,
+        sequenceMode,
+        banMode,
+        desiredComp,
+        activeTarget?.type ?? 'none',
+        activeTarget?.side ?? 'none',
+        activeTarget?.index ?? -1,
+        blueSlots.map((s) => `${s.lane}:${s.heroId ?? ''}`).join(','),
+        redSlots.map((s) => `${s.lane}:${s.heroId ?? ''}`).join(','),
+        blueBans.join(','),
+        redBans.join(','),
+      ].join('|'),
+    [mySide, sequenceMode, banMode, desiredComp, activeTarget, blueSlots, redSlots, blueBans, redBans]
+  );
+
+  useEffect(() => {
+    if (!autoAiDraft || appMode !== 'arena' || arenaSubTab !== 'draft') return;
+    if (!activeTarget || activeTarget.side !== mySide || heroes.length === 0) return;
+    const timer = window.setTimeout(() => {
+      void handleRunAiDraftPrediction();
+    }, 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAiDraft, appMode, arenaSubTab, draftStateFingerprint]);
 
   const handleGenerateDeepCoach = async () => {
     if (heroes.length === 0) return;
@@ -1606,11 +1687,12 @@ export function App() {
                   </div>
                 </div>
 
-                {/* Searchable, Role-Filterable Hero Pool + Top 5 Smart Picks */}
+                {/* Searchable, Role-Filterable Hero Pool + Live Recommended Lane + AI My-Draft Predictor */}
                 <div className={mobileTab === 'pool' ? 'block' : 'hidden lg:block'}>
                   <HeroPool
                     heroes={heroes}
                     bracket={bracket}
+                    userSide={mySide}
                     activeTarget={activeTarget}
                     activeLane={activeLane}
                     pickedHeroIds={pickedHeroIds}
@@ -1619,6 +1701,16 @@ export function App() {
                     banRecommendations={banRecommendations}
                     smartBans={smartBanResult.bans}
                     blueFirstPickTip={smartBanResult.blueFirstPickTip}
+                    laneTimingPlan={analysis.proFramework?.laneTimingPlan ?? []}
+                    onSelectRecommendedLane={handleChooseRecommendedLane}
+                    aiDraftPrediction={aiDraftPrediction}
+                    aiDraftLoading={aiDraftLoading}
+                    aiDraftNotice={aiDraftNotice}
+                    aiDraftStale={aiDraftStale}
+                    autoAiDraft={autoAiDraft}
+                    onToggleAutoAiDraft={() => setAutoAiDraft((v) => !v)}
+                    onRunAiDraftPrediction={handleRunAiDraftPrediction}
+                    onCloseAiDraftPrediction={() => setAiDraftPrediction(null)}
                     disableSpeedDraft={profileModalOpen || aiModalOpen || teamRosterModalOpen}
                     onSelectHero={handleSelectHero}
                   />
