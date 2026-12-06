@@ -589,6 +589,21 @@ export function App() {
     invalidateDeepCoach();
   };
 
+  const handleAutoSolveAllyLanes = () => {
+    const targetSlots = mySide === 'blue' ? blueSlots : redSlots;
+    const oppSlots = mySide === 'blue' ? redSlots : blueSlots;
+    const myIdx = myPickOrder - 1;
+    // Auto-solve all teammate lanes while keeping YOUR chosen lane strictly locked (unless Flex ALL)
+    const marked = targetSlots.map((s, i) => ({
+      ...s,
+      laneAuto: i === myIdx && myLane !== 'ALL' ? false : true,
+    }));
+    const resolved = resolveAutoSlotLanes(marked, heroMap, oppSlots, bracket);
+    if (mySide === 'blue') setBlueSlots(resolved);
+    else setRedSlots(resolved);
+    invalidateDeepCoach();
+  };
+
   const handleSelectHero = (heroId: string, preferredLane?: Lane) => {
     if (!activeTarget) return;
     if (pickedHeroIds.has(heroId) || bannedHeroIds.has(heroId)) return;
@@ -735,20 +750,27 @@ export function App() {
     } else {
       const pickedHero = heroMap.get(heroId);
       const isEnemyAssign = target.side !== mySide;
+      const myIdx = myPickOrder - 1;
       const applySlot = (prev: DraftSlot[], oppSlots: DraftSlot[]) => {
-        const updated = prev.map((slot, i) =>
-          i === target.index
-            ? {
-                ...slot,
-                heroId,
-                laneAuto: isEnemyAssign ? slot.laneAuto !== false : slot.laneAuto,
-              }
-            : slot
-        );
-        // Auto-resolve unknown enemy lanes live via 120-permutation situational solver!
-        if (isEnemyAssign) {
-          return resolveAutoSlotLanes(updated, heroMap, oppSlots, bracket);
-        }
+        let updated = prev.map((slot, i) => {
+          if (i === target.index) {
+            return {
+              ...slot,
+              heroId,
+              // Both Enemy slots AND Solo-Q Teammates default to AUTO lane prediction unless manually locked!
+              // Player's own slot locks its lane cleanly so YOUR lane is never moved.
+              laneAuto: isReplacingOwnSlot
+                ? false
+                : slot.laneAuto !== false,
+            };
+          }
+          // Anchor player's own slot lane when myLane is explicitly chosen so teammate auto-solve works around YOU
+          if (!isEnemyAssign && i === myIdx && myLane !== 'ALL') {
+            return { ...slot, laneAuto: false };
+          }
+          return slot;
+        });
+
         // If assigning player's own pick and myLane is ALL (Flex), sync slot lane to hero primary lane
         if (isReplacingOwnSlot && myLane === 'ALL' && pickedHero) {
           const desiredLane = pickedHero.lanes[0];
@@ -756,13 +778,15 @@ export function App() {
           const swapIdx = updated.findIndex(
             (s, i) => i !== target.index && s.lane === desiredLane
           );
-          return updated.map((slot, i) => {
-            if (i === target.index) return { ...slot, lane: desiredLane };
+          updated = updated.map((slot, i) => {
+            if (i === target.index) return { ...slot, lane: desiredLane, laneAuto: false };
             if (i === swapIdx) return { ...slot, lane: oldLane };
             return slot;
           });
         }
-        return updated;
+
+        // Auto-resolve unknown enemy OR Solo-Q teammate lanes live via 120-permutation situational solver!
+        return resolveAutoSlotLanes(updated, heroMap, oppSlots, bracket);
       };
 
       if (target.side === 'blue') {
@@ -803,6 +827,7 @@ export function App() {
     const allySideTarget: TeamSide = mySide;
 
     let enemyTouched = false;
+    let allySoloTouched = false;
     let lastArenaTarget = activeTarget;
     let lastSoloTarget = soloTarget;
 
@@ -914,8 +939,13 @@ export function App() {
           (s, i) => !s.heroId && !(appMode === 'soloq' && i === myPickOrder - 1)
         );
         if (openIdx !== -1) {
-          arr[openIdx] = { ...arr[openIdx], heroId, laneAuto: false };
+          arr[openIdx] = {
+            ...arr[openIdx],
+            heroId,
+            laneAuto: appMode === 'soloq' ? arr[openIdx].laneAuto !== false : false,
+          };
           used.add(heroId);
+          if (appMode === 'soloq') allySoloTouched = true;
         }
       } else if (action === 'auto') {
         if (appMode === 'soloq') {
@@ -938,20 +968,22 @@ export function App() {
             lastSoloTarget = nextBan ?? findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots);
           } else {
             const isEnemyStep = step.side !== mySide;
+            const isOwnStep = step.side === mySide && step.index === myPickOrder - 1;
             if (step.side === 'blue') {
               bSlots[step.index] = {
                 ...bSlots[step.index],
                 heroId,
-                laneAuto: isEnemyStep ? true : false,
+                laneAuto: isOwnStep ? false : bSlots[step.index].laneAuto !== false,
               };
             } else {
               rSlots[step.index] = {
                 ...rSlots[step.index],
                 heroId,
-                laneAuto: isEnemyStep ? true : false,
+                laneAuto: isOwnStep ? false : rSlots[step.index].laneAuto !== false,
               };
             }
             if (isEnemyStep) enemyTouched = true;
+            else allySoloTouched = true;
             used.add(heroId);
             lastSoloTarget = findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots);
           }
@@ -999,6 +1031,16 @@ export function App() {
       if (enemySide === 'blue') {
         bSlots = resolveAutoSlotLanes(bSlots, heroMap, rSlots, bracket);
       } else {
+        rSlots = resolveAutoSlotLanes(rSlots, heroMap, bSlots, bracket);
+      }
+    }
+    if (allySoloTouched && appMode === 'soloq') {
+      const myIdx = myPickOrder - 1;
+      if (allySideTarget === 'blue') {
+        if (myLane !== 'ALL' && bSlots[myIdx]) bSlots[myIdx] = { ...bSlots[myIdx], laneAuto: false };
+        bSlots = resolveAutoSlotLanes(bSlots, heroMap, rSlots, bracket);
+      } else {
+        if (myLane !== 'ALL' && rSlots[myIdx]) rSlots[myIdx] = { ...rSlots[myIdx], laneAuto: false };
         rSlots = resolveAutoSlotLanes(rSlots, heroMap, bSlots, bracket);
       }
     }
@@ -1709,6 +1751,7 @@ export function App() {
                 onClearPick={handleClearPick}
                 onClearBan={handleClearBan}
                 onChangeSlotLane={handleChangeSlotLane}
+                onAutoSolveAllyLanes={handleAutoSolveAllyLanes}
                 onAutoSolveEnemyLanes={handleAutoSolveEnemyLanes}
                 onQuickCommit={handleQuickCommit}
                 canUndo={draftHistory.length > 0}
