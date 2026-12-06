@@ -247,6 +247,7 @@ export function App() {
       blueBans: (string | null)[];
       redBans: (string | null)[];
       activeTarget: ActiveTarget;
+      soloTarget: ActiveTarget;
     }[]
   >([]);
 
@@ -259,6 +260,7 @@ export function App() {
         blueBans: [...blueBans],
         redBans: [...redBans],
         activeTarget: activeTarget ? { ...activeTarget } : null,
+        soloTarget: soloTarget ? { ...soloTarget } : null,
       },
     ]);
   };
@@ -273,6 +275,7 @@ export function App() {
     setBlueBans(last.blueBans);
     setRedBans(last.redBans);
     setActiveTarget(last.activeTarget);
+    setSoloTarget(last.soloTarget);
     setManualLaneOverrideTurnKey(null);
     setDeepCoach(null);
     setDeepCoachNotice(null);
@@ -796,27 +799,94 @@ export function App() {
     const rBans = [...redBans];
     const used = new Set<string>([...pickedHeroIds, ...bannedHeroIds]);
 
-    const enemySide: TeamSide = appMode === 'soloq' ? (mySide === 'blue' ? 'red' : 'blue') : 'red';
-    const allySideTarget: TeamSide = appMode === 'soloq' ? mySide : 'blue';
+    const enemySide: TeamSide = mySide === 'blue' ? 'red' : 'blue';
+    const allySideTarget: TeamSide = mySide;
 
     let enemyTouched = false;
     let lastArenaTarget = activeTarget;
+    let lastSoloTarget = soloTarget;
+
+    const advanceArenaStep = (
+      fromStep: ActiveTarget,
+      curBBans: (string | null)[],
+      curRBans: (string | null)[],
+      curBSlots: DraftSlot[],
+      curRSlots: DraftSlot[]
+    ): ActiveTarget => {
+      const curIdx = fromStep
+        ? draftSequence.findIndex(
+            (st) =>
+              st.type === fromStep.type &&
+              st.side === fromStep.side &&
+              st.index === fromStep.index
+          )
+        : -1;
+      if (curIdx !== -1) {
+        for (let i = curIdx + 1; i < draftSequence.length; i++) {
+          if (!isStepFilled(draftSequence[i], curBBans, curRBans, curBSlots, curRSlots)) {
+            const nxt = draftSequence[i];
+            return { type: nxt.type, side: nxt.side, index: nxt.index };
+          }
+        }
+      }
+      const firstOpen = draftSequence.find(
+        (st) => !isStepFilled(st, curBBans, curRBans, curBSlots, curRSlots)
+      );
+      return firstOpen
+        ? { type: firstOpen.type, side: firstOpen.side, index: firstOpen.index }
+        : null;
+    };
 
     for (const heroId of heroIds) {
       if (used.has(heroId) && action !== 'me') continue;
 
       if (action === 'ban') {
-        const primaryBans = allySideTarget === 'blue' ? bBans : rBans;
-        const secondaryBans = allySideTarget === 'blue' ? rBans : bBans;
-        const idx1 = primaryBans.slice(0, activeBanCountPerSide).findIndex((b) => !b);
-        if (idx1 !== -1) {
-          primaryBans[idx1] = heroId;
-          used.add(heroId);
-        } else {
-          const idx2 = secondaryBans.slice(0, activeBanCountPerSide).findIndex((b) => !b);
-          if (idx2 !== -1) {
-            secondaryBans[idx2] = heroId;
+        if (appMode === 'arena') {
+          // Follow exact Custom / Tournament ban order (B1->R1->B2->R2... or R4->B4->R5->B5 in P2!)
+          const banSteps = draftSequence.filter((st) => st.type === 'ban');
+          const curBanIdx =
+            lastArenaTarget?.type === 'ban'
+              ? banSteps.findIndex(
+                  (st) => st.side === lastArenaTarget!.side && st.index === lastArenaTarget!.index
+                )
+              : -1;
+          let chosenBan = null;
+          if (curBanIdx !== -1) {
+            for (let i = curBanIdx; i < banSteps.length; i++) {
+              if (!isStepFilled(banSteps[i], bBans, rBans, bSlots, rSlots)) {
+                chosenBan = banSteps[i];
+                break;
+              }
+            }
+          }
+          if (!chosenBan) {
+            chosenBan = banSteps.find((st) => !isStepFilled(st, bBans, rBans, bSlots, rSlots)) ?? null;
+          }
+          if (chosenBan) {
+            if (chosenBan.side === 'blue') bBans[chosenBan.index] = heroId;
+            else rBans[chosenBan.index] = heroId;
             used.add(heroId);
+            lastArenaTarget = advanceArenaStep(
+              { type: chosenBan.type, side: chosenBan.side, index: chosenBan.index },
+              bBans,
+              rBans,
+              bSlots,
+              rSlots
+            );
+          }
+        } else {
+          // Solo-Q 10-Ban blind simultaneous: alternate Blue/Red ban slots cleanly
+          let placed = false;
+          for (let i = 0; i < activeBanCountPerSide && !placed; i++) {
+            if (!bBans[i]) {
+              bBans[i] = heroId;
+              used.add(heroId);
+              placed = true;
+            } else if (!rBans[i]) {
+              rBans[i] = heroId;
+              used.add(heroId);
+              placed = true;
+            }
           }
         }
       } else if (action === 'me') {
@@ -833,7 +903,7 @@ export function App() {
           arr[openIdx] = {
             ...arr[openIdx],
             heroId,
-            laneAuto: arr[openIdx].laneAuto !== false,
+            laneAuto: true,
           };
           used.add(heroId);
           enemyTouched = true;
@@ -844,57 +914,84 @@ export function App() {
           (s, i) => !s.heroId && !(appMode === 'soloq' && i === myPickOrder - 1)
         );
         if (openIdx !== -1) {
-          arr[openIdx] = { ...arr[openIdx], heroId };
+          arr[openIdx] = { ...arr[openIdx], heroId, laneAuto: false };
           used.add(heroId);
         }
       } else if (action === 'auto') {
-        // 5v5 Arena Active-Turn chronological sequential fill (respects Tournament P2 Bans + enemy AI lanes!)
-        const step =
-          lastArenaTarget &&
-          !isStepFilled(lastArenaTarget, bBans, rBans, bSlots, rSlots)
-            ? lastArenaTarget
-            : draftSequence.find((st) => !isStepFilled(st, bBans, rBans, bSlots, rSlots));
-        if (!step) continue;
-        if (step.type === 'ban') {
-          if (step.side === 'blue') bBans[step.index] = heroId;
-          else rBans[step.index] = heroId;
-        } else {
-          const isEnemyStep = step.side !== mySide;
-          if (step.side === 'blue') {
-            bSlots[step.index] = {
-              ...bSlots[step.index],
-              heroId,
-              laneAuto: isEnemyStep ? true : false,
-            };
-          } else {
-            rSlots[step.index] = {
-              ...rSlots[step.index],
-              heroId,
-              laneAuto: isEnemyStep ? true : false,
-            };
-          }
-          if (isEnemyStep) enemyTouched = true;
-        }
-        used.add(heroId);
-        const curIdx = draftSequence.findIndex(
-          (st) => st.type === step.type && st.side === step.side && st.index === step.index
-        );
-        let nxt = null;
-        if (curIdx !== -1) {
-          for (let i = curIdx + 1; i < draftSequence.length; i++) {
-            if (!isStepFilled(draftSequence[i], bBans, rBans, bSlots, rSlots)) {
-              nxt = draftSequence[i];
-              break;
+        if (appMode === 'soloq') {
+          // Solo-Q exact sequence fill (respects clicked ban slot OR 1-2-2-2-2-1 Snake Pick order!)
+          const step =
+            lastSoloTarget && !isStepFilled(lastSoloTarget, bBans, rBans, bSlots, rSlots)
+              ? lastSoloTarget
+              : findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots);
+          if (!step) continue;
+          if (step.type === 'ban') {
+            if (step.side === 'blue') bBans[step.index] = heroId;
+            else rBans[step.index] = heroId;
+            used.add(heroId);
+            // Advance through remaining ban slots cleanly if user clicked a ban slot, else move to Snake Picks
+            let nextBan: ActiveTarget = null;
+            for (let i = 0; i < activeBanCountPerSide && !nextBan; i++) {
+              if (!bBans[i]) nextBan = { type: 'ban', side: 'blue', index: i };
+              else if (!rBans[i]) nextBan = { type: 'ban', side: 'red', index: i };
             }
+            lastSoloTarget = nextBan ?? findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots);
+          } else {
+            const isEnemyStep = step.side !== mySide;
+            if (step.side === 'blue') {
+              bSlots[step.index] = {
+                ...bSlots[step.index],
+                heroId,
+                laneAuto: isEnemyStep ? true : false,
+              };
+            } else {
+              rSlots[step.index] = {
+                ...rSlots[step.index],
+                heroId,
+                laneAuto: isEnemyStep ? true : false,
+              };
+            }
+            if (isEnemyStep) enemyTouched = true;
+            used.add(heroId);
+            lastSoloTarget = findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots);
           }
+        } else {
+          // 5v5 Arena Active-Turn chronological sequential fill (respects Tournament P2 Bans + enemy AI lanes!)
+          const step =
+            lastArenaTarget &&
+            !isStepFilled(lastArenaTarget, bBans, rBans, bSlots, rSlots)
+              ? lastArenaTarget
+              : draftSequence.find((st) => !isStepFilled(st, bBans, rBans, bSlots, rSlots));
+          if (!step) continue;
+          if (step.type === 'ban') {
+            if (step.side === 'blue') bBans[step.index] = heroId;
+            else rBans[step.index] = heroId;
+          } else {
+            const isEnemyStep = step.side !== mySide;
+            if (step.side === 'blue') {
+              bSlots[step.index] = {
+                ...bSlots[step.index],
+                heroId,
+                laneAuto: isEnemyStep ? true : false,
+              };
+            } else {
+              rSlots[step.index] = {
+                ...rSlots[step.index],
+                heroId,
+                laneAuto: isEnemyStep ? true : false,
+              };
+            }
+            if (isEnemyStep) enemyTouched = true;
+          }
+          used.add(heroId);
+          lastArenaTarget = advanceArenaStep(
+            { type: step.type, side: step.side, index: step.index },
+            bBans,
+            rBans,
+            bSlots,
+            rSlots
+          );
         }
-        if (!nxt) {
-          nxt =
-            draftSequence.find((st) => !isStepFilled(st, bBans, rBans, bSlots, rSlots)) ?? null;
-        }
-        lastArenaTarget = nxt
-          ? { type: nxt.type, side: nxt.side, index: nxt.index }
-          : null;
       }
     }
 
@@ -910,11 +1007,19 @@ export function App() {
     setRedSlots(rSlots);
     setBlueBans(bBans);
     setRedBans(rBans);
-    if (appMode === 'arena' && action === 'auto') {
-      setActiveTarget(lastArenaTarget);
+    if (appMode === 'arena') {
+      const syncedTarget =
+        lastArenaTarget && !isStepFilled(lastArenaTarget, bBans, rBans, bSlots, rSlots)
+          ? lastArenaTarget
+          : advanceArenaStep(lastArenaTarget, bBans, rBans, bSlots, rSlots);
+      setActiveTarget(syncedTarget);
     }
     if (appMode === 'soloq') {
-      setSoloTarget(findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots));
+      setSoloTarget(
+        action === 'auto'
+          ? lastSoloTarget
+          : findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots)
+      );
     }
     setActivePresetLabel(null);
     invalidateDeepCoach();
@@ -1774,9 +1879,31 @@ export function App() {
 
             {arenaSubTab === 'draft' ? (
               <>
-                {/* Blazing-Fast On-Site Draft Omnibox (Batch Shorthand + 1-Tap Patch 2.2.23 Hot Meta + Undo) */}
+                {/* Blazing-Fast On-Site Draft Omnibox (Strictly Synced to Custom / Tournament Sequence + Undo) */}
                 <QuickDraftOmnibox
                   mode="arena"
+                  mySide={mySide}
+                  sequenceTag={
+                    sequenceMode === 'tournament'
+                      ? `Tournament Lobby (${banMode}B 2-Phase)`
+                      : `Custom Lobby (${banMode}B Snake)`
+                  }
+                  activeStepLabel={
+                    activeTarget
+                      ? `${activeTarget.side === mySide ? 'YOUR' : 'ENEMY'} ${activeTarget.side.toUpperCase()} ${
+                          activeTarget.type === 'ban'
+                            ? `BAN #${activeTarget.index + 1}`
+                            : `PICK #${activeTarget.index + 1}${activeLane ? ` (${activeLane})` : ''}`
+                        }`
+                      : 'Draft Complete'
+                  }
+                  activeStepShort={
+                    activeTarget
+                      ? `${activeTarget.side === 'blue' ? 'B' : 'R'}-${activeTarget.type === 'ban' ? 'B' : 'S'}${activeTarget.index + 1}`
+                      : null
+                  }
+                  activeStepType={activeTarget?.type ?? null}
+                  activeStepIsYours={Boolean(activeTarget && activeTarget.side === mySide)}
                   heroes={heroes}
                   bracket={bracket}
                   unavailableIds={new Set([...pickedHeroIds, ...bannedHeroIds])}

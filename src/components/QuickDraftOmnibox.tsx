@@ -20,6 +20,11 @@ import { HeroAvatar } from './HeroAvatar';
 interface QuickDraftOmniboxProps {
   mode: 'soloq' | 'arena';
   mySide?: TeamSide;
+  activeStepLabel?: string | null;
+  activeStepShort?: string | null;
+  activeStepType?: 'ban' | 'pick' | null;
+  activeStepIsYours?: boolean;
+  sequenceTag?: string | null;
   heroes: Hero[];
   bracket: RankBracket;
   unavailableIds: Set<string>;
@@ -31,6 +36,11 @@ interface QuickDraftOmniboxProps {
 export const QuickDraftOmnibox: React.FC<QuickDraftOmniboxProps> = ({
   mode,
   mySide = 'blue',
+  activeStepLabel = null,
+  activeStepShort = null,
+  activeStepType = null,
+  activeStepIsYours = false,
+  sequenceTag = null,
   heroes,
   bracket,
   unavailableIds,
@@ -39,9 +49,7 @@ export const QuickDraftOmnibox: React.FC<QuickDraftOmniboxProps> = ({
   onQuickCommit,
 }) => {
   const [input, setInput] = useState('');
-  const [selectedAction, setSelectedAction] = useState<QuickInputAction>(
-    mode === 'soloq' ? 'enemy' : 'auto'
-  );
+  const [selectedAction, setSelectedAction] = useState<QuickInputAction>('auto');
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -84,21 +92,21 @@ export const QuickDraftOmnibox: React.FC<QuickDraftOmniboxProps> = ({
     if (list.length === 0) return;
     onQuickCommit(action, list.map((h) => h.id));
     setInput('');
+    const enemySideLabel = mySide === 'blue' ? 'Red' : 'Blue';
+    const allySideLabel = mySide === 'blue' ? 'Blue' : 'Red';
     const actionName =
-      action === 'enemy'
-        ? mode === 'soloq'
-          ? 'Enemy (Auto-Lane)'
-          : 'Red Pick'
-        : action === 'ally'
-          ? mode === 'soloq'
-            ? 'Ally Pick'
-            : 'Blue Pick'
-          : action === 'ban'
-            ? 'Ban'
-            : action === 'me'
-              ? 'My Pick'
-              : 'Active Slot';
-    showFlash(`Added ${list.map((h) => h.name).join(', ')} → ${actionName}`);
+      action === 'auto'
+        ? activeStepShort
+          ? `Sequence ${activeStepShort}`
+          : 'Active Turn'
+        : action === 'enemy'
+          ? `Enemy ${enemySideLabel} (Auto-Lane)`
+          : action === 'ally'
+            ? `Your ${allySideLabel} Pick`
+            : action === 'ban'
+              ? 'Ban (In Sequence)'
+              : 'My Pick';
+    showFlash(`✓ ${list.map((h) => h.name).join(', ')} → ${actionName}`);
     inputRef.current?.focus();
   };
 
@@ -111,6 +119,9 @@ export const QuickDraftOmnibox: React.FC<QuickDraftOmniboxProps> = ({
     }
   };
 
+  const allySideName = mySide === 'blue' ? 'Blue' : 'Red';
+  const enemySideName = mySide === 'blue' ? 'Red' : 'Blue';
+
   const actionButtons: {
     id: QuickInputAction;
     label: string;
@@ -121,15 +132,22 @@ export const QuickDraftOmnibox: React.FC<QuickDraftOmniboxProps> = ({
     mode === 'soloq'
       ? [
           {
+            id: 'auto',
+            label: activeStepShort ? `In Sequence (${activeStepShort})` : 'In Sequence',
+            shortHint: 'Enter',
+            activeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/65',
+            icon: Zap,
+          },
+          {
             id: 'enemy',
-            label: 'Enemy (Auto-Lane)',
+            label: `Enemy ${enemySideName}`,
             shortHint: 'e ...',
             activeClass: 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/65',
             icon: Swords,
           },
           {
             id: 'ally',
-            label: 'Ally Pick',
+            label: `Ally ${allySideName}`,
             shortHint: 'a ...',
             activeClass: 'bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF]/65',
             icon: Users,
@@ -152,21 +170,21 @@ export const QuickDraftOmnibox: React.FC<QuickDraftOmniboxProps> = ({
       : [
           {
             id: 'auto',
-            label: 'Active Turn',
+            label: activeStepShort ? `In Sequence (${activeStepShort})` : 'In Sequence',
             shortHint: 'Enter',
             activeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/65',
             icon: Zap,
           },
           {
             id: 'ally',
-            label: 'Blue Pick',
+            label: `Your ${allySideName} Pick`,
             shortHint: 'a ...',
             activeClass: 'bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF]/65',
             icon: Users,
           },
           {
             id: 'enemy',
-            label: 'Red Pick',
+            label: `Enemy ${enemySideName} Pick`,
             shortHint: 'e ...',
             activeClass: 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/65',
             icon: Swords,
@@ -186,15 +204,33 @@ export const QuickDraftOmnibox: React.FC<QuickDraftOmniboxProps> = ({
       aria-label="Fast On-Site Draft Quick Input"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40 text-[10px] font-mono-num font-bold uppercase tracking-wider">
             <Zap className="w-3 h-3 fill-current" />
             ON-SITE SPEED INPUT
           </span>
-          <span className="text-[11px] text-slate-300 hidden sm:inline">
-            {mode === 'soloq'
-              ? `Type shorthand or batch ("e hirara mino", "b atlas freya") — Enemy lanes auto-predict live!`
-              : `Batch-input heroes fast ("a lukas zhuxin", "e hirara mino", "b atlas") or tap hot-meta chips below.`}
+          {sequenceTag && (
+            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-mono-num font-bold text-slate-300">
+              {sequenceTag}
+            </span>
+          )}
+          {activeStepLabel && (
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono-num font-extrabold uppercase border ${
+                activeStepType === 'ban'
+                  ? activeStepIsYours
+                    ? 'bg-amber-500/20 border-amber-400/55 text-amber-200'
+                    : 'bg-[#FF2A5F]/18 border-[#FF2A5F]/50 text-rose-200'
+                  : activeStepIsYours
+                    ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200'
+                    : 'bg-[#FF2A5F]/18 border-[#FF2A5F]/50 text-rose-200'
+              }`}
+            >
+              NOW → {activeStepLabel}
+            </span>
+          )}
+          <span className="text-[11px] text-slate-400 hidden xl:inline">
+            Type hero(es) + Enter to lock in exact sequence, or prefix `b `, `e `, `a `.
           </span>
         </div>
 

@@ -744,10 +744,27 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         </div>
       </section>
 
-      {/* Blazing-Fast On-Site Draft Omnibox (Shorthand, Batch Input, 1-Tap Hot Meta & Auto-Lane!) */}
+      {/* Blazing-Fast On-Site Draft Omnibox (Synced to Solo-Q 10-Ban Blind → 1-2-2-2-2-1 Snake Sequence!) */}
       <QuickDraftOmnibox
         mode="soloq"
         mySide={mySide}
+        sequenceTag={`Solo-Q Ranked (${banMode}B Blind → 1-2-2-2-2-1 Snake)`}
+        activeStepLabel={
+          soloTarget
+            ? `${soloTarget.side === mySide ? (soloTarget.type === 'pick' && soloTarget.index === myPickOrder - 1 ? 'YOUR SLOT' : 'ALLY') : 'ENEMY'} ${soloTarget.side.toUpperCase()} ${
+                soloTarget.type === 'ban'
+                  ? `BAN #${soloTarget.index + 1}`
+                  : `S${soloTarget.index + 1} (Turn ${getGlobalTurn(soloTarget.side, (soloTarget.index + 1) as PickOrder)}/10)`
+              }`
+            : null
+        }
+        activeStepShort={
+          soloTarget
+            ? `${soloTarget.side === 'blue' ? 'B' : 'R'}-${soloTarget.type === 'ban' ? 'B' : 'S'}${soloTarget.index + 1}`
+            : null
+        }
+        activeStepType={soloTarget?.type ?? null}
+        activeStepIsYours={Boolean(soloTarget && soloTarget.side === mySide)}
         heroes={heroes}
         bracket={bracket}
         unavailableIds={unavailableHeroIds}
