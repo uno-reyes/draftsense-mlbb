@@ -280,11 +280,22 @@ const PEN_SHRED_ITEMS = new Set([
   'Wishing Lantern',
   'Demon Hunter Sword',
 ]);
-const MAGIC_DEF_ITEMS = new Set(["Athena's Shield", 'Radiant Armor', 'Silence Robe']);
+const MAGIC_DEF_ITEMS = new Set([
+  "Athena's Shield",
+  'Radiant Armor',
+  'Silence Robe',
+  'Dominance Ice',
+  'Thunder Belt',
+  'Rose Gold Meteor',
+]);
 const PHYS_DEF_ITEMS = new Set([
+  'Chastise Pauldron',
   'Antique Cuirass',
   'Blade Armor',
   'Dominance Ice',
+  'Thunder Belt',
+  'Cursed Helmet',
+  'Guardian Helmet',
   'Dreadnaught Armor',
   'Black Ice Shield',
   'Steel Legplates',

@@ -4,6 +4,17 @@
   "version": "1.0.0",
   "type": "module",
   "description": "DraftSense MLBB — Mobile Legends: Bang Bang Meta Draft Simulator, Predictive Win-Rate Calculator & Tactical Coach",
+  "author": "Reyes, Uno C. <https://github.com/uno-reyes>",
+  "contributors": [
+    {
+      "name": "Reyes, Uno C.",
+      "url": "https://github.com/uno-reyes"
+    },
+    {
+      "name": "Aron James Lusares",
+      "url": "https://github.com/Sky-1Disciple1"
+    }
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

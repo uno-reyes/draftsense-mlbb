@@ -58,6 +58,7 @@ interface SoloQueueAssistantProps {
   heroMap: Map<string, Hero>;
   bracket: RankBracket;
   banMode: BanMode;
+  onBanModeChange?: (m: BanMode) => void;
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
   blueBans: (string | null)[];
@@ -101,6 +102,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   heroMap,
   bracket,
   banMode,
+  onBanModeChange,
   blueSlots,
   redSlots,
   blueBans,
@@ -521,7 +523,31 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onBanModeChange && (
+              <div
+                className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
+                role="group"
+                aria-label="Solo-Q Ban Format"
+              >
+                {([6, 10] as BanMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onBanModeChange(mode)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10.5px] font-mono-num font-bold transition-colors cursor-pointer ${
+                      banMode === mode
+                        ? 'bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/45'
+                        : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                    title={mode === 6 ? '6 Bans (3 per side)' : '10 Bans (5 per side — Mythic+)'}
+                  >
+                    <Shield className="w-3 h-3" />
+                    {mode}B
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               onClick={onSimulateLobby}

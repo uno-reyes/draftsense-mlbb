@@ -162,7 +162,7 @@ export function App() {
   const [appMode, setAppMode] = useState<AppMode>('arena');
   const [bracket, setBracket] = useState<RankBracket>('mythical_glory');
   const [banMode, setBanMode] = useState<BanMode>(10);
-  const [sequenceMode, setSequenceMode] = useState<DraftSequenceMode>('ranked');
+  const [sequenceMode, setSequenceMode] = useState<DraftSequenceMode>('custom');
   const [blueBans, setBlueBans] = useState<(string | null)[]>(createInitialBans);
   const [redBans, setRedBans] = useState<(string | null)[]>(createInitialBans);
   const [blueSlots, setBlueSlots] = useState<DraftSlot[]>(createInitialSlots);
@@ -186,9 +186,10 @@ export function App() {
     index: 0,
   });
 
-  // Mobile tab navigation & Desktop 5v5 Arena 3-Tab Logical Workspace
+  // Mobile tab navigation & Desktop Logical Sub-Tab Workspaces
   const [mobileTab, setMobileTab] = useState<MobileTab>('draft');
   const [arenaSubTab, setArenaSubTab] = useState<'draft' | 'comp_studio' | 'coach'>('draft');
+  const [soloSubTab, setSoloSubTab] = useState<'lobby' | 'analytics'>('lobby');
 
   // Deep AI Coach, Personal Hero Pool & 5-Player Tournament Team Sheet state
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -1180,8 +1181,6 @@ export function App() {
           setBracket(b);
           invalidateDeepCoach();
         }}
-        banMode={banMode}
-        onBanModeChange={handleBanModeChange}
         onQuickFill={handleQuickFill}
         onSwapSides={handleSwapSides}
         onReset={handleReset}
@@ -1294,80 +1293,136 @@ export function App() {
           </Suspense>
         ) : appMode === 'soloq' ? (
           <>
-            <SoloQueueAssistant
-              heroes={heroes}
-              heroMap={heroMap}
-              bracket={bracket}
-              banMode={banMode}
-              blueSlots={blueSlots}
-              redSlots={redSlots}
-              blueBans={blueBans}
-              redBans={redBans}
-              analysis={analysis}
-              mySide={mySide}
-              myPickOrder={myPickOrder}
-              myLane={myLane}
-              soloTarget={soloTarget}
-              playerProfile={playerProfile}
-              onChangeMySide={(side) =>
-                handleChangeSoloConfig(side, myPickOrder, myLane)
-              }
-              onChangeMyPickOrder={(order) =>
-                handleChangeSoloConfig(mySide, order, myLane)
-              }
-              onChangeMyLane={(lane) =>
-                handleChangeSoloConfig(mySide, myPickOrder, lane)
-              }
-              onQuickSetRedLastPick={() =>
-                handleChangeSoloConfig('red', 5, myLane)
-              }
-              onSelectSoloTarget={setSoloTarget}
-              onAssignHeroToTarget={handleSoloAssignHero}
-              onClearPick={handleClearPick}
-              onClearBan={handleClearBan}
-              onChangeSlotLane={handleChangeSlotLane}
-              onAutoSolveEnemyLanes={handleAutoSolveEnemyLanes}
-              onQuickCommit={handleQuickCommit}
-              canUndo={draftHistory.length > 0}
-              onUndo={handleUndoDraft}
-              onSimulateLobby={handleSimulateSoloLobby}
-              onResetLobby={handleReset}
-            />
-
-            {/* Full Tactical & Win-Rate Analytics synced with Solo-Q Lobby */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              <div className="lg:col-span-5">
-                <CenterAnalytics
-                  analysis={analysis}
-                  report={tacticalReport}
-                  powerCurve={powerCurve}
-                />
+            {/* Solo-Q Logical 2-Tab Sub-Switcher (keeps Live Picking separate from Long Analytics/AI Reports!) */}
+            <div className="hud-panel rounded-xl px-3 py-2 border border-[#F5B700]/35 flex flex-wrap items-center justify-between gap-2.5">
+              <div
+                className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5"
+                role="tablist"
+                aria-label="Solo-Q Workspace Views"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={soloSubTab === 'lobby'}
+                  onClick={() => setSoloSubTab('lobby')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                    soloSubTab === 'lobby'
+                      ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  1. Live Solo-Q Lobby &amp; Best Picks
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={soloSubTab === 'analytics'}
+                  onClick={() => setSoloSubTab('analytics')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                    soloSubTab === 'analytics'
+                      ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  <BrainCircuit className="w-3.5 h-3.5" />
+                  <span>2. Matchup Analytics &amp; AI Coach</span>
+                </button>
               </div>
-              <div className="lg:col-span-7">
-                <TacticalReport
-                  report={tacticalReport}
-                  deepCoach={deepCoach}
-                  deepCoachLoading={deepCoachLoading}
-                  deepCoachNotice={deepCoachNotice}
-                  hasAnyPicks={hasAnyPicks}
-                  hasGeminiKey={hasGeminiKey}
-                  onGenerateDeepCoach={handleGenerateDeepCoach}
-                  onOpenAISettings={() => setAiModalOpen(true)}
-                />
+
+              <div className="flex items-center gap-2 text-[11px] font-mono-num">
+                <span className="text-[#00E5FF] font-bold">
+                  Blue {analysis.blueWinProb.toFixed(1)}%
+                </span>
+                <span className="text-slate-600">vs</span>
+                <span className="text-[#FF2A5F] font-bold">
+                  Red {analysis.redWinProb.toFixed(1)}%
+                </span>
               </div>
             </div>
+
+            {soloSubTab === 'lobby' ? (
+              <SoloQueueAssistant
+                heroes={heroes}
+                heroMap={heroMap}
+                bracket={bracket}
+                banMode={banMode}
+                onBanModeChange={handleBanModeChange}
+                blueSlots={blueSlots}
+                redSlots={redSlots}
+                blueBans={blueBans}
+                redBans={redBans}
+                analysis={analysis}
+                mySide={mySide}
+                myPickOrder={myPickOrder}
+                myLane={myLane}
+                soloTarget={soloTarget}
+                playerProfile={playerProfile}
+                onChangeMySide={(side) =>
+                  handleChangeSoloConfig(side, myPickOrder, myLane)
+                }
+                onChangeMyPickOrder={(order) =>
+                  handleChangeSoloConfig(mySide, order, myLane)
+                }
+                onChangeMyLane={(lane) =>
+                  handleChangeSoloConfig(mySide, myPickOrder, lane)
+                }
+                onQuickSetRedLastPick={() =>
+                  handleChangeSoloConfig('red', 5, myLane)
+                }
+                onSelectSoloTarget={setSoloTarget}
+                onAssignHeroToTarget={handleSoloAssignHero}
+                onClearPick={handleClearPick}
+                onClearBan={handleClearBan}
+                onChangeSlotLane={handleChangeSlotLane}
+                onAutoSolveEnemyLanes={handleAutoSolveEnemyLanes}
+                onQuickCommit={handleQuickCommit}
+                canUndo={draftHistory.length > 0}
+                onUndo={handleUndoDraft}
+                onSimulateLobby={handleSimulateSoloLobby}
+                onResetLobby={handleReset}
+              />
+            ) : (
+              /* Full Tactical & Win-Rate Analytics synced with Solo-Q Lobby */
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div className="lg:col-span-5">
+                  <CenterAnalytics
+                    analysis={analysis}
+                    report={tacticalReport}
+                    powerCurve={powerCurve}
+                  />
+                </div>
+                <div className="lg:col-span-7">
+                  <TacticalReport
+                    report={tacticalReport}
+                    deepCoach={deepCoach}
+                    deepCoachLoading={deepCoachLoading}
+                    deepCoachNotice={deepCoachNotice}
+                    hasAnyPicks={hasAnyPicks}
+                    hasGeminiKey={hasGeminiKey}
+                    onGenerateDeepCoach={handleGenerateDeepCoach}
+                    onOpenAISettings={() => setAiModalOpen(true)}
+                  />
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <>
-            {/* Interactive Ranked / Tournament Draft Sequence Banner */}
+            {/* Interactive Custom Lobby / Tournament Lobby Draft Sequence Banner */}
             <DraftPhaseBanner
               activeTarget={activeTarget}
               nextStep={nextStep}
               draftSequence={draftSequence}
+              banMode={banMode}
+              onBanModeChange={handleBanModeChange}
               sequenceMode={sequenceMode}
               onChangeSequenceMode={(mode) => {
                 setSequenceMode(mode);
-                const newSeq = getDraftSequence(banMode, mode);
+                const effectiveBanMode: BanMode = mode === 'tournament' ? 10 : banMode;
+                if (mode === 'tournament' && banMode !== 10) {
+                  setBanMode(10);
+                }
+                const newSeq = getDraftSequence(effectiveBanMode, mode);
                 const firstOpen = newSeq.find((st) => !isStepFilled(st));
                 if (firstOpen) {
                   setActiveTarget({
@@ -1575,9 +1630,6 @@ export function App() {
                 <ProDraftWarRoom
                   framework={analysis.proFramework}
                   heroes={heroes}
-                  onChangeUserSide={setMySide}
-                  teamRosterHeroCount={teamRosterHeroCount}
-                  onOpenTeamRoster={() => setTeamRosterModalOpen(true)}
                   onChangeDesiredComp={setDesiredComp}
                   onSelectRecommendedLane={(lane) => {
                     handleChooseRecommendedLane(lane);
@@ -1610,9 +1662,9 @@ export function App() {
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800/70">
             <div className="flex items-center gap-2.5">
               <img
-                src="/logo-uno.png"
-                alt="Reyes, Uno C."
-                className="w-8 h-8 rounded-lg object-cover object-top border border-[#00E5FF]/50 shrink-0"
+                src="/logo-draftsense.png"
+                alt="DraftSense MLBB Logo"
+                className="w-8 h-8 rounded-lg object-cover border border-[#00E5FF]/55 shrink-0"
               />
               <div className="text-xs leading-snug">
                 <div className="text-slate-200 font-semibold flex flex-wrap items-center gap-1.5">
@@ -1626,13 +1678,24 @@ export function App() {
                     Reyes, Uno C.
                   </a>
                   <span className="text-slate-500">·</span>
+                  <span>Contributor:</span>
+                  <a
+                    href="https://github.com/Sky-1Disciple1"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-pink-300 hover:underline"
+                    title="Aron James Lusares (@Sky-1Disciple1) on GitHub"
+                  >
+                    Aron James Lusares (@Sky-1Disciple1)
+                  </a>
+                  <span className="text-slate-500">·</span>
                   <span>Co-Engineered with</span>
                   <span className="font-bold text-[#00E5FF]">
                     Antigravity AI (Google DeepMind)
                   </span>
                 </div>
                 <div className="text-[10.5px] text-slate-400">
-                  MLBB Tactical Draft Architecture, Glory+ &amp; MPL Data Fusion, Interactive Strategy Map &amp; Solo-Q Copilot
+                  Patch 2.2.23 Tactical Draft Architecture, Glory+ &amp; MPL Data Fusion, Custom &amp; Tournament Draft Lobbies, Interactive Strategy Map &amp; Solo-Q Copilot
                 </div>
               </div>
             </div>

@@ -45,12 +45,12 @@ VITE_GEMINI_MODEL=gemini-2.5-flash
 ## Automated Meta Updater
 
 ```bash
-# Validate meta_heroes.json schema and counter references
-python scripts/update_meta.py --verify
-
-# Dry-run live telemetry fetch and tier recalculation
-python scripts/update_meta.py --dry-run
-
-# Fetch latest stats and update public/data/meta_heroes.json
-python scripts/update_meta.py
+# Fetch latest official Moonton GMS Mythical Glory+ & 4-region MPL telemetry
+npm run sync:meta
 ```
+
+## Creators & Contributors
+
+- **Reyes, Uno C.** ([@uno-reyes](https://github.com/uno-reyes)) — Creator & Lead Architect
+- **Aron James Lusares** ([@Sky-1Disciple1](https://github.com/Sky-1Disciple1)) — Contributor
+- **Antigravity AI (Google DeepMind)** — Co-Engineering Partner

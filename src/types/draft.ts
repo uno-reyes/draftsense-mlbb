@@ -18,7 +18,7 @@ export type TeamSide = 'blue' | 'red';
 
 export type BanMode = 6 | 10;
 
-export type DraftSequenceMode = 'ranked' | 'tournament';
+export type DraftSequenceMode = 'custom' | 'tournament' | 'ranked';
 
 export type AppMode = 'arena' | 'soloq' | 'builds' | 'strategy';
 

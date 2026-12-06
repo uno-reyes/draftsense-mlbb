@@ -16,7 +16,6 @@ import {
   Swords,
   Target,
   Triangle,
-  Users,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -29,7 +28,6 @@ import type {
   ProDraftFrameworkAnalysis,
   ProPickCategory,
   TeamProBlueprint,
-  TeamSide,
 } from '../types/draft';
 import {
   analyzeHeroCompContribution,
@@ -42,9 +40,6 @@ import { searchQuickHeroes } from '../utils/quickHeroParser';
 interface ProDraftWarRoomProps {
   framework: ProDraftFrameworkAnalysis;
   heroes?: Hero[];
-  onChangeUserSide?: (side: TeamSide) => void;
-  teamRosterHeroCount?: number;
-  onOpenTeamRoster?: () => void;
   onChangeDesiredComp?: (comp: DesiredCompSelection) => void;
   onSelectRecommendedLane?: (lane: Lane) => void;
 }
@@ -273,9 +268,6 @@ const TeamBlueprintCard: React.FC<{ team: TeamProBlueprint; isUserSide: boolean 
 export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
   framework,
   heroes = [],
-  onChangeUserSide,
-  teamRosterHeroCount = 0,
-  onOpenTeamRoster,
   onChangeDesiredComp,
   onSelectRecommendedLane,
 }) => {
@@ -351,53 +343,15 @@ export const ProDraftWarRoom: React.FC<ProDraftWarRoomProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {onOpenTeamRoster && (
-            <button
-              type="button"
-              onClick={onOpenTeamRoster}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer ${
-                teamRosterHeroCount > 0
-                  ? 'bg-[#F5B700]/20 text-[#F5B700] border-[#F5B700]/50 hover:bg-[#F5B700]/30'
-                  : 'bg-[#0A0E17] text-slate-300 border-slate-700 hover:text-[#F5B700]'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>
-                {teamRosterHeroCount > 0 ? `5P Team Sheet (${teamRosterHeroCount})` : 'Drop 5P Team Info'}
-              </span>
-            </button>
-          )}
-
-          {onChangeUserSide && (
-            <div
-              className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
-              role="group"
-              aria-label="War Room Side Perspective"
-            >
-              <button
-                type="button"
-                onClick={() => onChangeUserSide('blue')}
-                className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
-                  userSide === 'blue'
-                    ? 'bg-[#00E5FF]/22 text-[#00E5FF] border border-[#00E5FF]/50'
-                    : 'text-slate-400 hover:text-white border border-transparent'
-                }`}
-              >
-                You: Blue (1st Pick)
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeUserSide('red')}
-                className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
-                  userSide === 'red'
-                    ? 'bg-[#FF2A5F]/22 text-[#FF2A5F] border border-[#FF2A5F]/50'
-                    : 'text-slate-400 hover:text-white border border-transparent'
-                }`}
-              >
-                You: Red (2nd Pick)
-              </button>
-            </div>
-          )}
+          <span
+            className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono-num font-bold border ${
+              userSide === 'blue'
+                ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/45'
+                : 'bg-[#FF2A5F]/15 text-[#FF2A5F] border-[#FF2A5F]/45'
+            }`}
+          >
+            Coaching View: YOUR {userSide === 'blue' ? 'BLUE (1ST PICK)' : 'RED (2ND PICK)'}
+          </span>
 
           <span
             className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono-num font-bold border ${

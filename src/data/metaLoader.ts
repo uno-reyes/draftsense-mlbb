@@ -129,10 +129,11 @@ export const QUICK_FILL_PRESETS: QuickFillPreset[] = [
 
 export function getDraftSequence(
   banMode: BanMode,
-  sequenceMode: DraftSequenceMode = 'ranked'
+  sequenceMode: DraftSequenceMode = 'custom'
 ): DraftStep[] {
-  // 1. RANKED DRAFT SEQUENCE (Epic/Legend 6-Ban OR Mythic+ 10-Ban: All Bans upfront -> 1-2-2-2-2-1 Snake Picks)
-  if (sequenceMode === 'ranked') {
+  // 1. CUSTOM LOBBY SEQUENCE (Standard In-Game Custom Draft Pick / Ranked Style:
+  //    All Bans upfront [6B = 3+3, 10B = 5+5] -> Continuous 1-2-2-2-2-1 Snake Picks)
+  if (sequenceMode === 'custom' || sequenceMode === 'ranked') {
     const bansPerSide = banMode === 6 ? 3 : 5;
     const steps: DraftStep[] = [];
     let num = 1;
@@ -144,7 +145,7 @@ export function getDraftSequence(
         type: 'ban',
         side: 'blue',
         index: i,
-        label: `Ranked Ban · Blue B${i + 1}`,
+        label: `Custom Ban · Blue B${i + 1}`,
         shortLabel: `B-B${i + 1}`,
       });
       steps.push({
@@ -153,22 +154,22 @@ export function getDraftSequence(
         type: 'ban',
         side: 'red',
         index: i,
-        label: `Ranked Ban · Red B${i + 1}`,
+        label: `Custom Ban · Red B${i + 1}`,
         shortLabel: `R-B${i + 1}`,
       });
     }
 
     const pickOrder: { side: 'blue' | 'red'; index: number; label: string; shortLabel: string }[] = [
-      { side: 'blue', index: 0, label: 'Pick · Blue S1 (First Pick)', shortLabel: 'B-S1' },
-      { side: 'red', index: 0, label: 'Pick · Red S1', shortLabel: 'R-S1' },
-      { side: 'red', index: 1, label: 'Pick · Red S2', shortLabel: 'R-S2' },
-      { side: 'blue', index: 1, label: 'Pick · Blue S2', shortLabel: 'B-S2' },
-      { side: 'blue', index: 2, label: 'Pick · Blue S3', shortLabel: 'B-S3' },
-      { side: 'red', index: 2, label: 'Pick · Red S3', shortLabel: 'R-S3' },
-      { side: 'red', index: 3, label: 'Pick · Red S4', shortLabel: 'R-S4' },
-      { side: 'blue', index: 3, label: 'Pick · Blue S4', shortLabel: 'B-S4' },
-      { side: 'blue', index: 4, label: 'Pick · Blue S5', shortLabel: 'B-S5' },
-      { side: 'red', index: 4, label: 'Pick · Red S5 (Last Counter)', shortLabel: 'R-S5' },
+      { side: 'blue', index: 0, label: 'Custom Pick · Blue S1 (First Pick)', shortLabel: 'B-S1' },
+      { side: 'red', index: 0, label: 'Custom Pick · Red S1', shortLabel: 'R-S1' },
+      { side: 'red', index: 1, label: 'Custom Pick · Red S2', shortLabel: 'R-S2' },
+      { side: 'blue', index: 1, label: 'Custom Pick · Blue S2', shortLabel: 'B-S2' },
+      { side: 'blue', index: 2, label: 'Custom Pick · Blue S3', shortLabel: 'B-S3' },
+      { side: 'red', index: 2, label: 'Custom Pick · Red S3', shortLabel: 'R-S3' },
+      { side: 'red', index: 3, label: 'Custom Pick · Red S4', shortLabel: 'R-S4' },
+      { side: 'blue', index: 3, label: 'Custom Pick · Blue S4', shortLabel: 'B-S4' },
+      { side: 'blue', index: 4, label: 'Custom Pick · Blue S5', shortLabel: 'B-S5' },
+      { side: 'red', index: 4, label: 'Custom Pick · Red S5 (Last Counter)', shortLabel: 'R-S5' },
     ];
 
     for (const p of pickOrder) {
@@ -183,9 +184,9 @@ export function getDraftSequence(
     return steps;
   }
 
-  // 2. TOURNAMENT / CUSTOM DRAFT SEQUENCE (MPL / M-Series 2-Phase Ban-Pick!)
+  // 2. TOURNAMENT LOBBY SEQUENCE (Official MPL / M-Series 2-Phase Alternating Ban-Pick!)
   if (banMode === 6) {
-    // 6-Ban Custom Tournament (4 Phase-1 Bans -> 6 Picks -> 2 Phase-2 Bans -> 4 Picks)
+    // 6-Ban Tournament Lobby (4 Phase-1 Bans -> 6 Picks -> 2 Phase-2 Bans Red First -> 4 Picks Red First)
     return [
       { stepNumber: 1, phase: 'ban1', type: 'ban', side: 'blue', index: 0, label: 'Phase 1 · Blue Ban 1', shortLabel: 'B-B1' },
       { stepNumber: 2, phase: 'ban1', type: 'ban', side: 'red', index: 0, label: 'Phase 1 · Red Ban 1', shortLabel: 'R-B1' },
@@ -206,7 +207,7 @@ export function getDraftSequence(
     ];
   }
 
-  // Official 10-Ban MPL / M-Series Tournament Draft Order (6 Bans -> 6 Picks -> 4 Bans Red First -> 4 Picks Red First)
+  // Official 10-Ban MPL / M-Series Tournament Lobby Order (6 Bans -> 6 Picks -> 4 Bans Red First -> 4 Picks Red First)
   return [
     { stepNumber: 1, phase: 'ban1', type: 'ban', side: 'blue', index: 0, label: 'Phase 1 · Blue Ban 1', shortLabel: 'B-B1' },
     { stepNumber: 2, phase: 'ban1', type: 'ban', side: 'red', index: 0, label: 'Phase 1 · Red Ban 1', shortLabel: 'R-B1' },

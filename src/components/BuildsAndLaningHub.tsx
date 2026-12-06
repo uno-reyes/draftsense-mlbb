@@ -248,9 +248,12 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
       <section className="hud-panel rounded-xl p-4 border border-violet-500/35 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-2 py-0.5 rounded bg-violet-500/18 text-violet-200 border border-violet-400/45 text-[10px] font-mono-num font-bold uppercase tracking-wider">
                 LOADING SCREEN PREP STUDIO
+              </span>
+              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono-num font-bold">
+                PATCH 2.2.23 · CHASTISE PAULDRON · REWORKED DOMINANCE · WAR CRY / TEMPORAL REIGN
               </span>
               <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide text-white">
                 Builds, Emblems, Spells &amp; Lane Matchups

@@ -8,14 +8,13 @@ import {
   Link2,
   Map as MapIcon,
   RotateCcw,
-  Shield,
   Sparkles,
   User,
   UserCheck,
   Users,
   Zap,
 } from 'lucide-react';
-import type { AppMode, BanMode, RankBracket } from '../types/draft';
+import type { AppMode, RankBracket } from '../types/draft';
 import { BRACKET_OPTIONS, formatMetaTimestamp } from '../data/metaLoader';
 
 interface HeaderProps {
@@ -23,8 +22,6 @@ interface HeaderProps {
   onAppModeChange: (m: AppMode) => void;
   bracket: RankBracket;
   onBracketChange: (b: RankBracket) => void;
-  banMode: BanMode;
-  onBanModeChange: (m: BanMode) => void;
   onQuickFill: () => void;
   onSwapSides: () => void;
   onReset: () => void;
@@ -46,8 +43,6 @@ export const Header: React.FC<HeaderProps> = ({
   onAppModeChange,
   bracket,
   onBracketChange,
-  banMode,
-  onBanModeChange,
   onQuickFill,
   onSwapSides,
   onReset,
@@ -68,16 +63,16 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-[1600px] mx-auto px-3 sm:px-5">
         {/* ROW 1: Brand Identity | Primary 4-Stage Workflow Navigation | Account & AI Settings */}
         <div className="py-2.5 flex flex-wrap items-center justify-between gap-3">
-          {/* Left: Uno's GitHub Profile Logo + Brand */}
+          {/* Left: Custom DraftSense Esports Logo + Brand */}
           <div className="flex items-center gap-2.5 shrink-0">
             <div
-              className="relative flex items-center justify-center w-10 h-10 rounded-xl p-[1.5px] bg-gradient-to-br from-[#00E5FF] via-[#F5B700]/75 to-[#FF2A5F] shadow-[0_0_18px_rgba(0,229,255,0.28)] shrink-0"
-              title="DraftSense MLBB — Created by Reyes, Uno C. & Antigravity AI"
+              className="relative flex items-center justify-center w-10 h-10 rounded-xl p-[1.5px] bg-gradient-to-br from-[#00E5FF] via-[#F5B700]/75 to-[#FF2A5F] shadow-[0_0_18px_rgba(0,229,255,0.32)] shrink-0"
+              title="DraftSense MLBB — Created by Reyes, Uno C. · Contributor: Aron James Lusares (@Sky-1Disciple1)"
             >
               <img
-                src="/logo-uno.png"
-                alt="Reyes, Uno C. — DraftSense MLBB Logo"
-                className="w-full h-full object-cover object-top rounded-[10px] bg-[#0A0E17]"
+                src="/logo-draftsense.png"
+                alt="DraftSense MLBB Official Logo"
+                className="w-full h-full object-cover rounded-[10px] bg-[#0A0E17]"
               />
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#10B981] ring-2 ring-[#0A0E17]" />
             </div>
@@ -92,8 +87,11 @@ export const Header: React.FC<HeaderProps> = ({
                   {patchVersion}
                 </span>
               </div>
-              <div className="text-[10.5px] text-slate-400 mt-0.5 flex items-center gap-1.5">
-                <span>by <strong className="text-slate-200">Reyes, Uno C.</strong></span>
+              <div className="text-[10.5px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                <span>
+                  by <strong className="text-slate-200">Reyes, Uno C.</strong> &amp;{' '}
+                  <strong className="text-slate-200">Aron James Lusares</strong>
+                </span>
                 <span className="text-slate-600">·</span>
                 <span className="inline-flex items-center gap-1 text-emerald-400/90">
                   <Clock className="w-3 h-3" />
@@ -210,61 +208,42 @@ export const Header: React.FC<HeaderProps> = ({
         {/* ROW 2: Sleek Grouped Context Strip — Data & Format Settings (Left) | Draft Actions (Right) */}
         <div className="py-1.5 border-t border-slate-800/75 flex flex-wrap items-center justify-between gap-2">
           {/* Group A: Meta Bracket + Ban Rules (Data & Rules together!) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              className="inline-flex items-center rounded-lg bg-[#111726] p-0.5 border border-slate-800"
-              role="group"
-              aria-label="Rank Bracket Selection"
-            >
-              {BRACKET_OPTIONS.map((opt) => {
-                const active = bracket === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onBracketChange(opt.id)}
-                    title={opt.description}
-                    className={`px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#00E5FF]/18 text-[#00E5FF] border border-[#00E5FF]/45'
-                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                    }`}
-                  >
-                    <span className="hidden md:inline">{opt.label}</span>
-                    <span className="md:hidden">{opt.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              className="inline-flex items-center rounded-lg bg-[#111726] p-0.5 border border-slate-800"
-              role="group"
-              aria-label="Ban Format"
-            >
-              {([6, 10] as BanMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => onBanModeChange(mode)}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-mono-num font-bold transition-all cursor-pointer ${
-                    banMode === mode
-                      ? 'bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/45'
-                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                  }`}
-                >
-                  <Shield className="w-3 h-3" />
-                  {mode}B
-                </button>
-              ))}
-            </div>
-
-            {activePresetLabel && appMode === 'arena' && (
-              <span className="hidden lg:inline-flex items-center px-2 py-0.5 rounded bg-[#00E5FF]/10 border border-[#00E5FF]/30 text-[10px] font-semibold text-[#00E5FF]">
-                Preset: {activePresetLabel}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden xl:inline text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                Meta Telemetry:
               </span>
-            )}
-          </div>
+              <div
+                className="inline-flex items-center rounded-lg bg-[#111726] p-0.5 border border-slate-800"
+                role="group"
+                aria-label="Rank Bracket Selection"
+              >
+                {BRACKET_OPTIONS.map((opt) => {
+                  const active = bracket === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onBracketChange(opt.id)}
+                      title={opt.description}
+                      className={`px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#00E5FF]/18 text-[#00E5FF] border border-[#00E5FF]/45'
+                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      }`}
+                    >
+                      <span className="hidden md:inline">{opt.label}</span>
+                      <span className="md:hidden">{opt.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activePresetLabel && appMode === 'arena' && (
+                <span className="hidden lg:inline-flex items-center px-2 py-0.5 rounded bg-[#00E5FF]/10 border border-[#00E5FF]/30 text-[10px] font-semibold text-[#00E5FF]">
+                  Preset: {activePresetLabel}
+                </span>
+              )}
+            </div>
 
           {/* Group B: Draft Board Actions (Auto-Fill, Swap, Share, Reset — all draft state controls together!) */}
           <div className="flex items-center gap-1.5">

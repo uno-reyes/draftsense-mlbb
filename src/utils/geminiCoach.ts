@@ -549,10 +549,18 @@ export async function generateAiBuildPrecision(params: {
       .map((h) => `${h.name} (${h.roles.join('/')}, ${h.damageType}, tags: ${h.tags.slice(0, 4).join(', ')})`)
       .join('; ') || 'None locked yet';
 
-  const prompt = `You are a world-champion MPL / M-Series MLBB Itemization, Emblem & Battle Spell Specialist (Patch 2.2.23).
-Optimize the EXACT Battle Spell, Revamped MLBB Emblem (3-tier talents), and 6-Item Build for this hero, STRICTLY considering:
-1. All 5 Teammates (e.g. ally Diggie cleanse, ally healers/shields, ally frontline/engage, team anti-heal coverage)
-2. All 5 Enemy Heroes & their SPECIFIC SKILLS (remember: Purify CANNOT cleanse Suppress like Franco/Kaja/Barats; Wind of Nature only blocks Physical; Athena's counters magic burst vs Radiant counters magic DPS)
+  const prompt = `You are a world-champion MPL / M-Series MLBB Itemization, Emblem & Battle Spell Specialist (Season 42 · Patch 2.2.23).
+Optimize the EXACT Battle Spell, Custom Emblem (3-tier talents including War Cry & Temporal Reign), and 6-Item Build for this hero, STRICTLY obeying Patch 2.2.23 item rules:
+- REMOVED ITEMS (NEVER RECOMMEND): Twilight Armor (replaced by Chastise Pauldron!), Necklace of Durance (merged into Glowing Wand), Bloodlust Axe (merged into War Axe), Scarlet Phantom, Calamity Reaper, Shadow Twinblades, Winter Truncheon (now Winter Crown).
+- CURRENT PATCH 2.2.23 ITEMS:
+  * Chastise Pauldron (+900 HP, +40 Phys DEF): cuts attacker's Attack Speed & Attack Speed cap to 80% + heals 20% Max HP below 30% HP — #1 anti-Trinity/anti-ASpd Marksman item!
+  * Dominance Ice (reworked): Hybrid Defense (Phys + Magic DEF) + Lifebane Anti-Heal (-50% heal/shield) + Fortress Shield (no longer has Arctic Cold ASpd slow).
+  * Rose Gold Meteor (revamped): +30 Phys ATK, +20% ASpd, +10% Lifesteal + Dragon Scale (converts extra Phys ATK into up to +50 Hybrid DEF, full on Fighters / halved on non-Fighters) + Lifeline shield + 50% MS.
+  * Thunder Belt (infinite Hybrid DEF stacks), Glowing Wand (Burn + Lifebane Anti-Heal), Wishing Lantern (%HP Magic shred), Malefic Gun (Basic Attack range + % Phys PEN), Sky Piercer (snowball execute), Winter Crown (Adaptive ATK + Frozen stasis), Queen's Wings (Adaptive ATK + Spell Vamp + 30% DMG red).
+  * Roam Blessings: Conceal & Dire Hit now require dealing active hero damage for bonus gold; Favor & Encourage keep support income.
+- STRICTLY CONSIDER:
+1. All 5 Teammates (e.g. ally Diggie cleanse frees carries from Purify; ally healers/peel; team anti-heal coverage)
+2. All 5 Enemy Heroes & their SPECIFIC PATCH 2.2.23 SKILLS (e.g. Purify CANNOT cleanse Suppress like Franco/Kaja/Barats; Revamped Alice uses NO Mana; Revamped Kimmy converts ASpd 1:1 to Magic Power; Revamped Masha breaks Wounds into Feral State; Revamped Popol mounts Kupa; Revamped Granger uses infinite Demonic Energy; Hirara drag-combines S1+S2; Marcel converts HP to Hybrid DEF; Obsidia Ult tethers dashes!)
 3. The selected Match Scenario: ${SCENARIO_FOCUS_LABEL[scenarioFocus]}
 
 TARGET HERO: ${plan.hero.name} (${plan.lane}, ${plan.hero.roles.join('/')}, ${plan.hero.damageType})
