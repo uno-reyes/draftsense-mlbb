@@ -79,9 +79,17 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
         ).toFixed(1)
       : '--';
 
+  const isColumnActiveTurn = Boolean(activeTarget && activeTarget.side === side);
+
   return (
     <section
-      className="hud-panel rounded-xl overflow-hidden flex flex-col"
+      className={`hud-panel rounded-xl overflow-hidden flex flex-col transition-all ${
+        isColumnActiveTurn
+          ? effectiveIsUserSide
+            ? 'ring-2 ring-emerald-400/70 border-emerald-400/65 shadow-[0_0_24px_rgba(16,185,129,0.18)]'
+            : 'ring-2 ring-[#FF2A5F]/75 border-[#FF2A5F]/70 shadow-[0_0_24px_rgba(255,42,95,0.2)]'
+          : ''
+      }`}
       aria-label={isBlue ? 'Allied Blue Team Draft' : 'Enemy Red Team Draft'}
     >
       {/* Top Edge Accent Bar */}
@@ -115,6 +123,25 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
                     ? 'Enemy · Blue (AI Lanes)'
                     : 'Enemy · Red (AI Lanes)'}
               </h2>
+              {isColumnActiveTurn && activeTarget && (
+                <span
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono-num font-extrabold uppercase tracking-wider animate-pulse ${
+                    effectiveIsUserSide
+                      ? activeTarget.type === 'ban'
+                        ? 'bg-[#F5B700] text-[#0A0E17]'
+                        : 'bg-emerald-400 text-[#0A0E17]'
+                      : 'bg-[#FF2A5F] text-white'
+                  }`}
+                >
+                  {effectiveIsUserSide
+                    ? activeTarget.type === 'ban'
+                      ? 'YOUR BAN NOW'
+                      : 'YOUR PICK NOW'
+                    : activeTarget.type === 'ban'
+                      ? 'ENEMY BAN NOW'
+                      : 'ENEMY PICK NOW'}
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
               <span
@@ -437,21 +464,34 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
                   <div className="flex-1 flex items-center justify-between py-1.5 pl-1">
                     <div>
                       <div
-                        className={`text-xs font-semibold ${
+                        className={`text-xs font-bold flex items-center gap-1.5 ${
                           isSelected
-                            ? isBlue
-                              ? 'text-[#00E5FF]'
+                            ? effectiveIsUserSide
+                              ? 'text-emerald-300'
                               : 'text-[#FF2A5F]'
                             : 'text-slate-400'
                         }`}
                       >
-                        {effectiveIsUserSide
-                          ? isSelected
-                            ? `Selecting ${slot.lane} Hero...`
-                            : `Pick ${idx + 1} · Open ${slot.lane}`
-                          : isSelected
-                            ? `Inputting Enemy Pick ${idx + 1} (Lane Unknown)...`
-                            : `Enemy Pick ${idx + 1} · Lane Unknown`}
+                        {isSelected && (
+                          <span
+                            className={`px-1.5 py-0.2 rounded text-[9px] font-mono-num font-extrabold uppercase ${
+                              effectiveIsUserSide
+                                ? 'bg-emerald-400 text-[#0A0E17]'
+                                : 'bg-[#FF2A5F] text-white'
+                            }`}
+                          >
+                            {effectiveIsUserSide ? 'YOUR TURN' : 'ENEMY TURN'}
+                          </span>
+                        )}
+                        <span>
+                          {effectiveIsUserSide
+                            ? isSelected
+                              ? `Locking ${slot.lane} Pick #${idx + 1}...`
+                              : `Pick ${idx + 1} · Open ${slot.lane}`
+                            : isSelected
+                              ? `Input Enemy Pick #${idx + 1}...`
+                              : `Enemy Pick ${idx + 1} · Lane Unknown`}
+                        </span>
                       </div>
                       <div className="text-[10px] text-slate-500">
                         {effectiveIsUserSide

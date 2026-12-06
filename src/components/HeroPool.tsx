@@ -840,6 +840,51 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         </div>
       )}
 
+      {/* LIVE CLICK-TARGET STRIP: Unmistakable YOUR TURN vs ENEMY TURN indicator right above the Hero Pool! */}
+      {activeTarget && (
+        <div
+          className={`rounded-xl px-3 py-2 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            activeTarget.side === userSide
+              ? activeTarget.type === 'ban'
+                ? 'bg-[#F5B700]/14 border-[#F5B700]/55 text-amber-100'
+                : 'bg-emerald-500/14 border-emerald-400/55 text-emerald-100'
+              : 'bg-[#FF2A5F]/14 border-[#FF2A5F]/55 text-rose-100'
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`px-2 py-0.5 rounded text-[10px] font-mono-num font-extrabold uppercase tracking-wider ${
+                activeTarget.side === userSide
+                  ? activeTarget.type === 'ban'
+                    ? 'bg-[#F5B700] text-[#0A0E17]'
+                    : 'bg-emerald-400 text-[#0A0E17]'
+                  : 'bg-[#FF2A5F] text-white'
+              }`}
+            >
+              {activeTarget.side === userSide
+                ? activeTarget.type === 'ban'
+                  ? 'YOUR BAN NOW'
+                  : 'YOUR PICK NOW'
+                : activeTarget.type === 'ban'
+                  ? 'ENEMY BAN NOW'
+                  : 'ENEMY PICK NOW'}
+            </span>
+            <span className="font-semibold">
+              {activeTarget.side === userSide
+                ? activeTarget.type === 'ban'
+                  ? `Clicking any hero bans for YOUR ${activeTarget.side.toUpperCase()} Ban #${activeTarget.index + 1} & jumps to next turn`
+                  : `Clicking any hero locks YOUR ${activeTarget.side.toUpperCase()} Pick #${activeTarget.index + 1} (${activeLane ?? 'Flex'}) & jumps to next turn`
+                : activeTarget.type === 'ban'
+                  ? `Clicking any hero logs ENEMY ${activeTarget.side.toUpperCase()} Ban #${activeTarget.index + 1} & jumps to next turn`
+                  : `Clicking any hero logs ENEMY ${activeTarget.side.toUpperCase()} Pick #${activeTarget.index + 1} (AI auto-predicts lane) & jumps to next turn`}
+            </span>
+          </div>
+          <span className="hidden md:inline text-[10.5px] font-mono-num opacity-80">
+            Tip: Press <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">/</kbd> then <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">Enter</kbd>
+          </span>
+        </div>
+      )}
+
       {/* Search (Speed-Draft Mode: '/' to focus, Enter to instant-lock!) */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">

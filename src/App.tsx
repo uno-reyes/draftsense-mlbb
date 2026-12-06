@@ -231,17 +231,19 @@ export function App() {
   const [aiDraftNotice, setAiDraftNotice] = useState<string | null>(null);
   const [aiDraftStale, setAiDraftStale] = useState(false);
   const [autoAiDraft, setAutoAiDraft] = useState(false);
+  const [lastActionNotice, setLastActionNotice] = useState<string | null>(null);
   const [sharedSimState, setSharedSimState] =
     useState<InitialStrategySimState | null>(null);
   const [headerShareCopied, setHeaderShareCopied] = useState(false);
 
-  // 1-Click Undo Stack for fast on-site / live lobby drafting (Ctrl+Z supported!)
+  // 1-Click Undo Stack for fast on-site / live lobby drafting (Ctrl+Z supported — restores exact turn!)
   const [draftHistory, setDraftHistory] = useState<
     {
       blueSlots: DraftSlot[];
       redSlots: DraftSlot[];
       blueBans: (string | null)[];
       redBans: (string | null)[];
+      activeTarget: ActiveTarget;
     }[]
   >([]);
 
@@ -253,6 +255,7 @@ export function App() {
         redSlots: redSlots.map((s) => ({ ...s })),
         blueBans: [...blueBans],
         redBans: [...redBans],
+        activeTarget: activeTarget ? { ...activeTarget } : null,
       },
     ]);
   };
@@ -265,8 +268,11 @@ export function App() {
       setRedSlots(last.redSlots);
       setBlueBans(last.blueBans);
       setRedBans(last.redBans);
+      setActiveTarget(last.activeTarget);
       setDeepCoach(null);
       setDeepCoachNotice(null);
+      setAiDraftStale(true);
+      setLastActionNotice('↩ Undid last step');
       return prev.slice(0, -1);
     });
   };
@@ -368,6 +374,25 @@ export function App() {
     () => draftSequence.find((step) => !isStepFilled(step)) ?? null,
     [draftSequence, blueBans, redBans, blueSlots, redSlots]
   );
+
+  // Preview the step immediately FOLLOWING the active turn so coaches can prep 1 step ahead!
+  const followingStep = useMemo(() => {
+    if (!activeTarget) return null;
+    const curIdx = draftSequence.findIndex(
+      (step) =>
+        step.type === activeTarget.type &&
+        step.side === activeTarget.side &&
+        step.index === activeTarget.index
+    );
+    if (curIdx === -1) return null;
+    for (let i = curIdx + 1; i < draftSequence.length; i++) {
+      if (!isStepFilled(draftSequence[i])) return draftSequence[i];
+    }
+    for (let i = 0; i < curIdx; i++) {
+      if (!isStepFilled(draftSequence[i])) return draftSequence[i];
+    }
+    return null;
+  }, [activeTarget, draftSequence, blueBans, redBans, blueSlots, redSlots]);
 
   const pickedHeroIds = useMemo(() => {
     const set = new Set<string>();
@@ -603,30 +628,56 @@ export function App() {
     setActivePresetLabel(null);
     invalidateDeepCoach();
 
+    const lockedHeroName = heroMap.get(heroId)?.name ?? heroId;
+    const lockedByYou = activeTarget.side === mySide;
+    const lockedActionLabel =
+      activeTarget.type === 'ban'
+        ? `${lockedByYou ? 'YOUR' : 'ENEMY'} ${activeTarget.side.toUpperCase()} B${activeTarget.index + 1}`
+        : `${lockedByYou ? 'YOUR' : 'ENEMY'} ${activeTarget.side.toUpperCase()} S${activeTarget.index + 1}`;
+
     if (autoAdvance) {
-      const filledAnyPick =
-        nextBlueSlots.some((s) => s.heroId) || nextRedSlots.some((s) => s.heroId);
-      const upcoming =
-        activeTarget.type === 'pick' && filledAnyPick
-          ? draftSequence.find(
-              (st) =>
-                st.type === 'pick' &&
-                !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
-            ) ??
-            draftSequence.find(
-              (st) =>
-                !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
-            )
-          : draftSequence.find(
-              (st) =>
-                !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
-            );
+      // Exact chronological advance through draftSequence (NEVER skips Tournament Phase-2 Bans!)
+      const currentIdx = draftSequence.findIndex(
+        (st) =>
+          st.type === activeTarget.type &&
+          st.side === activeTarget.side &&
+          st.index === activeTarget.index
+      );
+      let upcoming = null;
+      if (currentIdx !== -1) {
+        for (let i = currentIdx + 1; i < draftSequence.length; i++) {
+          if (!isStepFilled(draftSequence[i], nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)) {
+            upcoming = draftSequence[i];
+            break;
+          }
+        }
+        if (!upcoming) {
+          for (let i = 0; i < currentIdx; i++) {
+            if (!isStepFilled(draftSequence[i], nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)) {
+              upcoming = draftSequence[i];
+              break;
+            }
+          }
+        }
+      } else {
+        upcoming =
+          draftSequence.find(
+            (st) => !isStepFilled(st, nextBlueBans, nextRedBans, nextBlueSlots, nextRedSlots)
+          ) ?? null;
+      }
 
       setActiveTarget(
         upcoming
           ? { type: upcoming.type, side: upcoming.side, index: upcoming.index }
           : null
       );
+      setLastActionNotice(
+        upcoming
+          ? `✓ ${lockedActionLabel}: ${lockedHeroName} → Now ${upcoming.side === mySide ? 'YOUR' : 'ENEMY'} ${upcoming.shortLabel}`
+          : `✓ ${lockedActionLabel}: ${lockedHeroName} · Draft Complete!`
+      );
+    } else {
+      setLastActionNotice(`✓ ${lockedActionLabel}: ${lockedHeroName}`);
     }
   };
 
@@ -1021,6 +1072,7 @@ export function App() {
     setActiveTarget({ type: 'ban', side: 'blue', index: 0 });
     setSoloTarget(findNextSoloTarget(mySide, myPickOrder, freshBlue, freshRed));
     setActivePresetLabel(null);
+    setLastActionNotice(null);
     invalidateDeepCoach();
   };
 
@@ -1489,10 +1541,11 @@ export function App() {
           </>
         ) : (
           <>
-            {/* Interactive Custom Lobby / Tournament Lobby Draft Sequence Banner */}
+            {/* Interactive On-Site Custom Lobby / Tournament Lobby Draft Turn & Shot-Clock Banner */}
             <DraftPhaseBanner
               activeTarget={activeTarget}
               nextStep={nextStep}
+              followingStep={followingStep}
               draftSequence={draftSequence}
               banMode={banMode}
               onBanModeChange={handleBanModeChange}
@@ -1526,6 +1579,9 @@ export function App() {
               heroMap={heroMap}
               autoAdvance={autoAdvance}
               onToggleAutoAdvance={() => setAutoAdvance((v) => !v)}
+              canUndo={draftHistory.length > 0}
+              onUndo={handleUndoDraft}
+              lastActionNotice={lastActionNotice}
               onSelectStep={handleSelectSlot}
             />
 
