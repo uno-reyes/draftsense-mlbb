@@ -6,6 +6,7 @@ import {
   Crown,
   Eye,
   EyeOff,
+  Loader2,
   Play,
   Plus,
   Search,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import type {
   ActiveTarget,
+  AiSoloQPickAdvice,
   BanMode,
   DraftAnalysisResult,
   DraftSlot,
@@ -40,6 +42,7 @@ import {
   predictTeamLaning,
 } from '../utils/predictionEngine';
 import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
+import { generateAiSoloQPickAdvice } from '../utils/geminiCoach';
 import { QuickDraftOmnibox } from './QuickDraftOmnibox';
 import type { QuickInputAction } from '../utils/quickHeroParser';
 import {
@@ -126,6 +129,11 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
 }) => {
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerLane, setPickerLane] = useState<Lane | 'ALL'>('ALL');
+  const [aiPickAdvice, setAiPickAdvice] = useState<{
+    data: AiSoloQPickAdvice;
+    notice?: string;
+  } | null>(null);
+  const [aiPickLoading, setAiPickLoading] = useState(false);
 
   const activeBanPerSide = banMode / 2;
   const enemySide: TeamSide = mySide === 'blue' ? 'red' : 'blue';
@@ -803,6 +811,46 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={aiPickLoading}
+                  onClick={async () => {
+                    setAiPickLoading(true);
+                    try {
+                      const lockedAllies = allySlots
+                        .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+                        .filter((h): h is Hero => h !== null);
+                      const lockedEnemies = enemySlots
+                        .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+                        .filter((h): h is Hero => h !== null);
+                      const banNames = Array.from(bannedHeroIds).map(
+                        (id) => heroMap.get(id)?.name ?? id
+                      );
+                      const res = await generateAiSoloQPickAdvice({
+                        mySide,
+                        myPickOrder,
+                        myLane,
+                        allyHeroes: lockedAllies,
+                        enemyHeroes: lockedEnemies,
+                        bannedNames: banNames,
+                        topRecs: recommendations,
+                        bracket,
+                      });
+                      setAiPickAdvice(res);
+                    } finally {
+                      setAiPickLoading(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gradient-to-r from-violet-500/25 to-[#00E5FF]/20 text-cyan-100 border border-violet-400/55 hover:brightness-125 transition-all cursor-pointer disabled:opacity-50"
+                  title="Optional live Gemini AI Solo-Q verdict covering best pick, Battle Spell, Emblem & enemy skills to respect"
+                >
+                  {aiPickLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00E5FF]" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 text-[#F5B700]" />
+                  )}
+                  <span>{aiPickLoading ? 'Asking AI...' : aiPickAdvice ? 'Refresh AI Coach' : 'Ask AI Coach'}</span>
+                </button>
                 <span className="px-2 py-0.5 rounded-md bg-[#0D1320] border border-slate-700 text-[10px] font-mono-num text-cyan-300">
                   Live: {enemySlots.filter((s) => s.heroId).length} Enemies ·{' '}
                   {allySlots.filter((s, i) => i !== mySlotIndex && s.heroId).length} Allies ·{' '}
@@ -816,6 +864,64 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                 )}
               </div>
             </div>
+
+            {/* Optional Expanded AI Solo-Q Verdict Card */}
+            {aiPickAdvice && (
+              <div className="mb-3 rounded-xl bg-gradient-to-br from-violet-950/55 via-[#0C1324] to-cyan-950/35 border border-violet-400/55 p-3 space-y-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-violet-400/25">
+                  <div className="flex items-center gap-1.5 font-bold text-[#F5B700]">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>
+                      AI Solo-Q Verdict: Lock <strong className="text-white">{aiPickAdvice.data.recommendedHero}</strong>
+                    </span>
+                    <span className="text-[10px] font-normal text-slate-300">
+                      (Backup: {aiPickAdvice.data.backupHero})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[9.5px] font-mono-num px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/40">
+                      {aiPickAdvice.data.modelUsed}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAiPickAdvice(null)}
+                      className="text-slate-400 hover:text-white cursor-pointer"
+                      aria-label="Close AI Solo-Q advice"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                {aiPickAdvice.notice && (
+                  <div className="text-[10px] text-amber-300">{aiPickAdvice.notice}</div>
+                )}
+                <p className="text-slate-200 leading-snug">{aiPickAdvice.data.whyThisPick}</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[10.5px]">
+                  <div className="rounded-lg bg-[#0A0E17]/80 border border-indigo-400/35 p-2">
+                    <div className="font-bold text-indigo-300 text-[9.5px] uppercase">
+                      Recommended Spell &amp; Emblem
+                    </div>
+                    <p className="text-slate-200 mt-0.5 leading-snug">
+                      {aiPickAdvice.data.spellAndEmblemTip}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-[#0A0E17]/80 border border-emerald-400/35 p-2">
+                    <div className="font-bold text-emerald-300 text-[9.5px] uppercase">
+                      Solo-Q Win Plan
+                    </div>
+                    <p className="text-slate-200 mt-0.5 leading-snug">
+                      {aiPickAdvice.data.winPlan}
+                    </p>
+                  </div>
+                </div>
+                {aiPickAdvice.data.enemySkillsToRespect.length > 0 && (
+                  <div className="text-[10px] text-rose-200 bg-[#FF2A5F]/10 border border-[#FF2A5F]/35 rounded-lg px-2.5 py-1.5">
+                    <strong className="text-[#FF2A5F]">Watch Enemy Skills: </strong>
+                    {aiPickAdvice.data.enemySkillsToRespect.join(' · ')}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {recommendations.map((rec, idx) => {

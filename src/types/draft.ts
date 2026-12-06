@@ -1318,6 +1318,61 @@ export interface DeepCoachLaneNote {
   advice: string;
 }
 
+export type AiBuildScenarioFocus =
+  | 'balanced'
+  | 'ahead_snowball'
+  | 'behind_defend'
+  | 'teamfight_objective'
+  | 'split_duel';
+
+export interface AiBuildPrecisionAdvice {
+  source: 'gemini' | 'builtin';
+  modelUsed: string;
+  generatedAt: string;
+  heroId: string;
+  heroName: string;
+  lane: Lane;
+  scenarioFocus: AiBuildScenarioFocus;
+  battleSpell: string;
+  battleSpellReason: string;
+  altSpellScenario: string;
+  emblemName: string;
+  emblemTalents: [string, string, string];
+  emblemReason: string;
+  items: { name: string; role: string; why: string }[];
+  teammateComboNote: string;
+  enemySkillWatchlist: string[];
+  scenarioSwaps: {
+    ifAhead: string;
+    ifBehind: string;
+    lateGameSwap: string;
+  };
+}
+
+export interface AiSoloQPickAdvice {
+  source: 'gemini' | 'builtin';
+  modelUsed: string;
+  generatedAt: string;
+  recommendedHero: string;
+  backupHero: string;
+  confidenceLabel: string;
+  whyThisPick: string;
+  spellAndEmblemTip: string;
+  enemySkillsToRespect: string[];
+  winPlan: string;
+}
+
+export interface AiStrategyMapAdvice {
+  source: 'gemini' | 'builtin';
+  modelUsed: string;
+  generatedAt: string;
+  headline: string;
+  next30sCall: string;
+  waveClearVsObjective: string;
+  bushAndTrapWarning: string;
+  teamfightExecution: string;
+}
+
 export interface DeepCoachResponse {
   source: 'gemini' | 'builtin';
   modelUsed: string;

@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
   Layers,
   Link2,
+  Loader2,
   Map as MapIcon,
   Move,
   Pause,
@@ -36,6 +37,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type {
+  AiStrategyMapAdvice,
   ArrowPresentationSettings,
   ArrowTone,
   CustomTacticalArrow,
@@ -84,6 +86,7 @@ import {
   TURTLE_PIT_BASE,
 } from '../utils/matchSimulator';
 import { generateCombinedBuildAnalysis } from '../utils/buildEngine';
+import { generateAiStrategyMapAdvice } from '../utils/geminiCoach';
 import { exportPlaybookSnapshotPng } from '../utils/playbookShare';
 import { TacticalMapBoard } from './TacticalMapBoard';
 import { MatchPowerCurveCard } from './MatchPowerCurveCard';
@@ -259,6 +262,13 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   const [heroArrowOverrides, setHeroArrowOverrides] = useState<Record<string, HeroArrowOverride>>({});
   const [customArrows, setCustomArrows] = useState<CustomTacticalArrow[]>([]);
   const [presentationMode, setPresentationMode] = useState(false);
+
+  // Optional Gemini AI Live Strategy Map Shotcaller
+  const [aiShotcall, setAiShotcall] = useState<{
+    data: AiStrategyMapAdvice;
+    notice?: string;
+  } | null>(null);
+  const [aiShotcallLoading, setAiShotcallLoading] = useState(false);
 
   // Share / Export visual feedback
   const [shareCopied, setShareCopied] = useState(false);
@@ -485,6 +495,34 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
     () => MAP_REPLAY_SCENARIOS.find((s) => s.id === activeScenarioId) ?? null,
     [activeScenarioId]
   );
+
+  const handleRunAiShotcaller = async () => {
+    setAiShotcallLoading(true);
+    setConsoleTab('sandbox');
+    try {
+      const allyNames = snapshot.heroes
+        .filter((h) => h.side === allySide)
+        .map((h) => `${h.hero?.name ?? h.lane} (${h.lane}, Lv.${h.level})`);
+      const enemyNames = snapshot.heroes
+        .filter((h) => h.side !== allySide)
+        .map((h) => `${h.hero?.name ?? h.lane} (${h.lane}, Lv.${h.level})`);
+      const res = await generateAiStrategyMapAdvice({
+        timeLabel: formatMatchClock(timeSec),
+        mapVariant,
+        allySide,
+        allyHeroes: allyNames,
+        enemyHeroes: enemyNames,
+        activeScenarioName: activeScenarioPreset?.name ?? activeFrame.title,
+        scenarioChances: liveScenarioChances,
+        blueTurretsUp: snapshot.turrets.filter((tr) => tr.side === 'blue' && tr.standing).length,
+        redTurretsUp: snapshot.turrets.filter((tr) => tr.side === 'red' && tr.standing).length,
+        blueGoldDiff: snapshot.blueTotalGold - snapshot.redTotalGold,
+      });
+      setAiShotcall(res);
+    } finally {
+      setAiShotcallLoading(false);
+    }
+  };
 
   const handleApplyReplayScenario = (preset: MapReplayScenarioPreset) => {
     setPlayback('paused');
@@ -1236,83 +1274,8 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             </div>
           </div>
 
-          {/* Tactical Layer & Tool Toggles */}
+          {/* Primary Interactive Tools Quick-Action: What-If | Clash Sim | Optional AI Shotcaller */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setFogOfWar((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                fogOfWar
-                  ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60'
-                  : 'bg-[#0D1320] text-slate-300 border-slate-700 hover:text-white'
-              }`}
-              title="Toggle True Allied Fog-of-War darkening (Shortcut: F)"
-            >
-              <EyeOff className="w-3.5 h-3.5" />
-              Fog of War
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowAmbushHeatmap((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                showAmbushHeatmap
-                  ? 'bg-[#FF2A5F]/18 text-rose-200 border-[#FF2A5F]/55'
-                  : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
-              }`}
-              title="Show dark bushes where enemies are likely hiding (click any highlighted bush for what to do)"
-            >
-              <Flame className="w-3.5 h-3.5" />
-              Bush Traps
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditMapLayoutMode((v) => !v);
-                setDrawArrowMode(false);
-                setEditArrowsMode(false);
-                setPickClashMode(false);
-              }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                editMapLayoutMode
-                  ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/65'
-                  : 'bg-[#0D1320] text-slate-300 border-slate-700 hover:text-[#F5B700]'
-              }`}
-              title="Drag any Creep or Turret to fix its position, or click any Creep/Turret to Kill/Destroy/Revive it"
-            >
-              <Move className="w-3.5 h-3.5" />
-              Edit Creeps/Turrets
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowArrowStudio((v) => {
-                  const next = !v;
-                  if (!next) {
-                    setDrawArrowMode(false);
-                    setEditArrowsMode(false);
-                  }
-                  return next;
-                });
-              }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                showArrowStudio || drawArrowMode || editArrowsMode
-                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60'
-                  : 'bg-[#0D1320] text-slate-300 border-slate-700 hover:text-emerald-300'
-              }`}
-              title="Adjust hero arrows, draw custom curved coaching arrows & switch to clean Presentation Mode"
-            >
-              <Compass className="w-3.5 h-3.5" />
-              Arrows Studio
-              {customArrows.length > 0 && (
-                <span className="font-mono-num text-[9.5px] px-1 rounded bg-emerald-500/25">
-                  {customArrows.length}
-                </span>
-              )}
-            </button>
-
             <button
               type="button"
               onClick={() =>
@@ -1361,27 +1324,65 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowCreeps((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                showCreeps
-                  ? 'bg-amber-500/18 text-amber-200 border-amber-400/50'
-                  : 'bg-[#0D1320] text-slate-500 border-slate-800'
-              }`}
-              title="Toggle all 16 Sanctum Island creep icons (Bear, EXP/Gold Crabs, Buffs, Lizard, Beetle, Crammer, Litho, Turtle, Lord)"
+              disabled={aiShotcallLoading}
+              onClick={handleRunAiShotcaller}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-gradient-to-r from-violet-500/25 to-[#00E5FF]/20 text-cyan-100 border border-violet-400/55 hover:brightness-125 transition-all cursor-pointer disabled:opacity-50"
+              title="Optional live Gemini AI MPL Shotcaller for this exact timestamp, map & scenario"
             >
-              <Sparkles className="w-3 h-3" />
-              Creeps (16)
+              {aiShotcallLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00E5FF]" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-[#F5B700]" />
+              )}
+              <span>{aiShotcallLoading ? 'Calling...' : 'AI Shotcaller'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Clean 2-Cluster Map Layers & Presentation Editor Dock (Connected Controls Strictly Grouped Together!) */}
+        <div className="pt-2 border-t border-slate-800/75 flex flex-wrap items-center justify-between gap-2">
+          {/* Cluster A: Vision & Tactical Overlays */}
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[#0A0E17] px-2 py-1 border border-slate-800/90">
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 pr-1">
+              Vision &amp; Layers:
+            </span>
+            <button
+              type="button"
+              onClick={() => setFogOfWar((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-bold border cursor-pointer ${
+                fogOfWar
+                  ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60'
+                  : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
+              }`}
+              title="Toggle True Allied Fog-of-War darkening (Shortcut: F)"
+            >
+              <EyeOff className="w-3 h-3" />
+              Fog
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowAmbushHeatmap((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-bold border cursor-pointer ${
+                showAmbushHeatmap
+                  ? 'bg-[#FF2A5F]/18 text-rose-200 border-[#FF2A5F]/55'
+                  : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
+              }`}
+              title="Show dark bushes where enemies are likely hiding (click any highlighted bush for advice)"
+            >
+              <Flame className="w-3 h-3" />
+              Bush Traps
             </button>
 
             <button
               type="button"
               onClick={() => setShowSkillRanges((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border cursor-pointer ${
                 showSkillRanges
                   ? 'bg-cyan-500/18 text-cyan-200 border-cyan-400/50'
                   : 'bg-[#0D1320] text-slate-500 border-slate-800'
               }`}
-              title="Show selected hero live Poke & Flicker/Engage range rings on the map"
+              title="Show selected hero live Poke & Flicker/Engage range rings"
             >
               <Crosshair className="w-3 h-3" />
               Ranges
@@ -1389,53 +1390,106 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowEventZones((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                showEventZones
-                  ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/50'
-                  : 'bg-[#0D1320] text-slate-500 border-slate-800'
-              }`}
-              title="Toggle event objective callout rings on map"
-            >
-              <Layers className="w-3 h-3" />
-              Zones
-            </button>
-
-            <button
-              type="button"
               onClick={() => setShowSightRanges((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border cursor-pointer ${
                 showSightRanges
                   ? 'bg-[#F5B700]/15 text-[#F5B700] border-[#F5B700]/45'
                   : 'bg-[#0D1320] text-slate-500 border-slate-800'
               }`}
               title="Show hero vision rings"
             >
-              <Radar className="w-3.5 h-3.5" />
+              <Radar className="w-3 h-3" />
+              Sight
             </button>
 
             <button
               type="button"
-              onClick={() => setDragAnyHero((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                dragAnyHero || branchModeActive
-                  ? 'bg-violet-500/18 text-violet-300 border-violet-400/50'
-                  : 'bg-[#0D1320] text-slate-300 border-slate-700'
+              onClick={() => setShowCreeps((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border cursor-pointer ${
+                showCreeps
+                  ? 'bg-amber-500/18 text-amber-200 border-amber-400/50'
+                  : 'bg-[#0D1320] text-slate-500 border-slate-800'
               }`}
-              title="Allow dragging any of the 10 heroes (always enabled in What-If mode)"
+              title="Toggle all 16 Sanctum Island creeps"
             >
-              <Move className="w-3.5 h-3.5" />
-              {dragAnyHero || branchModeActive ? 'All 10' : 'My Hero'}
+              Creeps (16)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowEventZones((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border cursor-pointer ${
+                showEventZones
+                  ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/50'
+                  : 'bg-[#0D1320] text-slate-500 border-slate-800'
+              }`}
+              title="Toggle event objective callout rings"
+            >
+              Zones
+            </button>
+          </div>
+
+          {/* Cluster B: Map & Arrow Editors (All Presentation & Board Editing Tools Together!) */}
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[#0A0E17] px-2 py-1 border border-slate-800/90">
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 pr-1">
+              Board &amp; Arrows:
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setEditMapLayoutMode((v) => !v);
+                setDrawArrowMode(false);
+                setEditArrowsMode(false);
+                setPickClashMode(false);
+              }}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-bold border cursor-pointer ${
+                editMapLayoutMode
+                  ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/65'
+                  : 'bg-[#0D1320] text-slate-300 border-slate-800 hover:text-[#F5B700]'
+              }`}
+              title="Drag any Creep or Turret to adjust position, or click to Kill/Destroy/Revive"
+            >
+              <Move className="w-3 h-3" />
+              Edit Creeps/Turrets
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowArrowStudio((v) => {
+                  const next = !v;
+                  if (!next) {
+                    setDrawArrowMode(false);
+                    setEditArrowsMode(false);
+                  }
+                  return next;
+                });
+              }}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-bold border cursor-pointer ${
+                showArrowStudio || drawArrowMode || editArrowsMode
+                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60'
+                  : 'bg-[#0D1320] text-slate-300 border-slate-800 hover:text-emerald-300'
+              }`}
+              title="Adjust hero arrows, draw custom coaching arrows & toggle Presentation Mode"
+            >
+              <Compass className="w-3 h-3" />
+              Arrows Studio
+              {customArrows.length > 0 && (
+                <span className="font-mono-num text-[9px] px-1 rounded bg-emerald-500/25">
+                  {customArrows.length}
+                </span>
+              )}
             </button>
 
             <button
               type="button"
               onClick={() => setShowAllyArrows((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border cursor-pointer ${
                 showAllyArrows
                   ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/45'
                   : 'bg-[#0D1320] text-slate-500 border-slate-800'
               }`}
+              title="Show/Hide Ally arrows"
             >
               <Eye className="w-3 h-3" />
               Ally
@@ -1443,14 +1497,27 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
             <button
               type="button"
               onClick={() => setShowEnemyArrows((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border cursor-pointer ${
                 showEnemyArrows
                   ? 'bg-[#FF2A5F]/15 text-[#FF2A5F] border-[#FF2A5F]/45'
                   : 'bg-[#0D1320] text-slate-500 border-slate-800'
               }`}
+              title="Show/Hide Enemy arrows"
             >
               <Eye className="w-3 h-3" />
               Enemy
+            </button>
+            <button
+              type="button"
+              onClick={() => setDragAnyHero((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border cursor-pointer ${
+                dragAnyHero || branchModeActive
+                  ? 'bg-violet-500/18 text-violet-300 border-violet-400/50'
+                  : 'bg-[#0D1320] text-slate-400 border-slate-800'
+              }`}
+              title="Allow dragging any of the 10 heroes"
+            >
+              {dragAnyHero || branchModeActive ? 'Drag: All 10' : 'Drag: My Hero'}
             </button>
           </div>
         </div>
@@ -2205,13 +2272,57 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
               }`}
             >
               <Flag className="w-3.5 h-3.5" />
-              <span>Orders</span>
+              <span>Orders &amp; Playbooks</span>
             </button>
           </div>
 
-          {/* TAB 1: MULTI-HERO WHAT-IF + AUTONOMOUS HAPPENINGS + MENTALITY AI */}
+          {/* TAB 1: MULTI-HERO WHAT-IF + AUTONOMOUS HAPPENINGS + OPTIONAL AI SHOTCALLER */}
           {consoleTab === 'sandbox' && (
             <div className="space-y-3">
+              {/* Optional Live Gemini AI MPL Shotcaller Card */}
+              {aiShotcall && (
+                <div className="hud-panel rounded-xl p-3.5 border border-violet-400/60 bg-gradient-to-br from-violet-950/55 via-[#0B1222] to-cyan-950/35 space-y-2 text-[11px]">
+                  <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-violet-400/25">
+                    <div>
+                      <div className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-[#F5B700]">
+                        <Sparkles className="w-3 h-3" />
+                        AI MPL Shotcaller ({aiShotcall.data.modelUsed})
+                      </div>
+                      <div className="font-display font-bold text-sm text-white mt-0.5">
+                        {aiShotcall.data.headline}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAiShotcall(null)}
+                      className="text-slate-400 hover:text-white cursor-pointer"
+                      aria-label="Close AI Shotcaller"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {aiShotcall.notice && (
+                    <div className="text-[10px] text-amber-300">{aiShotcall.notice}</div>
+                  )}
+                  <div className="rounded-lg bg-[#0A0E17]/85 border border-[#00E5FF]/35 p-2 text-cyan-100 leading-snug">
+                    <strong className="text-[#00E5FF]">Next 30s Call: </strong>
+                    {aiShotcall.data.next30sCall}
+                  </div>
+                  <div className="rounded-lg bg-[#0A0E17]/85 border border-emerald-400/35 p-2 text-emerald-100 leading-snug">
+                    <strong className="text-emerald-300">Wave Clear vs Objective: </strong>
+                    {aiShotcall.data.waveClearVsObjective}
+                  </div>
+                  <div className="rounded-lg bg-[#0A0E17]/85 border border-[#FF2A5F]/35 p-2 text-rose-100 leading-snug">
+                    <strong className="text-[#FF2A5F]">Bush &amp; Trap Alert: </strong>
+                    {aiShotcall.data.bushAndTrapWarning}
+                  </div>
+                  <div className="rounded-lg bg-[#0A0E17]/85 border border-[#F5B700]/35 p-2 text-amber-100 leading-snug">
+                    <strong className="text-[#F5B700]">Teamfight Execution: </strong>
+                    {aiShotcall.data.teamfightExecution}
+                  </div>
+                </div>
+              )}
+
               {/* Multi-Hero What-If Control & Comparison Card */}
               <div className="hud-panel rounded-xl p-4 border border-[#F5B700]/45 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3152,97 +3263,71 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                   );
                 })}
               </div>
+
+              {/* Historical Pro Strategy Maker & Predicted Enemy Strategy (Grouped right inside Orders & Playbook Tab!) */}
+              <div className="hud-panel rounded-xl p-3.5 space-y-2.5 border border-[#F5B700]/30">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Trophy className="w-4 h-4 text-[#F5B700]" />
+                    <h4 className="font-display text-xs font-bold uppercase tracking-widest text-white">
+                      Pro Strategy Playbook ({activeStrategy.name})
+                    </h4>
+                  </div>
+                  {manualStrategyId && (
+                    <button
+                      type="button"
+                      onClick={() => setManualStrategyId(null)}
+                      className="text-[10px] text-[#00E5FF] hover:underline cursor-pointer"
+                    >
+                      Auto-Best
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  {allyStrategies.map((st, idx) => {
+                    const selected = activeStrategy.id === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setManualStrategyId(st.id)}
+                        title={`${st.proOrigin}: ${st.summary}`}
+                        className={`text-left rounded-lg p-2 border transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-[#00E5FF]/12 border-[#00E5FF]/65'
+                            : 'bg-[#0D1320] border-slate-800 hover:border-slate-600'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[9px] font-mono-num">
+                          <span className="font-bold text-[#F5B700]">
+                            {idx === 0 ? '★ BEST' : st.eraTag}
+                          </span>
+                          <span className="font-extrabold text-[#10B981]">{st.fitScore}%</span>
+                        </div>
+                        <div className="font-display font-bold text-xs text-white truncate mt-0.5">
+                          {st.name}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-lg bg-[#FF2A5F]/[0.07] border border-[#FF2A5F]/35 p-2.5 text-[10.5px] space-y-1">
+                  <div className="flex items-center justify-between gap-1 font-bold text-[#FF2A5F]">
+                    <span>Enemy Playbook: {predictedEnemyStrategy.name}</span>
+                    <span className="font-mono-num">{predictedEnemyStrategy.fitScore}%</span>
+                  </div>
+                  <p className="text-slate-300 leading-snug">
+                    <strong className="text-emerald-300">How to break it: </strong>
+                    {predictedEnemyStrategy.keyWeakness}
+                  </p>
+                </div>
+              </div>
             </div>
           )}
         </div>
       </div>
-
-      {/* Historical Strategy Maker + Predicted Enemy Strategy */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 hud-panel rounded-xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-[#F5B700]" />
-              <h3 className="font-display text-base font-bold uppercase tracking-wider text-white">
-                Historical Pro Strategy Maker (Applied To Live Simulation)
-              </h3>
-            </div>
-            {manualStrategyId && (
-              <button
-                type="button"
-                onClick={() => setManualStrategyId(null)}
-                className="text-[11px] text-[#00E5FF] hover:underline cursor-pointer"
-              >
-                Reset to Auto-Recommended
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {allyStrategies.map((st, idx) => {
-              const selected = activeStrategy.id === st.id;
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setManualStrategyId(st.id)}
-                  className={`text-left rounded-xl p-2.5 border transition-all cursor-pointer ${
-                    selected
-                      ? 'bg-[#00E5FF]/12 border-[#00E5FF]/65 hud-glow-blue'
-                      : 'bg-[#0D1320] border-slate-800 hover:border-slate-600'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[9.5px] font-mono-num font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-[#F5B700]">
-                      {idx === 0 ? '★ BEST FIT' : st.eraTag}
-                    </span>
-                    <span className="font-mono-num text-xs font-extrabold text-[#10B981]">
-                      {st.fitScore}% Fit
-                    </span>
-                  </div>
-                  <div className="font-display font-bold text-sm text-white mt-1 leading-tight">
-                    {st.name}
-                  </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5 truncate">
-                    {st.proOrigin}
-                  </div>
-                  <div className="text-[10px] text-cyan-200/90 mt-1 line-clamp-1">
-                    • {st.fitReasons[0]}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="lg:col-span-4 hud-panel rounded-xl p-4 border border-[#FF2A5F]/35 bg-[#FF2A5F]/[0.03] flex flex-col justify-between space-y-3">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FF2A5F]">
-                <AlertTriangle className="w-4 h-4" />
-                Predicted Enemy Strategy
-              </span>
-              <span className="font-mono-num text-xs font-bold text-[#FF2A5F]">
-                {predictedEnemyStrategy.fitScore}% Match
-              </span>
-            </div>
-            <div className="font-display text-lg font-bold text-white">
-              {predictedEnemyStrategy.name}
-            </div>
-            <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-              {predictedEnemyStrategy.summary}
-            </p>
-          </div>
-          <div className="rounded-lg bg-[#0A0E17]/85 border border-[#FF2A5F]/30 p-2.5 text-[11px]">
-            <div className="font-bold text-[#10B981] uppercase text-[10px] tracking-wider mb-0.5">
-              How To Break Their Strategy
-            </div>
-            <p className="text-slate-300 leading-snug">
-              {predictedEnemyStrategy.keyWeakness}
-            </p>
-          </div>
-        </div>
-      </section>
     </div>
   );
 };

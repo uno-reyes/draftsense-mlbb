@@ -64,11 +64,12 @@ export const Header: React.FC<HeaderProps> = ({
   activePresetLabel,
 }) => {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0A0E17]/92 backdrop-blur-md">
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Brand (Uno's GitHub Profile Logo) + Live Meta Timestamp */}
-          <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-40 border-b border-slate-800/85 bg-[#0A0E17]/95 backdrop-blur-md">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-5">
+        {/* ROW 1: Brand Identity | Primary 4-Stage Workflow Navigation | Account & AI Settings */}
+        <div className="py-2.5 flex flex-wrap items-center justify-between gap-3">
+          {/* Left: Uno's GitHub Profile Logo + Brand */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <div
               className="relative flex items-center justify-center w-10 h-10 rounded-xl p-[1.5px] bg-gradient-to-br from-[#00E5FF] via-[#F5B700]/75 to-[#FF2A5F] shadow-[0_0_18px_rgba(0,229,255,0.28)] shrink-0"
               title="DraftSense MLBB — Created by Reyes, Uno C. & Antigravity AI"
@@ -82,7 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
                 <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white leading-none">
                   DRAFT<span className="text-[#00E5FF]">SENSE</span>{' '}
                   <span className="text-[#F5B700]">MLBB</span>
@@ -90,84 +91,128 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold uppercase tracking-wider bg-[#F5B700]/15 text-[#F5B700] border border-[#F5B700]/35">
                   {patchVersion}
                 </span>
-                <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-[#00E5FF]/10 text-cyan-200 border border-[#00E5FF]/30">
-                  by Reyes, Uno C.
-                </span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5 text-[11px] text-slate-400">
-                <span className="inline-flex items-center gap-1 text-emerald-400/90 font-medium">
+              <div className="text-[10.5px] text-slate-400 mt-0.5 flex items-center gap-1.5">
+                <span>by <strong className="text-slate-200">Reyes, Uno C.</strong></span>
+                <span className="text-slate-600">·</span>
+                <span className="inline-flex items-center gap-1 text-emerald-400/90">
                   <Clock className="w-3 h-3" />
-                  Meta Last Updated: {formatMetaTimestamp(lastUpdated)} · {heroCount} Heroes
+                  {formatMetaTimestamp(lastUpdated)} · {heroCount} Heroes
                 </span>
-                {activePresetLabel && appMode === 'arena' && (
-                  <span className="hidden md:inline-flex items-center gap-1 text-[#00E5FF] font-medium">
-                    • Preset: {activePresetLabel}
-                  </span>
-                )}
               </div>
             </div>
           </div>
 
-          {/* Controls Row */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* App Mode Switcher: 5v5 Arena | Solo-Q | Builds & Laning | Strategy Map */}
-            <div
-              className="inline-flex flex-wrap items-center rounded-lg bg-[#121826] p-0.5 border border-[#F5B700]/35"
-              role="group"
-              aria-label="Draft Mode Switcher"
+          {/* Center: Logical 4-Stage Chronological Workflow Navigation */}
+          <nav
+            className="inline-flex flex-wrap items-center rounded-xl bg-[#111726] p-1 border border-slate-700/80 shadow-inner"
+            role="tablist"
+            aria-label="Primary Workspace Navigation"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={appMode === 'arena'}
+              onClick={() => onAppModeChange('arena')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                appMode === 'arena'
+                  ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/55 shadow-[0_0_12px_rgba(0,229,255,0.18)]'
+                  : 'text-slate-400 hover:text-slate-100 border border-transparent'
+              }`}
             >
-              <button
-                type="button"
-                onClick={() => onAppModeChange('arena')}
-                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                  appMode === 'arena'
-                    ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>5v5 Arena</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onAppModeChange('soloq')}
-                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                  appMode === 'soloq'
-                    ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>Solo-Q</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onAppModeChange('builds')}
-                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                  appMode === 'builds'
-                    ? 'bg-violet-500/22 text-violet-300 border border-violet-400/55'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Builds &amp; Laning</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onAppModeChange('strategy')}
-                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                  appMode === 'strategy'
-                    ? 'bg-emerald-500/22 text-emerald-300 border border-emerald-400/55'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
-              >
-                <MapIcon className="w-3.5 h-3.5" />
-                <span>Strategy Map</span>
-              </button>
-            </div>
-            {/* Rank Bracket Segmented Control */}
+              <Users className="w-3.5 h-3.5" />
+              <span>5v5 Draft Arena</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={appMode === 'soloq'}
+              onClick={() => onAppModeChange('soloq')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                appMode === 'soloq'
+                  ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55 shadow-[0_0_12px_rgba(245,183,0,0.18)]'
+                  : 'text-slate-400 hover:text-slate-100 border border-transparent'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>Solo-Q Copilot</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={appMode === 'builds'}
+              onClick={() => onAppModeChange('builds')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                appMode === 'builds'
+                  ? 'bg-violet-500/22 text-violet-200 border border-violet-400/55 shadow-[0_0_12px_rgba(139,92,246,0.2)]'
+                  : 'text-slate-400 hover:text-slate-100 border border-transparent'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Builds, Emblems &amp; Lanes</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={appMode === 'strategy'}
+              onClick={() => onAppModeChange('strategy')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                appMode === 'strategy'
+                  ? 'bg-emerald-500/22 text-emerald-200 border border-emerald-400/55 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                  : 'text-slate-400 hover:text-slate-100 border border-transparent'
+              }`}
+            >
+              <MapIcon className="w-3.5 h-3.5" />
+              <span>Strategy Map</span>
+            </button>
+          </nav>
+
+          {/* Right: Personal Preferences & AI Key Cluster (Grouped together!) */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#121826] border border-[#F5B700]/45 text-[#F5B700] hover:bg-[#F5B700]/15 transition-colors cursor-pointer"
+              title="Set your Main/Comfort/Avoid heroes & log match results"
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">My Pool</span>
+              {(poolCount > 0 || loggedMatchCount > 0) && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#F5B700]/20 text-[10px] font-mono-num">
+                  {poolCount > 0 ? poolCount : `${loggedMatchCount}g`}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAISettings}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                hasGeminiKey
+                  ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-[#00E5FF]/12 border-[#00E5FF]/45 text-[#00E5FF] hover:bg-[#00E5FF]/20'
+              }`}
+              title="Configure optional Gemini AI Coach & Build Optimizer key"
+            >
+              {hasGeminiKey ? (
+                <Sparkles className="w-3.5 h-3.5" />
+              ) : (
+                <KeyRound className="w-3.5 h-3.5" />
+              )}
+              <span>{hasGeminiKey ? 'AI · Live' : 'Set AI Key'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* ROW 2: Sleek Grouped Context Strip — Data & Format Settings (Left) | Draft Actions (Right) */}
+        <div className="py-1.5 border-t border-slate-800/75 flex flex-wrap items-center justify-between gap-2">
+          {/* Group A: Meta Bracket + Ban Rules (Data & Rules together!) */}
+          <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex items-center rounded-lg bg-[#121826] p-0.5 border border-slate-700/80"
+              className="inline-flex items-center rounded-lg bg-[#111726] p-0.5 border border-slate-800"
               role="group"
               aria-label="Rank Bracket Selection"
             >
@@ -179,9 +224,9 @@ export const Header: React.FC<HeaderProps> = ({
                     type="button"
                     onClick={() => onBracketChange(opt.id)}
                     title={opt.description}
-                    className={`px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                    className={`px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#00E5FF]/18 text-[#00E5FF] border border-[#00E5FF]/45 shadow-[0_0_12px_rgba(0,229,255,0.16)]'
+                        ? 'bg-[#00E5FF]/18 text-[#00E5FF] border border-[#00E5FF]/45'
                         : 'text-slate-400 hover:text-slate-200 border border-transparent'
                     }`}
                   >
@@ -192,9 +237,8 @@ export const Header: React.FC<HeaderProps> = ({
               })}
             </div>
 
-            {/* 6 / 10 Ban Mode Toggle */}
             <div
-              className="inline-flex items-center rounded-lg bg-[#121826] p-0.5 border border-slate-700/80"
+              className="inline-flex items-center rounded-lg bg-[#111726] p-0.5 border border-slate-800"
               role="group"
               aria-label="Ban Format"
             >
@@ -203,7 +247,7 @@ export const Header: React.FC<HeaderProps> = ({
                   key={mode}
                   type="button"
                   onClick={() => onBanModeChange(mode)}
-                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-mono-num font-bold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-mono-num font-bold transition-all cursor-pointer ${
                     banMode === mode
                       ? 'bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/45'
                       : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -215,85 +259,60 @@ export const Header: React.FC<HeaderProps> = ({
               ))}
             </div>
 
-            {/* My Hero Pool & Match Calibration Modal Button */}
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#121826] border border-[#F5B700]/45 text-[#F5B700] hover:bg-[#F5B700]/15 transition-colors cursor-pointer"
-              title="Set your Main/Comfort/Avoid heroes & log match results for personal win-rate calibration"
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">My Pool</span>
-              {(poolCount > 0 || loggedMatchCount > 0) && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[#F5B700]/20 text-[10px] font-mono-num">
-                  {poolCount > 0 ? poolCount : `${loggedMatchCount}g`}
-                </span>
-              )}
-            </button>
+            {activePresetLabel && appMode === 'arena' && (
+              <span className="hidden lg:inline-flex items-center px-2 py-0.5 rounded bg-[#00E5FF]/10 border border-[#00E5FF]/30 text-[10px] font-semibold text-[#00E5FF]">
+                Preset: {activePresetLabel}
+              </span>
+            )}
+          </div>
 
-            {/* Quick Test / Auto-Fill Meta CTA */}
+          {/* Group B: Draft Board Actions (Auto-Fill, Swap, Share, Reset — all draft state controls together!) */}
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onQuickFill}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-[#00E5FF] to-cyan-400 text-[#0A0E17] hover:brightness-110 transition-all shadow-[0_0_16px_rgba(0,229,255,0.3)] cursor-pointer"
-              title="Populate a realistic 5v5 Mythic/Pro draft immediately (click again to cycle matchups)"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gradient-to-r from-[#00E5FF] to-cyan-400 text-[#0A0E17] hover:brightness-110 transition-all shadow-[0_0_12px_rgba(0,229,255,0.22)] cursor-pointer"
+              title="Populate a realistic 5v5 meta draft immediately (click again to cycle matchups)"
             >
               <Zap className="w-3.5 h-3.5 fill-current" />
-              <span>Quick Test / Auto-Fill Meta</span>
+              <span>Auto-Fill Meta</span>
             </button>
 
-            {/* Utility buttons */}
-            <button
-              type="button"
-              onClick={onShareDraft}
-              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-                shareCopied
-                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
-                  : 'bg-[#121826] border-slate-700/80 text-slate-300 hover:text-[#00E5FF] hover:border-[#00E5FF]/40'
-              }`}
-              title={shareCopied ? 'Shareable link copied!' : 'Copy shareable draft link'}
-              aria-label="Copy shareable draft link"
-            >
-              {shareCopied ? <Check className="w-4 h-4" /> : <Link2 className="w-4 h-4" />}
-            </button>
+            <div className="inline-flex items-center rounded-lg bg-[#111726] p-0.5 border border-slate-800 gap-0.5">
+              <button
+                type="button"
+                onClick={onSwapSides}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold text-slate-300 hover:text-[#00E5FF] hover:bg-slate-800/80 transition-colors cursor-pointer"
+                title="Swap Blue and Red Sides"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Swap</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={onSwapSides}
-              className="p-2 rounded-lg bg-[#121826] border border-slate-700/80 text-slate-300 hover:text-[#00E5FF] hover:border-[#00E5FF]/40 transition-colors cursor-pointer"
-              title="Swap Blue and Red Sides"
-              aria-label="Swap Blue and Red Sides"
-            >
-              <ArrowLeftRight className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                onClick={onShareDraft}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  shareCopied
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'text-slate-300 hover:text-[#00E5FF] hover:bg-slate-800/80'
+                }`}
+                title={shareCopied ? 'Shareable link copied!' : 'Copy shareable draft link'}
+              >
+                {shareCopied ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">{shareCopied ? 'Copied' : 'Share'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={onReset}
-              className="p-2 rounded-lg bg-[#121826] border border-slate-700/80 text-slate-300 hover:text-[#FF2A5F] hover:border-[#FF2A5F]/40 transition-colors cursor-pointer"
-              title="Reset Draft"
-              aria-label="Reset Draft"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenAISettings}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                hasGeminiKey
-                  ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/25'
-                  : 'bg-[#00E5FF]/12 border-[#00E5FF]/45 text-[#00E5FF] hover:bg-[#00E5FF]/20'
-              }`}
-              title="Paste or test your Gemini AI Coach API key"
-            >
-              {hasGeminiKey ? (
-                <Sparkles className="w-3.5 h-3.5" />
-              ) : (
-                <KeyRound className="w-3.5 h-3.5" />
-              )}
-              <span>{hasGeminiKey ? 'API Key · Live' : 'Set API Key'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={onReset}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold text-slate-300 hover:text-[#FF2A5F] hover:bg-slate-800/80 transition-colors cursor-pointer"
+                title="Reset Draft"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

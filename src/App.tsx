@@ -186,9 +186,9 @@ export function App() {
     index: 0,
   });
 
-  // Mobile tab navigation & Desktop 5v5 Arena sub-tab (Live Draft vs Comp Decider & Hero Contributions)
+  // Mobile tab navigation & Desktop 5v5 Arena 3-Tab Logical Workspace
   const [mobileTab, setMobileTab] = useState<MobileTab>('draft');
-  const [arenaSubTab, setArenaSubTab] = useState<'draft' | 'comp_studio'>('draft');
+  const [arenaSubTab, setArenaSubTab] = useState<'draft' | 'comp_studio' | 'coach'>('draft');
 
   // Deep AI Coach, Personal Hero Pool & 5-Player Tournament Team Sheet state
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -1393,12 +1393,12 @@ export function App() {
               onSelectStep={handleSelectSlot}
             />
 
-            {/* 5v5 Arena Workspace Switcher + Always-Visible Live Comp Predictor & 5-Comp Decider Strip */}
+            {/* 5v5 Arena Logical 3-Tab Workspace Switcher + Always-Visible Live Comp Decider Strip */}
             {analysis.proFramework && (
               <div className="hud-panel rounded-xl px-3 py-2.5 border border-violet-500/35 flex flex-wrap items-center justify-between gap-2.5">
-                {/* Arena Sub-Tab Switcher */}
+                {/* Arena 3-Tab Switcher: Keeps Live Picking, Comp Strategy, and Deep AI Breakdown cleanly organized! */}
                 <div
-                  className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
+                  className="inline-flex flex-wrap items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5"
                   role="tablist"
                   aria-label="5v5 Arena Workspace Views"
                 >
@@ -1413,7 +1413,7 @@ export function App() {
                         : 'text-slate-400 hover:text-white border border-transparent'
                     }`}
                   >
-                    Live Draft Board
+                    1. Live Draft Board
                   </button>
                   <button
                     type="button"
@@ -1426,7 +1426,21 @@ export function App() {
                         : 'text-slate-400 hover:text-white border border-transparent'
                     }`}
                   >
-                    Comp Decider, Predictor &amp; Hero Contributions
+                    2. Comp Decider &amp; Contributions
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={arenaSubTab === 'coach'}
+                    onClick={() => setArenaSubTab('coach')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      arenaSubTab === 'coach'
+                        ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55'
+                        : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    <BrainCircuit className="w-3.5 h-3.5" />
+                    <span>3. AI Coach &amp; Report</span>
                   </button>
                 </div>
 
@@ -1554,22 +1568,8 @@ export function App() {
                     onSelectHero={handleSelectHero}
                   />
                 </div>
-
-                {/* "Why They Are Winning" Tactical Breakdown & Deep AI Coach */}
-                <div className={mobileTab === 'analytics' ? 'block' : 'hidden lg:block'}>
-                  <TacticalReport
-                    report={tacticalReport}
-                    deepCoach={deepCoach}
-                    deepCoachLoading={deepCoachLoading}
-                    deepCoachNotice={deepCoachNotice}
-                    hasAnyPicks={hasAnyPicks}
-                    hasGeminiKey={hasGeminiKey}
-                    onGenerateDeepCoach={handleGenerateDeepCoach}
-                    onOpenAISettings={() => setAiModalOpen(true)}
-                  />
-                </div>
               </>
-            ) : (
+            ) : arenaSubTab === 'comp_studio' ? (
               /* Dedicated Comp Decider, Enemy Comp Predictor & Hero Contribution Studio Tab */
               analysis.proFramework && (
                 <ProDraftWarRoom
@@ -1585,6 +1585,20 @@ export function App() {
                   }}
                 />
               )
+            ) : (
+              /* Dedicated AI Coach & Full Tactical Breakdown Tab (Zero clutter on Live Draft Board!) */
+              <div className="space-y-4">
+                <TacticalReport
+                  report={tacticalReport}
+                  deepCoach={deepCoach}
+                  deepCoachLoading={deepCoachLoading}
+                  deepCoachNotice={deepCoachNotice}
+                  hasAnyPicks={hasAnyPicks}
+                  hasGeminiKey={hasGeminiKey}
+                  onGenerateDeepCoach={handleGenerateDeepCoach}
+                  onOpenAISettings={() => setAiModalOpen(true)}
+                />
+              </div>
             )}
           </>
         )}

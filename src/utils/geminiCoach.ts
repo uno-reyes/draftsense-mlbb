@@ -1,18 +1,31 @@
 import type {
+  AiBuildPrecisionAdvice,
+  AiBuildScenarioFocus,
+  AiSoloQPickAdvice,
+  AiStrategyMapAdvice,
   DeepCoachResponse,
   DraftAnalysisResult,
   DraftSlot,
   Hero,
+  HeroBuildPlan,
+  Lane,
+  LiveScenarioBranchChance,
+  MapVariantId,
+  PickOrder,
   RankBracket,
+  SoloQRecommendation,
   TacticalReportData,
+  TeamSide,
 } from '../types/draft';
 import { generateBuiltInDeepCoach } from './tacticalEngine';
 
 const STORAGE_KEY_API = 'draftsense_gemini_api_key';
 const STORAGE_KEY_MODEL = 'draftsense_gemini_model';
 
+const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
+
 export const DEFAULT_GEMINI_MODEL =
-  (import.meta.env.VITE_GEMINI_MODEL as string | undefined) || 'gemini-3.5-flash-lite';
+  viteEnv?.VITE_GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 export const GEMINI_MODEL_CHOICES = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite (Fastest & Recommended)' },
@@ -38,7 +51,7 @@ function normalizeModel(raw?: string | null): string {
 }
 
 export function getSavedGeminiConfig(): { apiKey: string; model: string; fromEnv: boolean } {
-  const envKey = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() || '';
+  const envKey = viteEnv?.VITE_GEMINI_API_KEY?.trim() || '';
   let localKey = '';
   let localModel = '';
   try {
@@ -78,6 +91,10 @@ let cachedServerStatus: ServerCoachStatus | null = null;
 
 export async function checkServerCoachStatus(force = false): Promise<ServerCoachStatus> {
   if (cachedServerStatus && !force) return cachedServerStatus;
+  if (typeof window === 'undefined') {
+    cachedServerStatus = { serverKeyConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
+    return cachedServerStatus;
+  }
   try {
     const res = await fetch('/api/coach', { cache: 'no-store' });
     if (res.ok) {
@@ -403,5 +420,437 @@ Return ONLY strict JSON with this exact structure (no markdown fences):
       data: generateBuiltInDeepCoach(blueSlots, redSlots, heroes, analysis, report, bracket),
       fallbackNotice: `Gemini API unavailable (${message}) — seamlessly switched to Built-In Tactical Coach Engine.`,
     };
+  }
+}
+
+function stripJsonFence(raw: string): string {
+  return raw
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```$/i, '')
+    .trim();
+}
+
+const SCENARIO_FOCUS_LABEL: Record<AiBuildScenarioFocus, string> = {
+  balanced: 'Balanced Standard Match',
+  ahead_snowball: 'Ahead / Snowballing Early Lead',
+  behind_defend: 'Behind / Defending High-Ground',
+  teamfight_objective: '5v5 Turtle & Lord Objective Brawls',
+  split_duel: '1-3-1 Split Push & Side-Lane 1v1 Duels',
+};
+
+function buildFallbackBuildPrecision(params: {
+  plan: HeroBuildPlan;
+  allyHeroes: Hero[];
+  enemyHeroes: Hero[];
+  scenarioFocus: AiBuildScenarioFocus;
+}): AiBuildPrecisionAdvice {
+  const { plan, allyHeroes, enemyHeroes, scenarioFocus } = params;
+  const teammates = allyHeroes.filter((h) => h.id !== plan.hero.id);
+  const hasDiggie = teammates.some((h) => h.id === 'diggie');
+  const hasHealer = teammates.some((h) => h.tags.includes('Healer') || h.tags.includes('Shield-Sustain'));
+  const suppressors = enemyHeroes.filter((h) => ['franco', 'kaja', 'barats'].includes(h.id));
+  const heavyCc = enemyHeroes.filter((h) => h.attributes.cc >= 82 && !['franco', 'kaja', 'barats'].includes(h.id));
+  const divers = enemyHeroes.filter((h) => h.roles.includes('Assassin') || h.tags.includes('Backline-Dive'));
+
+  const watchlist: string[] = [];
+  if (suppressors.length > 0) {
+    watchlist.push(`${suppressors.map((h) => h.name).join('/')} Suppress — Purify CANNOT cleanse Suppress; maintain spacing & save Flicker.`);
+  }
+  if (heavyCc.length > 0) {
+    watchlist.push(`${heavyCc.slice(0, 2).map((h) => h.name).join(' + ')} chain CC — track their Flicker/Ult cooldowns before stepping up.`);
+  }
+  if (divers.length > 0) {
+    watchlist.push(`${divers.slice(0, 2).map((h) => h.name).join(' / ')} backline dive — hold defensive active (Wind of Nature / Winter Crown) for their engage.`);
+  }
+  if (watchlist.length === 0) {
+    watchlist.push('Track enemy Mid + Roam missing on river waves before pushing past half-lane.');
+  }
+
+  const teammateComboNote = hasDiggie
+    ? `Ally Diggie covers AoE CC cleanse — play aggressively around Time Journey and prioritize damage/mobility over redundant cleanse.`
+    : hasHealer
+      ? `Synced with ally sustain (${teammates.filter((h) => h.tags.includes('Healer') || h.tags.includes('Shield-Sustain')).map((h) => h.name).join(', ')}) — extend skirmishes and build survival stats that amplify heals/shields.`
+      : `Low ally peel detected (${teammates.map((h) => h.name).slice(0, 3).join(', ') || 'open draft'}) — prioritize self-peel positioning, early defense sub-item, and Flicker discipline.`;
+
+  return {
+    source: 'builtin',
+    modelUsed: 'Built-In Precision Build Engine',
+    generatedAt: new Date().toISOString(),
+    heroId: plan.hero.id,
+    heroName: plan.hero.name,
+    lane: plan.lane,
+    scenarioFocus,
+    battleSpell: plan.battleSpell,
+    battleSpellReason: plan.battleSpellReason,
+    altSpellScenario:
+      plan.lane === 'Jungle'
+        ? 'Keep Retribution; swap Ice ↔ Bloody Retribution if enemy stacks 3+ tanks or high-mobility assassins.'
+        : plan.battleSpell === 'Purify'
+          ? 'Swap to Flicker if your team locks Diggie or enemy misses their CC combo.'
+          : 'Swap to Purify ONLY if enemy locks 2+ purifiable hard-CC setters (Atlas/Tigreal/Zhuxin) and you have no Diggie.',
+    emblemName: plan.emblemSet?.emblemName ?? 'Custom Emblem',
+    emblemTalents: plan.emblemSet
+      ? [
+          plan.emblemSet.tier1Talent.split(' (')[0],
+          plan.emblemSet.tier2Talent.split(' (')[0],
+          plan.emblemSet.tier3Talent.split(' (')[0],
+        ]
+      : ['Thrill / Rupture', 'Bargain Hunter / Tenacity', 'Quantum Charge / Lethal Ignition'],
+    emblemReason:
+      plan.emblemSet?.reason ??
+      `Optimized for ${SCENARIO_FOCUS_LABEL[scenarioFocus]} considering ally peel and enemy lane pressure.`,
+    items: plan.items.map((it) => ({ name: it.name, role: it.slotType, why: it.reason })),
+    teammateComboNote,
+    enemySkillWatchlist: watchlist,
+    scenarioSwaps: {
+      ifAhead:
+        scenarioFocus === 'ahead_snowball'
+          ? 'Lock damage/penetration 3rd item (Malefic Roar / Divine Glaive / Sky Piercer) to end before 12:00.'
+          : 'Delay pure defense to slot 5 and rush penetration/Sky Piercer to snowball towers & objectives.',
+      ifBehind:
+        'Buy a cheap 730g–1020g defensive component (Dreadnaught Armor / Silence Robe) right after Core #2 so you stop dying in high-ground wave clear.',
+      lateGameSwap:
+        'Past 15:00, sell Boots (or Immortality on CD) to fast-swap Immortality → Winter Crown → Rose Gold / Wind of Nature during Evolved Lord fights.',
+    },
+  };
+}
+
+/**
+ * OPTIONAL AI PRECISION ENGINE #1:
+ * Deep Gemini Build, Emblem & Battle Spell Optimizer considering ALL 5 Teammates,
+ * ALL 5 Enemy Hero Skills/CC/Burst/Sustain, and the chosen Match Scenario!
+ */
+export async function generateAiBuildPrecision(params: {
+  plan: HeroBuildPlan;
+  allyHeroes: Hero[];
+  enemyHeroes: Hero[];
+  bracket: RankBracket;
+  scenarioFocus: AiBuildScenarioFocus;
+}): Promise<{ data: AiBuildPrecisionAdvice; notice?: string }> {
+  const { plan, allyHeroes, enemyHeroes, bracket, scenarioFocus } = params;
+  const config = getSavedGeminiConfig();
+
+  let hasServerKey = false;
+  if (!config.apiKey) {
+    const status = await checkServerCoachStatus();
+    hasServerKey = status.serverKeyConfigured;
+  }
+
+  if (!config.apiKey && !hasServerKey) {
+    return {
+      data: buildFallbackBuildPrecision({ plan, allyHeroes, enemyHeroes, scenarioFocus }),
+      notice: 'Using Built-In Precision Engine (configure Gemini API Key in top bar for live LLM analysis).',
+    };
+  }
+
+  const fmtHeroes = (list: Hero[]) =>
+    list
+      .map((h) => `${h.name} (${h.roles.join('/')}, ${h.damageType}, tags: ${h.tags.slice(0, 4).join(', ')})`)
+      .join('; ') || 'None locked yet';
+
+  const prompt = `You are a world-champion MPL / M-Series MLBB Itemization, Emblem & Battle Spell Specialist (Patch 2.2.23).
+Optimize the EXACT Battle Spell, Revamped MLBB Emblem (3-tier talents), and 6-Item Build for this hero, STRICTLY considering:
+1. All 5 Teammates (e.g. ally Diggie cleanse, ally healers/shields, ally frontline/engage, team anti-heal coverage)
+2. All 5 Enemy Heroes & their SPECIFIC SKILLS (remember: Purify CANNOT cleanse Suppress like Franco/Kaja/Barats; Wind of Nature only blocks Physical; Athena's counters magic burst vs Radiant counters magic DPS)
+3. The selected Match Scenario: ${SCENARIO_FOCUS_LABEL[scenarioFocus]}
+
+TARGET HERO: ${plan.hero.name} (${plan.lane}, ${plan.hero.roles.join('/')}, ${plan.hero.damageType})
+BRACKET: ${bracket}
+ALLIED TEAM: ${fmtHeroes(allyHeroes)}
+ENEMY TEAM: ${fmtHeroes(enemyHeroes)}
+BASELINE DETERMINISTIC PLAN:
+- Spell: ${plan.battleSpell}
+- Emblem: ${plan.emblem}
+- Items: ${plan.items.map((i) => i.name).join(' → ')}
+
+Return ONLY valid JSON matching this exact schema (no markdown fences):
+{
+  "battleSpell": "Exact MLBB Battle Spell",
+  "battleSpellReason": "1-2 sharp sentences citing specific enemy skills AND ally peel/cleanse.",
+  "altSpellScenario": "When to swap to an alternative spell in loading screen.",
+  "emblemName": "Exact MLBB Emblem (e.g. Assassin Emblem / Mage Emblem / Tank Emblem / Fighter Emblem / Support Emblem / Marksman Emblem)",
+  "emblemTalents": ["Tier 1 Talent", "Tier 2 Talent", "Tier 3 Core Talent"],
+  "emblemReason": "Why these 3 talents beat this exact enemy lane & team comp.",
+  "items": [
+    { "name": "Item 1 (Boots)", "role": "boots|core|counter|defense", "why": "Specific reason vs enemy/with ally" },
+    { "name": "Item 2", "role": "core|counter|defense", "why": "..." },
+    { "name": "Item 3", "role": "core|counter|defense", "why": "..." },
+    { "name": "Item 4", "role": "core|counter|defense", "why": "..." },
+    { "name": "Item 5", "role": "core|counter|defense", "why": "..." },
+    { "name": "Item 6", "role": "core|counter|defense", "why": "..." }
+  ],
+  "teammateComboNote": "How your build/spell/emblem specifically adapts to your drafted teammates.",
+  "enemySkillWatchlist": ["Specific enemy skill/combo #1 to counter/respect", "Specific enemy skill/combo #2", "Specific enemy skill/combo #3"],
+  "scenarioSwaps": {
+    "ifAhead": "Exact item swap when snowballing early.",
+    "ifBehind": "Exact defensive sub-item/pivot when behind.",
+    "lateGameSwap": "Exact 15+ min late-game swap (e.g. Immortality/Winter Crown/Wind of Nature)."
+  }
+}`;
+
+  try {
+    const res = await invokeCoachBackendOrDirect({
+      prompt,
+      model: config.model,
+      customApiKey: config.apiKey,
+    });
+    if (!res.ok) throw new Error(res.error);
+
+    const parsed = JSON.parse(stripJsonFence(res.text)) as Partial<AiBuildPrecisionAdvice>;
+    if (!parsed.battleSpell || !Array.isArray(parsed.items) || parsed.items.length < 4) {
+      throw new Error('Incomplete build JSON returned by Gemini');
+    }
+
+    const talents = Array.isArray(parsed.emblemTalents) && parsed.emblemTalents.length >= 3
+      ? ([String(parsed.emblemTalents[0]), String(parsed.emblemTalents[1]), String(parsed.emblemTalents[2])] as [string, string, string])
+      : buildFallbackBuildPrecision({ plan, allyHeroes, enemyHeroes, scenarioFocus }).emblemTalents;
+
+    return {
+      data: {
+        source: 'gemini',
+        modelUsed: res.modelUsed,
+        generatedAt: new Date().toISOString(),
+        heroId: plan.hero.id,
+        heroName: plan.hero.name,
+        lane: plan.lane,
+        scenarioFocus,
+        battleSpell: parsed.battleSpell,
+        battleSpellReason: parsed.battleSpellReason ?? plan.battleSpellReason,
+        altSpellScenario: parsed.altSpellScenario ?? 'Adjust spell if enemy flexes lanes.',
+        emblemName: parsed.emblemName ?? (plan.emblemSet?.emblemName ?? 'Custom Emblem'),
+        emblemTalents: talents,
+        emblemReason: parsed.emblemReason ?? '',
+        items: parsed.items.slice(0, 6).map((it) => ({
+          name: String(it.name ?? ''),
+          role: String(it.role ?? 'core'),
+          why: String(it.why ?? ''),
+        })),
+        teammateComboNote: parsed.teammateComboNote ?? '',
+        enemySkillWatchlist: Array.isArray(parsed.enemySkillWatchlist)
+          ? parsed.enemySkillWatchlist.slice(0, 4).map(String)
+          : [],
+        scenarioSwaps: {
+          ifAhead: parsed.scenarioSwaps?.ifAhead ?? 'Press penetration & objective tempo.',
+          ifBehind: parsed.scenarioSwaps?.ifBehind ?? 'Rush cheap defensive component.',
+          lateGameSwap: parsed.scenarioSwaps?.lateGameSwap ?? 'Swap Immortality → Winter Crown on CD.',
+        },
+      },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gemini unavailable';
+    return {
+      data: buildFallbackBuildPrecision({ plan, allyHeroes, enemyHeroes, scenarioFocus }),
+      notice: `AI unavailable (${message}) — showing Built-In Precision Build Analysis.`,
+    };
+  }
+}
+
+/**
+ * OPTIONAL AI PRECISION ENGINE #2:
+ * Live Solo-Q Pick, Spell/Emblem & Win-Plan Advisor!
+ */
+export async function generateAiSoloQPickAdvice(params: {
+  mySide: TeamSide;
+  myPickOrder: PickOrder;
+  myLane: Lane | 'ALL';
+  allyHeroes: Hero[];
+  enemyHeroes: Hero[];
+  bannedNames: string[];
+  topRecs: SoloQRecommendation[];
+  bracket: RankBracket;
+}): Promise<{ data: AiSoloQPickAdvice; notice?: string }> {
+  const { mySide, myPickOrder, myLane, allyHeroes, enemyHeroes, bannedNames, topRecs, bracket } = params;
+  const top1 = topRecs[0];
+  const top2 = topRecs[1];
+
+  const fallback: AiSoloQPickAdvice = {
+    source: 'builtin',
+    modelUsed: 'Built-In Solo-Q Engine',
+    generatedAt: new Date().toISOString(),
+    recommendedHero: top1?.hero.name ?? 'Meta Flex',
+    backupHero: top2?.hero.name ?? 'Comfort Staple',
+    confidenceLabel: myPickOrder >= 4 ? 'High-Precision Counter Slot' : 'Blind-Safe Priority Slot',
+    whyThisPick: top1
+      ? `${top1.hero.name} (${top1.verdict}, ${top1.totalScore}/99) best fits ${mySide.toUpperCase()} S${myPickOrder} ${myLane}: ${top1.reasons.join(' · ')}.`
+      : 'Lock a high-agency blind-safe meta staple that covers team frontline or DPS gaps.',
+    spellAndEmblemTip:
+      myLane === 'Jungle'
+        ? 'Run Seasoned Hunter + Retribution tailored to enemy mobility (Ice) or tanks (Bloody).'
+        : enemyHeroes.filter((e) => e.attributes.cc >= 82).length >= 2
+          ? 'Consider Purify (unless enemy CC is Suppress like Franco/Kaja — then keep Flicker!).'
+          : 'Flicker / lane-winning combat spell with Bargain Hunter or Tenacity depending on dive threat.',
+    enemySkillsToRespect:
+      enemyHeroes.slice(0, 3).map((e) => `${e.name}: respect ${e.roles[0]} engage/burst window`) || [
+        'Watch missing enemy Roam + Mid on 2:00 Turtle rotation.',
+      ],
+    winPlan:
+      myPickOrder >= 4
+        ? 'Punish the revealed enemy draft directly, secure wave priority before 2:00 Turtle, and play around your strongest ally.'
+        : 'Stay deathless in early lane, hide your win-condition angle, and scale cleanly into mid-game skirmishes.',
+  };
+
+  const config = getSavedGeminiConfig();
+  let hasServerKey = false;
+  if (!config.apiKey) {
+    const status = await checkServerCoachStatus();
+    hasServerKey = status.serverKeyConfigured;
+  }
+  if (!config.apiKey && !hasServerKey) {
+    return { data: fallback, notice: 'Using Built-In Solo-Q Engine (configure Gemini API Key for live LLM advice).' };
+  }
+
+  const prompt = `You are a 200-Star Mythical Immortal MLBB Solo-Q Coach (Patch 2.2.23).
+Recommend the single sharpest hero pick for THIS exact Solo-Q lobby, plus quick Spell/Emblem and enemy skill warnings.
+
+PLAYER SLOT: ${mySide.toUpperCase()} Side, Pick S${myPickOrder}/5, Role: ${myLane}, Bracket: ${bracket}
+LOCKED TEAMMATES: ${allyHeroes.map((h) => h.name).join(', ') || 'None yet'}
+LOCKED ENEMIES (lanes unknown until load): ${enemyHeroes.map((h) => h.name).join(', ') || 'None yet'}
+BANS: ${bannedNames.join(', ') || 'None'}
+TOP ENGINE CANDIDATES: ${topRecs.slice(0, 5).map((r) => `${r.hero.name} (${r.verdict}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%)`).join('; ')}
+
+Return ONLY valid JSON:
+{
+  "recommendedHero": "Best pick name (prefer open hero from candidates)",
+  "backupHero": "Second best pick if stolen/banned",
+  "confidenceLabel": "Short 3-5 word badge",
+  "whyThisPick": "2 sharp sentences considering teammates, enemy skills, and pick order.",
+  "spellAndEmblemTip": "Exact recommended Battle Spell & Emblem talent setup for this lobby.",
+  "enemySkillsToRespect": ["Enemy skill/combo 1", "Enemy skill/combo 2"],
+  "winPlan": "Concrete 1-2 sentence Solo-Q carry win plan."
+}`;
+
+  try {
+    const res = await invokeCoachBackendOrDirect({
+      prompt,
+      model: config.model,
+      customApiKey: config.apiKey,
+    });
+    if (!res.ok) throw new Error(res.error);
+    const parsed = JSON.parse(stripJsonFence(res.text)) as Partial<AiSoloQPickAdvice>;
+    if (!parsed.recommendedHero || !parsed.whyThisPick) throw new Error('Incomplete Solo-Q JSON');
+
+    return {
+      data: {
+        source: 'gemini',
+        modelUsed: res.modelUsed,
+        generatedAt: new Date().toISOString(),
+        recommendedHero: parsed.recommendedHero,
+        backupHero: parsed.backupHero ?? fallback.backupHero,
+        confidenceLabel: parsed.confidenceLabel ?? 'Gemini Solo-Q Pick',
+        whyThisPick: parsed.whyThisPick,
+        spellAndEmblemTip: parsed.spellAndEmblemTip ?? fallback.spellAndEmblemTip,
+        enemySkillsToRespect: Array.isArray(parsed.enemySkillsToRespect)
+          ? parsed.enemySkillsToRespect.slice(0, 3).map(String)
+          : fallback.enemySkillsToRespect,
+        winPlan: parsed.winPlan ?? fallback.winPlan,
+      },
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Gemini unavailable';
+    return { data: fallback, notice: `AI unavailable (${msg}) — showing Built-In Solo-Q Coach.` };
+  }
+}
+
+/**
+ * OPTIONAL AI PRECISION ENGINE #3:
+ * Live Strategy Map MPL Shotcaller (evaluates current timestamp, map variant, wave-clear chances, turrets & 5v5 comps!)
+ */
+export async function generateAiStrategyMapAdvice(params: {
+  timeLabel: string;
+  mapVariant: MapVariantId;
+  allySide: TeamSide;
+  allyHeroes: string[];
+  enemyHeroes: string[];
+  activeScenarioName: string;
+  scenarioChances: LiveScenarioBranchChance[];
+  blueTurretsUp: number;
+  redTurretsUp: number;
+  blueGoldDiff: number;
+}): Promise<{ data: AiStrategyMapAdvice; notice?: string }> {
+  const {
+    timeLabel,
+    mapVariant,
+    allySide,
+    allyHeroes,
+    enemyHeroes,
+    activeScenarioName,
+    scenarioChances,
+    blueTurretsUp,
+    redTurretsUp,
+    blueGoldDiff,
+  } = params;
+
+  const topBranch = scenarioChances[0];
+  const fallback: AiStrategyMapAdvice = {
+    source: 'builtin',
+    modelUsed: 'Built-In Macro Shotcaller',
+    generatedAt: new Date().toISOString(),
+    headline: `${allySide.toUpperCase()} Shotcall @ ${timeLabel} (${activeScenarioName})`,
+    next30sCall: topBranch
+      ? `${topBranch.yourBestAnswer}`
+      : 'Secure Mid lane wave priority first, then rotate with your Roam to claim river bush vision.',
+    waveClearVsObjective:
+      'Rule of thumb: Always fast-clear Mid wave 12–15s BEFORE stepping into Turtle/Lord pit so enemy cannot trade free turrets.',
+    bushAndTrapWarning:
+      'Before walking into unlit river/mid bushes, send your Tank/Roam first or check with a long-range skill.',
+    teamfightExecution:
+      'Hold key CC & defensive spells for the enemy’s main dive or carry combo rather than blowing everything on their Tank.',
+  };
+
+  const config = getSavedGeminiConfig();
+  let hasServerKey = false;
+  if (!config.apiKey) {
+    const status = await checkServerCoachStatus();
+    hasServerKey = status.serverKeyConfigured;
+  }
+  if (!config.apiKey && !hasServerKey) {
+    return { data: fallback, notice: 'Using Built-In Macro Shotcaller (configure Gemini API Key for live LLM shotcalling).' };
+  }
+
+  const prompt = `You are an MPL Championship In-Game Shotcaller & Macro Coach (MLBB Patch 2.2.23).
+Give a razor-sharp 30-second shotcall for YOUR TEAM (${allySide.toUpperCase()} side) at timestamp ${timeLabel}.
+
+MAP VARIANT: ${mapVariant}
+ACTIVE SCENARIO: ${activeScenarioName}
+YOUR TEAM (${allySide.toUpperCase()}): ${allyHeroes.join(', ') || 'Standard 5v5'}
+ENEMY TEAM: ${enemyHeroes.join(', ') || 'Standard 5v5'}
+BOARD STATE: Blue Turrets ${blueTurretsUp}/9, Red Turrets ${redTurretsUp}/9, Blue Gold Diff: ${blueGoldDiff >= 0 ? '+' : ''}${blueGoldDiff}g
+LIVE PROBABILITY ASSUMPTIONS: ${scenarioChances.map((c) => `${c.label} (${c.probabilityPct}%)`).join('; ')}
+
+Return ONLY valid JSON:
+{
+  "headline": "Short urgent MPL shotcall headline",
+  "next30sCall": "Exact step-by-step call for the next 30 seconds (who clears what, who zones where).",
+  "waveClearVsObjective": "Clear decision: should you fast-clear waves/camps first, contest objective, or cross-map trade?",
+  "bushAndTrapWarning": "Specific bush/ambush warning based on enemy heroes & dark zones.",
+  "teamfightExecution": "Exact spell/combo target priority if a fight breaks out right now."
+}`;
+
+  try {
+    const res = await invokeCoachBackendOrDirect({
+      prompt,
+      model: config.model,
+      customApiKey: config.apiKey,
+    });
+    if (!res.ok) throw new Error(res.error);
+    const parsed = JSON.parse(stripJsonFence(res.text)) as Partial<AiStrategyMapAdvice>;
+    if (!parsed.headline || !parsed.next30sCall) throw new Error('Incomplete Strategy Map JSON');
+
+    return {
+      data: {
+        source: 'gemini',
+        modelUsed: res.modelUsed,
+        generatedAt: new Date().toISOString(),
+        headline: parsed.headline,
+        next30sCall: parsed.next30sCall,
+        waveClearVsObjective: parsed.waveClearVsObjective ?? fallback.waveClearVsObjective,
+        bushAndTrapWarning: parsed.bushAndTrapWarning ?? fallback.bushAndTrapWarning,
+        teamfightExecution: parsed.teamfightExecution ?? fallback.teamfightExecution,
+      },
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Gemini unavailable';
+    return { data: fallback, notice: `AI unavailable (${msg}) — showing Built-In Macro Shotcaller.` };
   }
 }

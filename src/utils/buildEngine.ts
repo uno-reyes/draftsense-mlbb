@@ -147,11 +147,23 @@ function chooseBoots(
   };
 }
 
+const SUPPRESS_HERO_IDS = new Set(['franco', 'kaja', 'barats']);
+
 function chooseBattleSpellAndEmblem(
   hero: Hero,
   lane: Lane,
-  threats: ThreatProfile
+  threats: ThreatProfile,
+  allyHeroes: Hero[] = []
 ): { spell: string; spellReason: string; emblem: string } {
+  const allyHasDiggieCleanse = allyHeroes.some((a) => a.id === 'diggie' && a.id !== hero.id);
+  const allyHasPeelSupport = allyHeroes.some(
+    (a) =>
+      a.id !== hero.id &&
+      (a.tags.includes('Healer') || a.tags.includes('Cleanse') || a.tags.includes('Shield-Sustain'))
+  );
+  const purifiableHeavyCC = threats.heavyCCHeroes.filter((e) => !SUPPRESS_HERO_IDS.has(e.id));
+  const suppressEnemies = threats.heavyCCHeroes.filter((e) => SUPPRESS_HERO_IDS.has(e.id));
+
   // Jungle always takes Retribution
   if (lane === 'Jungle') {
     const retriType =
@@ -178,9 +190,10 @@ function chooseBattleSpellAndEmblem(
     };
   }
 
-  // Purify counter check when enemy has 2+ Hard CC engagers and hero is carry/immobile
+  // Purify counter check: ONLY for Purifiable CC (never waste Purify for Suppress like Franco/Kaja, or when Ally Diggie already cleanses!)
   const needsPurify =
-    threats.heavyCCHeroes.length >= 2 &&
+    purifiableHeavyCC.length >= 2 &&
+    !allyHasDiggieCleanse &&
     hero.attributes.frontline <= 50 &&
     !hero.tags.includes('Cleanse') &&
     lane !== 'Roam';
@@ -188,10 +201,10 @@ function chooseBattleSpellAndEmblem(
   if (needsPurify) {
     return {
       spell: 'Purify',
-      spellReason: `Mandatory CC cleanse vs ${threats.heavyCCHeroes
+      spellReason: `Mandatory CC cleanse vs ${purifiableHeavyCC
         .slice(0, 2)
         .map((h) => h.name)
-        .join(' & ')}`,
+        .join(' & ')}${suppressEnemies.length > 0 ? ` (note: dodge ${suppressEnemies[0].name} Suppress via spacing)` : ''}`,
       emblem: hero.roles.includes('Mage')
         ? 'Mage Emblem · Rupture + Bargain Hunter + Impure Rage'
         : 'Marksman Emblem · Swift + Tenacity + Quantum Charge',
@@ -238,24 +251,36 @@ function chooseBattleSpellAndEmblem(
 
   if (lane === 'Mid') {
     const useFlameshot = ['novaria', 'xavier', 'cecilion', 'pharsa', 'gord'].includes(hero.id);
+    const safeForFlameshot =
+      useFlameshot && (threats.diveAssassins.length === 0 || allyHasPeelSupport) && suppressEnemies.length === 0;
     return {
-      spell: useFlameshot && threats.diveAssassins.length === 0 ? 'Flameshot' : 'Flicker',
-      spellReason:
-        useFlameshot && threats.diveAssassins.length === 0
-          ? 'Long-range poke finish + knockback self-peel'
-          : 'Reposition away from enemy dive or extend combo reach',
+      spell: safeForFlameshot ? 'Flameshot' : 'Flicker',
+      spellReason: safeForFlameshot
+        ? `Long-range poke finish + self-peel${allyHasPeelSupport ? ' (backed by ally peel)' : ''}`
+        : suppressEnemies.length > 0
+          ? `Reposition out of ${suppressEnemies[0].name} Suppress range (Purify cannot cleanse Suppress!)`
+          : allyHasDiggieCleanse
+            ? 'Ally Diggie handles CC cleanse — Flicker gives superior dodge & combo reach'
+            : 'Reposition away from enemy dive or extend combo reach',
       emblem: 'Mage Emblem · Rupture + Bargain Hunter + Lethal Ignition',
     };
   }
 
-  // Gold lane default
+  // Gold lane default (considers ally Diggie/peel + enemy dive/suppress!)
   const useInspire = ['moskov', 'miya', 'wanwan', 'melissa', 'obsidia', 'irithel'].includes(hero.id);
+  const safeForInspire =
+    useInspire &&
+    (threats.diveAssassins.length <= 1 || allyHasPeelSupport) &&
+    suppressEnemies.length === 0;
   return {
-    spell: useInspire && threats.diveAssassins.length <= 1 ? 'Inspire' : 'Flicker',
-    spellReason:
-      useInspire && threats.diveAssassins.length <= 1
-        ? 'Maximizes attack-speed burst & lifesteal in 1v1/teamfight spikes'
-        : 'Essential escape & kiting mobility vs enemy engage/assassins',
+    spell: safeForInspire ? 'Inspire' : 'Flicker',
+    spellReason: safeForInspire
+      ? `Maximizes attack-speed burst & lifesteal${allyHasDiggieCleanse ? ' (Ally Diggie covers CC cleanse!)' : allyHasPeelSupport ? ' (protected by ally peel)' : ''}`
+      : suppressEnemies.length > 0
+        ? `Keep Flicker to dodge ${suppressEnemies[0].name} Suppress — Purify cannot remove Suppress!`
+        : allyHasDiggieCleanse
+          ? 'Ally Diggie covers CC cleanse — Flicker gives top escape & kiting mobility'
+          : 'Essential escape & kiting mobility vs enemy engage/assassins',
     emblem:
       hero.damageType === 'Magic'
         ? 'Mage Emblem · Agility + Bargain Hunter + Impure Rage'
@@ -547,7 +572,7 @@ export function buildHeroPlan(params: {
   const { hero, side, lane, enemyHeroes, allyHeroes, isUserHero = false } = params;
   const threats = analyzeEnemyThreats(enemyHeroes);
   const boots = chooseBoots(hero, lane, threats);
-  const { spell, spellReason, emblem } = chooseBattleSpellAndEmblem(hero, lane, threats);
+  const { spell, spellReason, emblem } = chooseBattleSpellAndEmblem(hero, lane, threats, allyHeroes);
 
   const items: BuildItemRecommendation[] = [boots];
   const pushUnique = (item: BuildItemRecommendation) => {
