@@ -490,8 +490,8 @@ function buildFallbackBuildPrecision(params: {
   const teammates = allyHeroes.filter((h) => h.id !== plan.hero.id);
   const hasDiggie = teammates.some((h) => h.id === 'diggie');
   const hasHealer = teammates.some((h) => h.tags.includes('Healer') || h.tags.includes('Shield-Sustain'));
-  const suppressors = enemyHeroes.filter((h) => ['franco', 'kaja', 'barats'].includes(h.id));
-  const heavyCc = enemyHeroes.filter((h) => h.attributes.cc >= 82 && !['franco', 'kaja', 'barats'].includes(h.id));
+  const suppressors = enemyHeroes.filter((h) => ['franco', 'barats'].includes(h.id));
+  const heavyCc = enemyHeroes.filter((h) => h.attributes.cc >= 82 && !['franco', 'barats'].includes(h.id));
   const divers = enemyHeroes.filter((h) => h.roles.includes('Assassin') || h.tags.includes('Backline-Dive'));
 
   const watchlist: string[] = [];
@@ -601,7 +601,7 @@ Optimize the EXACT Battle Spell, Custom Emblem (3-tier talents including War Cry
   * Roam Blessings: Conceal & Dire Hit now require dealing active hero damage for bonus gold; Favor & Encourage keep support income.
 - STRICTLY CONSIDER:
 1. All 5 Teammates (e.g. ally Diggie cleanse frees carries from Purify; ally healers/peel; team anti-heal coverage)
-2. All 5 Enemy Heroes & their SPECIFIC PATCH 2.2.23 SKILLS (e.g. Purify CANNOT cleanse Suppress like Franco/Kaja/Barats; Revamped Alice uses NO Mana; Revamped Kimmy converts ASpd 1:1 to Magic Power; Revamped Masha breaks Wounds into Feral State; Revamped Popol mounts Kupa; Revamped Granger uses infinite Demonic Energy; Hirara drag-combines S1+S2; Marcel converts HP to Hybrid DEF; Obsidia Ult tethers dashes!)
+2. All 5 Enemy Heroes & their SPECIFIC PATCH 2.2.23 SKILLS (e.g. Purify CANNOT cleanse true Suppress like Franco/Barats; Revamped Kaja [Patch 2.1.95] flies over walls with S2 Soaring Wings and casts AoE Divine Binding lasso zone — Purify/Winter Crown CAN counter it; Revamped Rafaela has global Divine Resurrection ally revive; Revamped Grock has all-skill CC immunity + pull-wall S2; Revamped Eudora has AoE Superconductor bounce-stun & 40% MS chain; Revamped Aulus has 4-stack %HP slam + S2 recast dash + Cleaving Axe Ult; Revamped Alice uses NO Mana; Revamped Kimmy converts ASpd 1:1 to Magic Power; Revamped Masha breaks Wounds into Feral State; Revamped Popol mounts Kupa; Revamped Granger uses infinite Demonic Energy; Hirara drag-combines S1+S2; Marcel converts HP to Hybrid DEF; Obsidia Ult tethers dashes!)
 3. The selected Match Scenario: ${SCENARIO_FOCUS_LABEL[scenarioFocus]}
 
 TARGET HERO: ${plan.hero.name} (${plan.lane}, ${plan.hero.roles.join('/')}, ${plan.hero.damageType})
@@ -727,7 +727,7 @@ export async function generateAiSoloQPickAdvice(params: {
       myLane === 'Jungle'
         ? 'Run Seasoned Hunter + Retribution tailored to enemy mobility (Ice) or tanks (Bloody).'
         : enemyHeroes.filter((e) => e.attributes.cc >= 82).length >= 2
-          ? 'Consider Purify (unless enemy CC is Suppress like Franco/Kaja — then keep Flicker!).'
+          ? 'Consider Purify (unless enemy CC is true Suppress like Franco/Barats — then keep Flicker!).'
           : 'Flicker / lane-winning combat spell with Bargain Hunter or Tenacity depending on dive threat.',
     enemySkillsToRespect:
       enemyHeroes.slice(0, 3).map((e) => `${e.name}: respect ${e.roles[0]} engage/burst window`) || [
@@ -977,7 +977,8 @@ function resolveOpenHeroByName(
   );
 }
 
-const SUPPRESS_HERO_IDS = new Set(['franco', 'kaja', 'barats']);
+// Patch 2.2.23 true unpurifiable Suppress heroes (Revamped Kaja Ult is now AoE Divine Binding lasso!)
+const SUPPRESS_HERO_IDS = new Set(['franco', 'barats']);
 const HEAVY_SUSTAIN_HERO_IDS = new Set([
   'estes',
   'floryn',
@@ -1868,7 +1869,7 @@ CRITICAL RULES:
 - ONLY recommend hero names that are CURRENTLY OPEN (NEVER recommend any already-picked or banned hero!).
 - Enemy hero lanes are UNKNOWN until the loading screen — treat enemy lanes ONLY as AI-predicted probabilities!
 - Think through EVERY tactical dimension before ranking: (1) Live 698-game MPL Pro Tournament priority & lane WR, (2) Team Combos & Engage/Follow-Up Setups, (3) Direct & GMS Empirical Counters, (4) All 5 Combat Scenarios (Pit Fight, Bush Pick-Off, Siege/Poke, Split Tempo, Early Invade), (5) Battle Spell rules (Suppress CANNOT be Purified; heavy AoE CC rewards Purify/CC-immune; sustain requires Anti-Heal), (6) Mobility, Rotation Speed (MS/Wall-Hop/Global) & Poke/Engage Range, (7) Lane & 5-Comp Compatibility, and (8) Closing Critical Draft Gaps so YOUR TEAM WINS THE DRAFT!
-- Follow Patch 2.2.23 meta (Chastise Pauldron replaced Twilight Armor; Dominance Ice is Hybrid DEF + Anti-Heal; revamped Alice has no mana; revamped Popol mounts Kupa; Hirara/Marcel/Obsidia/Sora/Zetian/Kalea are active).
+- Follow Patch 2.2.23 meta & ALL hero revamps (Chastise Pauldron replaced Twilight Armor; Dominance Ice is Hybrid DEF + Anti-Heal; Revamped Kaja [2.1.95] flies over walls with S2 Soaring Wings and casts AoE Divine Binding lasso — NO LONGER single-target unpurifiable Suppress; only Franco & Barats have true unpurifiable Suppress; Revamped Rafaela has global Divine Resurrection ally revive; Revamped Grock has all-skill CC immunity & pull-wall S2; Revamped Eudora has AoE Superconductor bounce-stun + 40% MS chain; Revamped Aulus has 4-stack %HP slam + S2 recast dash + Cleaving Axe Ult; Revamped Freya uses 6 Sacred Orbs; Revamped Alice has no mana; Revamped Popol mounts Kupa; Hirara/Marcel/Obsidia/Sora/Zetian/Kalea are active).
 - Be 100% biased toward helping YOUR TEAM (${userSide.toUpperCase()} side) WIN THE DRAFT!
 
 LOBBY & PRO TOURNAMENT TELEMETRY:

@@ -188,7 +188,8 @@ function chooseBoots(
   };
 }
 
-const SUPPRESS_HERO_IDS = new Set(['franco', 'kaja', 'barats']);
+// True unpurifiable Suppress heroes in Patch 2.2.23 (Kaja was revamped in Patch 2.1.95 to AoE Divine Binding lasso!)
+const SUPPRESS_HERO_IDS = new Set(['franco', 'barats']);
 
 function chooseBattleSpellAndEmblem(
   hero: Hero,
@@ -231,7 +232,7 @@ function chooseBattleSpellAndEmblem(
     };
   }
 
-  // Purify counter check: ONLY for Purifiable CC (never waste Purify for Suppress like Franco/Kaja, or when Ally Diggie already cleanses!)
+  // Purify counter check: ONLY for Purifiable CC (never waste Purify for true Suppress like Franco/Barats, or when Ally Diggie already cleanses!)
   const needsPurify =
     purifiableHeavyCC.length >= 2 &&
     !allyHasDiggieCleanse &&

@@ -1469,9 +1469,9 @@
       "attributes": {
         "burst": 68,
         "sustainedDps": 94,
-        "cc": 24,
+        "cc": 44,
         "frontline": 60,
-        "mobility": 70,
+        "mobility": 78,
         "sustain": 72,
         "objective": 88
       },
@@ -5183,7 +5183,7 @@
         "sustainedDps": 38,
         "cc": 76,
         "frontline": 16,
-        "mobility": 22,
+        "mobility": 46,
         "sustain": 18,
         "objective": 44
       },
@@ -5193,7 +5193,8 @@
         "late": 72
       },
       "tags": [
-        "Pick-Off"
+        "Pick-Off",
+        "Wombo-Combo"
       ],
       "strongAgainst": [
         "fanny",
@@ -6799,7 +6800,8 @@
       "tags": [
         "Hard-Engage",
         "Cleanse",
-        "Wombo-Combo"
+        "Wombo-Combo",
+        "Anti-Dash"
       ],
       "strongAgainst": [
         "johnson",
@@ -9618,9 +9620,9 @@
       "attributes": {
         "burst": 58,
         "sustainedDps": 38,
-        "cc": 92,
+        "cc": 94,
         "frontline": 74,
-        "mobility": 62,
+        "mobility": 84,
         "sustain": 66,
         "objective": 46
       },
@@ -9630,9 +9632,10 @@
         "late": 82
       },
       "tags": [
-        "Anti-Dash",
-        "Pick-Off",
-        "Hard-Engage"
+        "Hard-Engage",
+        "Wombo-Combo",
+        "High-Mobility",
+        "Anti-Dash"
       ],
       "strongAgainst": [
         "fanny",
@@ -14939,7 +14942,7 @@
         "sustainedDps": 88,
         "cc": 82,
         "frontline": 42,
-        "mobility": 52,
+        "mobility": 78,
         "sustain": 38,
         "objective": 96
       },
@@ -15087,7 +15090,8 @@
       "tags": [
         "Healer",
         "Cleanse",
-        "Poke-Zone"
+        "Poke-Zone",
+        "Global-Macro"
       ],
       "strongAgainst": [
         "natalia",

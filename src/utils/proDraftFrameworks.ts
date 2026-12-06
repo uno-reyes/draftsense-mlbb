@@ -384,7 +384,7 @@ function triangleBeats(a: StrategyTriangleId, b: StrategyTriangleId): boolean {
 
 function counterStyleFor(enemyStyle: StrategyTriangleId): string {
   if (enemyStyle === 'group_up') {
-    return 'Pick Off (Catch & Burst) or Disengage/Cleanse — catch rotators before 5v5 sets form (Chou, Kaja, Franco, Saber, Diggie, Faramis).';
+    return 'Pick Off (Catch & Burst) or Disengage/Cleanse — catch rotators before 5v5 sets form (Chou, Franco, Saber, Kalea, Diggie, Faramis).';
   }
   if (enemyStyle === 'pick_off') {
     return 'Split Push (1-3-1 Macro) & Durable Frontline — push opposite waves with mobile splitters so pick-off heroes find no isolated squishies (Benedetta, Ling, Claude, Hylos, Minotaur).';
@@ -861,7 +861,7 @@ export function predictEnemyComp(params: {
       raw.poke += 10;
       raw.split += 9;
       clues.push(`Banned ${banHero.name} (Hard Engage) → clears lane for Poke or Split`);
-    } else if (tags.has('Pick-Off') || banHero.id === 'kaja' || banHero.id === 'franco' || banHero.id === 'chou' || banHero.id === 'chip') {
+    } else if (tags.has('Pick-Off') || banHero.id === 'franco' || banHero.id === 'chou' || banHero.id === 'chip' || banHero.id === 'kalea') {
       raw.protect += 9;
       raw.split += 9;
       clues.push(`Banned ${banHero.name} (Catch/Suppress) → avoids side-lane/carry pick-offs`);
@@ -2208,7 +2208,7 @@ export function evaluateProDraftFramework(params: {
       'Strategic Counter-Ban Alert: Engage / AoE Teamfight comps MUST ban Diggie (Time Journey) & Faramis (Cult Altar), or leave 2 OP baits open to force an awkward R1–R2.';
   } else if (blue.draftPattern === 'protect_carry' || red.draftPattern === 'protect_carry') {
     strategicBanTip =
-      'Strategic Counter-Ban Alert: Protect-the-Carry comps MUST ban backline diving Assassins (Fanny, Ling, Hayabusa, Joy) & burst Suppressors (Franco, Kaja).';
+      'Strategic Counter-Ban Alert: Protect-the-Carry comps MUST ban backline diving Assassins (Fanny, Ling, Hayabusa, Joy) & burst Suppressors (Franco, Barats) or AoE Setters (Kaja, Atlas).';
   } else if (blue.draftPattern === 'pickoff_catch' || red.draftPattern === 'pickoff_catch') {
     strategicBanTip =
       'Strategic Counter-Ban Alert: Catch / Pick-Off comps should ban global savers & peelers (Mathilda, Chip, Diggie, Estes) that deny clean 1-shot catches.';
