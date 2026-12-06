@@ -1236,15 +1236,15 @@ export function App() {
   useEffect(() => {
     if (!autoAiDraft || appMode !== 'arena' || arenaSubTab !== 'draft') return;
     if (heroes.length === 0) return;
-    // Automatically run live AI right after any pick/ban is locked OR whenever it's YOUR pick turn!
-    const hasBoardActivity = completedSteps > 0 || (activeTarget?.type === 'pick' && activeTarget.side === mySide);
-    if (!hasBoardActivity) return;
+    // Partner live AI across EVERY phase from Turn 1 (Ban #1 -> Picks -> Phase-2 Bans -> Draft Complete!)
+    const shouldAutoRun = completedSteps > 0 || activeTarget !== null;
+    if (!shouldAutoRun) return;
     const timer = window.setTimeout(() => {
       void handleRunAiDraftPrediction();
     }, 280);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoAiDraft, appMode, arenaSubTab, aiTriggerFingerprint]);
+  }, [autoAiDraft, appMode, arenaSubTab, heroes.length, aiTriggerFingerprint]);
 
   const handleGenerateDeepCoach = async () => {
     if (heroes.length === 0) return;

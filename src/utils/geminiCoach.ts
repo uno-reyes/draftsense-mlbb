@@ -2,6 +2,8 @@ import type {
   ActiveTarget,
   AiBuildPrecisionAdvice,
   AiBuildScenarioFocus,
+  AiDraftTurnOwner,
+  AiLiveBanStrategy,
   AiLiveDraftActionPick,
   AiLiveDraftCompletion,
   AiLiveDraftPrediction,
@@ -1024,9 +1026,94 @@ export async function generateAiLiveDraftPrediction(params: {
   const yourWinPct = userSide === 'blue' ? analysis.blueWinProb : analysis.redWinProb;
   const topEnemyNext = pf?.predictedNextEnemyPicks[0];
   const turnType: 'pick' | 'ban' = activeTarget?.type === 'ban' ? 'ban' : 'pick';
+  const turnOwner: AiDraftTurnOwner = !activeTarget
+    ? 'complete'
+    : activeTarget.side === userSide
+      ? 'you'
+      : 'enemy';
   const turnLabel = activeTarget
-    ? `${activeTarget.side.toUpperCase()} ${turnType === 'ban' ? `BAN #${activeTarget.index + 1}` : `PICK #${activeTarget.index + 1}${activeLane ? ` (${activeLane})` : ''}`}`
-    : `${userSide.toUpperCase()} LIVE DRAFT REVIEW`;
+    ? `${turnOwner === 'you' ? 'YOUR' : 'ENEMY'} ${activeTarget.side.toUpperCase()} ${turnType === 'ban' ? `BAN #${activeTarget.index + 1}` : `PICK #${activeTarget.index + 1}${activeLane ? ` (${activeLane})` : ''}`}`
+    : `${userSide.toUpperCase()} DRAFT COMPLETE · 5V5 REVIEW`;
+
+  // Compute Phase-1 vs Phase-2 Ban intelligence & enemy unpicked open lanes (for Phase-2 pinching!)
+  const isPhase2Ban = yourLockedHeroes.length >= 2 || enemyLockedHeroes.length >= 2;
+  const enemyFilledLanes = new Set<Lane>(enemyLockedHeroes.map((x) => x.lane));
+  const enemyOpenLanesToPinch: Lane[] = (['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'] as Lane[]).filter(
+    (l) => !enemyFilledLanes.has(l)
+  );
+  const topBan1 = smartBans[0];
+  const topBan2 = smartBans[1];
+  const topBan3 = smartBans[2];
+
+  const fallbackBanStrategy: AiLiveBanStrategy | undefined =
+    turnType === 'ban'
+      ? (() => {
+          const isBlueFirstBanPhase = userSide === 'blue' && !isPhase2Ban;
+          if (turnOwner === 'enemy') {
+            return {
+              phaseLabel: isPhase2Ban ? 'Enemy Phase-2 Ban Watch' : 'Enemy Phase-1 Ban Watch',
+              focusTag: isPhase2Ban ? 'Pinch Open Role' : 'Meta Priority',
+              headline: isPhase2Ban
+                ? `Enemy is banning to pinch your open ${openLanePlans.slice(0, 2).map((l) => l.lane).join(' / ') || 'flex'} lanes or break your ${COMP5_PRETTY_LABEL[myCompId]} win condition.`
+                : `Enemy Ban Watch — expect them to ban ${topBan1?.hero.name ?? 'S+ meta flex'} or deny your top ${userSide === 'blue' ? 'First-Pick anchor' : 'S1–S2 counter pair'}.`,
+              leaveOpenOrTradeTip:
+                userSide === 'blue' && !isPhase2Ban
+                  ? `Blue FP Advantage: if enemy skips ${topBan1?.hero.name ?? 'the #1 S+ threat'} or ${topBan2?.hero.name ?? 'an S+ flex'}, lock it immediately on Blue Pick #1!`
+                  : `Stay ready to pivot: if enemy burns their ban on ${topBan1?.hero.name ?? 'one S+ threat'}, immediately target ${topBan2?.hero.name ?? 'the next priority'} on your turn.`,
+              protectOurPlanNote:
+                yourLockedHeroes.length > 0
+                  ? `Watch for enemy bans targeting synergies with ${yourLockedHeroes.map((x) => x.hero.name).join(' + ')}.`
+                  : `Keep 2+ backup anchors ready for your ${COMP5_PRETTY_LABEL[myCompId]} gameplan.`,
+              enemyBanPrediction: topBan1
+                ? `Most likely enemy ban: ${topBan1.hero.name} (${topBan1.strategyTag}) or ${topBan2?.hero.name ?? 'top S+ meta flex'} to deny ${userSide.toUpperCase()} priority.`
+                : `Enemy likely targets high-ban-rate S+ flex picks in ${bracket}.`,
+              enemyOpenLanesToPinch: isPhase2Ban ? enemyOpenLanesToPinch : [],
+            };
+          }
+
+          if (isPhase2Ban) {
+            const pinchText =
+              enemyOpenLanesToPinch.length > 0
+                ? enemyOpenLanesToPinch.join(' & ')
+                : 'remaining flex roles';
+            return {
+              phaseLabel: 'Phase-2 Pinch & Counter Ban',
+              focusTag: enemyOpenLanesToPinch.length <= 2 ? 'Pinch Open Role' : 'Protect Our Comp',
+              headline: `Phase-2 Ban: Pinch enemy's open ${pinchText} pool and erase hard counters to ${yourLockedHeroes.map((x) => x.hero.name).slice(0, 3).join(', ') || 'your locked core'}.`,
+              leaveOpenOrTradeTip: `Target ${topBan1?.hero.name ?? 'top counter threat'} (${topBan1?.strategyTag ?? 'Phase-2 Pinch'}) now — enemy still must fill ${pinchText} in Phase 2.`,
+              protectOurPlanNote:
+                yourWarnings[0]?.detail ??
+                `Protect your locked ${COMP5_PRETTY_LABEL[myCompId]} spine from enemy last-pick counters in ${pinchText}.`,
+              enemyBanPrediction: topEnemyNext
+                ? `Enemy is shaping ${COMP5_PRETTY_LABEL[enemyCompId]} — likely wants ${topEnemyNext.heroName} (${topEnemyNext.predictedLane}) open for Phase-2 picks.`
+                : `Enemy will likely ban counters to their locked ${enemyLockedHeroes.map((x) => x.hero.name).slice(0, 2).join(' + ') || 'core'}.`,
+              enemyOpenLanesToPinch,
+            };
+          }
+
+          if (isBlueFirstBanPhase) {
+            return {
+              phaseLabel: 'Phase-1 Blue Ban Discipline',
+              focusTag: 'Leave Open Bait',
+              headline: `Ban ${topBan1?.hero.name ?? 'the #1 threat'} if you won't first-pick it, while leaving ${topBan2?.hero.name ?? '1 S+ flex'} open to steal at Blue Pick #1.`,
+              leaveOpenOrTradeTip: `Blue Side FP Rule: never ban ALL S+ flex anchors — leave ${topBan2?.hero.name ?? 'an S+ priority'}${topBan3 ? ` or ${topBan3.hero.name}` : ''} open so Red must burn bans or hand you Free FP!`,
+              protectOurPlanNote: `Clear the most oppressive counter to your ${COMP5_PRETTY_LABEL[myCompId]} opener before Phase-1 picks begin.`,
+              enemyBanPrediction: `Red Side must respect Blue FP and will likely ban ${topBan2?.hero.name ?? 'top S+ meta flex'} or force a 1-for-2 S+ trade.`,
+              enemyOpenLanesToPinch: [],
+            };
+          }
+
+          return {
+            phaseLabel: 'Phase-1 Red Counter-Ban',
+            focusTag: 'Meta Priority',
+            headline: `Red Side Ban: Deny Blue's unanswerable First-Pick flex (${topBan1?.hero.name ?? 'S+ anchor'}) so you win the Red S1–S2 counter pair.`,
+            leaveOpenOrTradeTip: `Red Side 2-for-1 Rule: either ban out Blue's #1 FP (${topBan1?.hero.name ?? 'top threat'}) OR intentionally leave 2 equal S+ threats open to guarantee you get one on Red S1–S2.`,
+            protectOurPlanNote: `Avoid banning low-priority comfort heroes in Phase 1 — remove universal flex threats first so Red keeps S2/S5 counter edge.`,
+            enemyBanPrediction: `Blue Side wants to leave 1 S+ meta anchor open for Blue Pick #1 (${topBan2?.hero.name ?? 'top priority'}).`,
+            enemyOpenLanesToPinch: [],
+          };
+        })()
+      : undefined;
 
   // Build verified Top 5 Action Recommendations for current turn (Ban OR Pick)
   const fallbackActions: AiLiveDraftActionPick[] = [];
@@ -1039,7 +1126,40 @@ export async function generateAiLiveDraftPrediction(params: {
         lane: 'BAN',
         roleTag: sb.strategyTag,
         whyNow: sb.reason,
-        spellOrCounterTip: `Priority ${sb.priorityScore} · Protects your ${COMP5_PRETTY_LABEL[myCompId]} plan`,
+        spellOrCounterTip:
+          turnOwner === 'enemy'
+            ? `Enemy Ban Watch · Priority ${sb.priorityScore}`
+            : `Priority ${sb.priorityScore} · ${isPhase2Ban ? 'Phase-2 Pinch/Protect' : `Protects your ${COMP5_PRETTY_LABEL[myCompId]} plan`}`,
+      });
+    }
+  } else if (turnOwner === 'enemy') {
+    const addedIds = new Set<string>();
+    // 1. Prioritize mathematically predicted next enemy picks first!
+    for (const ep of pf?.predictedNextEnemyPicks ?? []) {
+      if (fallbackActions.length >= 5) break;
+      if (takenIds.has(ep.heroId) || addedIds.has(ep.heroId)) continue;
+      addedIds.add(ep.heroId);
+      fallbackActions.push({
+        heroId: ep.heroId,
+        heroName: ep.heroName,
+        lane: ep.predictedLane,
+        roleTag: `Likely ${ep.probabilityPct}%`,
+        whyNow: ep.reason,
+        spellOrCounterTip: `Watch for enemy ${ep.predictedLane} lock — ready counter on next turn`,
+      });
+    }
+    // 2. Backfill up to 5 with active enemy-side recommendations
+    for (const rec of recommendations.slice(0, 5)) {
+      if (fallbackActions.length >= 5) break;
+      if (takenIds.has(rec.hero.id) || addedIds.has(rec.hero.id)) continue;
+      addedIds.add(rec.hero.id);
+      fallbackActions.push({
+        heroId: rec.hero.id,
+        heroName: rec.hero.name,
+        lane: activeLane ?? recLane,
+        roleTag: rec.pickStageLabel ?? `${rec.hero.stats[bracket].tier}-Tier`,
+        whyNow: rec.reasons.join(' · '),
+        spellOrCounterTip: `High enemy priority (${rec.hero.stats[bracket].winRate.toFixed(1)}% WR)`,
       });
     }
   } else {
@@ -1098,8 +1218,10 @@ export async function generateAiLiveDraftPrediction(params: {
     modelUsed: 'Built-In MPL Draft Predictor',
     generatedAt: new Date().toISOString(),
     turnType,
+    turnOwner,
     turnLabel,
     userSide,
+    banStrategy: fallbackBanStrategy,
     myDraftPrediction: {
       predictedComp: myCompId,
       predictedCompLabel: COMP5_PRETTY_LABEL[myCompId],
@@ -1119,9 +1241,12 @@ export async function generateAiLiveDraftPrediction(params: {
       predictedComp: enemyCompId,
       predictedCompLabel: COMP5_PRETTY_LABEL[enemyCompId],
       confidencePct: enemyCompConfidence,
-      predictedNextMove: topEnemyNext
-        ? `High chance (${topEnemyNext.probabilityPct}%) enemy targets ${topEnemyNext.heroName} (${topEnemyNext.predictedLane}) — ${topEnemyNext.reason}.`
-        : 'Enemy draft still wide open — track their next pick/ban confession to lock your counter comp.',
+      predictedNextMove:
+        turnType === 'ban' && fallbackBanStrategy
+          ? fallbackBanStrategy.enemyBanPrediction
+          : topEnemyNext
+            ? `High chance (${topEnemyNext.probabilityPct}%) enemy targets ${topEnemyNext.heroName} (${topEnemyNext.predictedLane}) — ${topEnemyNext.reason}.`
+            : 'Enemy draft still wide open — track their next pick/ban confession to lock your counter comp.',
     },
     recommendedLaneNow: {
       lane: recLane,
@@ -1174,26 +1299,69 @@ export async function generateAiLiveDraftPrediction(params: {
           .slice(0, 10)
           .map((b) => `${b.hero.name} (${b.strategyTag}, Prio ${b.priorityScore}: ${b.reason})`)
           .join('; ')
-      : [
-          ...recommendations.slice(0, 6).map(
-            (r) =>
-              `${r.hero.name} (${activeLane}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%${
-                r.empiricalEdgePct ? `, GMS ${r.empiricalEdgePct > 0 ? '+' : ''}${r.empiricalEdgePct}%` : ''
-              }: ${r.reasons.join(', ')})`
-          ),
-          ...openLanePlans
-            .filter((lp) => lp.topHeroSuggestion && lp.lane !== activeLane)
-            .map(
-              (lp) =>
-                `${lp.topHeroSuggestion!.heroName} (${lp.lane}, LaneScore ${lp.pickNowScore}, ${lp.predictedWinProbIfPickedNow}% WR: ${lp.topHeroSuggestion!.reason})`
+      : turnOwner === 'enemy'
+        ? [
+            ...(pf?.predictedNextEnemyPicks ?? [])
+              .slice(0, 6)
+              .map(
+                (ep) =>
+                  `${ep.heroName} (Likely Enemy ${ep.predictedLane}, ${ep.probabilityPct}%: ${ep.reason})`
+              ),
+            ...recommendations.slice(0, 6).map(
+              (r) =>
+                `${r.hero.name} (${activeLane ?? 'Flex'}, Score ${r.totalScore}, ${r.hero.stats[bracket].winRate.toFixed(1)}% WR: ${r.reasons.join(', ')})`
             ),
-          ...(pf?.compBestPicks ?? [])
-            .slice(0, 5)
-            .map((cp) => `${cp.heroName} (${cp.lane}, CompFit ${cp.compFitPct}%: ${cp.reason})`),
-        ].join('; ');
+          ].join('; ')
+        : [
+            ...recommendations.slice(0, 6).map(
+              (r) =>
+                `${r.hero.name} (${activeLane}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%${
+                  r.empiricalEdgePct ? `, GMS ${r.empiricalEdgePct > 0 ? '+' : ''}${r.empiricalEdgePct}%` : ''
+                }: ${r.reasons.join(', ')})`
+            ),
+            ...openLanePlans
+              .filter((lp) => lp.topHeroSuggestion && lp.lane !== activeLane)
+              .map(
+                (lp) =>
+                  `${lp.topHeroSuggestion!.heroName} (${lp.lane}, LaneScore ${lp.pickNowScore}, ${lp.predictedWinProbIfPickedNow}% WR: ${lp.topHeroSuggestion!.reason})`
+              ),
+            ...(pf?.compBestPicks ?? [])
+              .slice(0, 5)
+              .map((cp) => `${cp.heroName} (${cp.lane}, CompFit ${cp.compFitPct}%: ${cp.reason})`),
+          ].join('; ');
 
-  const prompt = `You are an MPL World Championship Head Coach & Draft Analyst for Mobile Legends: Bang Bang (Season 42 · Patch 2.2.23).
-Analyze BOTH YOUR TEAM'S DRAFT AND THE ENEMY'S DRAFT right now in live pick/ban, predict how YOUR draft completes into a winning 5v5 comp, recommend the EXACT BEST LANE to pick right now, and recommend the TOP 5 OPEN HEROES (or TOP 5 BANS) for this exact turn.
+  const phaseRoleInstruction =
+    turnType === 'ban'
+      ? turnOwner === 'you'
+        ? `CURRENT MODE: YOUR BAN TURN (${turnLabel} · ${isPhase2Ban ? 'PHASE-2 PINCH/COUNTER BAN' : 'PHASE-1 PRIORITY BAN'}).
+Focus 100% on BANNING STRATEGY right now:
+- Recommend the TOP 5 OPEN HEROES TO BAN right now (every topActionRecommendations entry MUST have "lane": "BAN").
+- Fill "banStrategy" with sharp MPL ban discipline: ${
+            isPhase2Ban
+              ? `Enemy still lacks [${enemyOpenLanesToPinch.join(', ')}] — pinch their strongest remaining open-role carries and ban hard counters to YOUR locked heroes!`
+              : userSide === 'blue'
+                ? `You are BLUE SIDE (First Pick): advise which broken hero to BAN vs which S+ flex hero to LEAVE OPEN to steal at Blue Pick #1!`
+                : `You are RED SIDE (Second Pick): advise which Blue FP threat MUST be banned vs forcing a 2-for-1 S+ trade for Red S1–S2!`
+          }
+- Do NOT distract the player with lane-picking instructions during a ban turn.`
+        : `CURRENT MODE: ENEMY BAN WATCH (${turnLabel}).
+Focus 100% on predicting WHO THE ENEMY IS LIKELY BANNING right now & how YOUR team should react/pivot:
+- List the TOP 5 OPEN HEROES the ENEMY is most likely banning right now (every topActionRecommendations entry MUST have "lane": "BAN").
+- Fill "banStrategy" explaining what threats enemy wants to take away from YOUR ${userSide.toUpperCase()} draft and which open S+ heroes become free for you if they skip them.`
+      : turnOwner === 'enemy'
+        ? `CURRENT MODE: ENEMY PICK WATCH & COUNTER PREP (${turnLabel}).
+Focus on predicting the ENEMY'S PICK right now AND preparing YOUR instant counter response:
+- List the TOP 5 OPEN HEROES the ENEMY is most likely picking right now (with their most likely lane).
+- Set "recommendedLaneNow" to the BEST LANE YOUR TEAM (${userSide.toUpperCase()}) should snap back with on YOUR very next turn once they lock.`
+        : turnOwner === 'complete'
+          ? `CURRENT MODE: DRAFT COMPLETE — FULL 5V5 MATCHUP & WIN-CONDITION BRIEFING.
+Both teams have locked their 5v5 lineups. Give a crisp final win outlook, key vulnerability to fix via Builds/Emblems/Spells, and enemy win condition to shut down.`
+          : `CURRENT MODE: YOUR PICK TURN (${turnLabel}).
+Focus 100% on PICKING STRATEGY right now:
+- Predict how YOUR draft completes into a winning 5v5 comp, recommend the EXACT BEST LANE to pick right now ("recommendedLaneNow"), and recommend the TOP 5 OPEN HEROES to pick right now.`;
+
+  const prompt = `You are an MPL World Championship Head Coach & Live Draft Partner for Mobile Legends: Bang Bang (Season 42 · Patch 2.2.23).
+${phaseRoleInstruction}
 
 CRITICAL RULES:
 - ONLY recommend hero names that are CURRENTLY OPEN (from the open candidates listed below or open MLBB heroes — NEVER recommend any already-picked or banned hero!).
@@ -1203,13 +1371,14 @@ CRITICAL RULES:
 
 LOBBY CONTEXT:
 - Sequence: ${sequenceMode === 'tournament' ? 'MPL Tournament Lobby (2-Phase Draft)' : 'Custom Lobby (All Bans Upfront -> Snake Picks)'} · ${banMode}-Ban · Bracket: ${bracket}
-- Active Turn: ${turnLabel} (${activeTarget?.side === userSide ? 'YOUR TURN' : 'ENEMY TURN — plan your immediate response'})
+- Active Turn: ${turnLabel} (${turnOwner === 'you' ? 'YOUR TURN' : turnOwner === 'enemy' ? 'ENEMY TURN' : 'DRAFT COMPLETE'})
 - Target 5-Comp: ${pf ? COMP5_PRETTY_LABEL[pf.activeTargetComp] : 'Auto'}
 - YOUR LOCKED PICKS (${userSide.toUpperCase()}): ${yourLockedHeroes.map((x) => `${x.lane}: ${x.hero.name}`).join(', ') || 'None yet'}
 - YOUR BANS: ${yourBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}
 - ENEMY LOCKED PICKS (AI-predicted lanes): ${enemyLockedHeroes.map((x) => `${x.hero.name} (AI:${x.lane})`).join(', ') || 'None yet'}
+- ENEMY UNFILLED OPEN LANES (for Phase-2 Pinch): ${enemyOpenLanesToPinch.join(', ') || 'All 5 filled'}
 - ENEMY BANS: ${enemyBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}
-- YOUR 5-PLAYER TEAM DROP: ${rosterSummary}
+- YOUR 5-PLAYER TEAM ROSTER: ${rosterSummary}
 - MATHEMATICAL ENGINE LANE TIMING:
 ${openCandidatesByLane || 'All 5 lanes locked'}
 - TOP VERIFIED OPEN CANDIDATES FOR THIS TURN:
@@ -1217,7 +1386,19 @@ ${activeTurnCandidates || 'Standard meta pool'}
 
 Return ONLY valid JSON matching this exact schema (no markdown fences):
 {
-  "myDraftPrediction": {
+  ${
+    turnType === 'ban'
+      ? `"banStrategy": {
+    "phaseLabel": "${isPhase2Ban ? 'Phase-2 Pinch & Counter Ban' : userSide === 'blue' ? 'Phase-1 Blue Ban Discipline' : 'Phase-1 Red Counter-Ban'}",
+    "focusTag": "Meta Priority|Protect Our Comp|Pinch Open Role|Leave Open Bait|Deny Enemy Combo",
+    "headline": "1 crisp tactical sentence focused strictly on THIS exact ban turn.",
+    "leaveOpenOrTradeTip": "1 crisp sentence on Blue FP leave-open bait, Red 2-for-1 trade, or Phase-2 role pinching.",
+    "protectOurPlanNote": "1 crisp sentence on which threat ruins our locked heroes or target 5-comp.",
+    "enemyBanPrediction": "1 crisp sentence predicting the enemy's most likely ban or hero they hope stays open."
+  },
+  `
+      : ''
+  }"myDraftPrediction": {
     "predictedComp": "poke|engage|split|catch|protect",
     "confidencePct": 78,
     "winOutlook": "1 sharp sentence predicting how YOUR draft wins and its current win outlook.",
@@ -1229,7 +1410,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
   "enemyDraftPrediction": {
     "predictedComp": "poke|engage|split|catch|protect",
     "confidencePct": 72,
-    "predictedNextMove": "1 sharp sentence predicting the enemy's most likely next pick/ban & how to punish it."
+    "predictedNextMove": "1 sharp sentence predicting the enemy's most likely next ${turnType === 'ban' ? 'ban or FP target' : 'pick'} & how to punish it."
   },
   "recommendedLaneNow": {
     "lane": "EXP|Jungle|Mid|Gold|Roam",
@@ -1240,9 +1421,9 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     {
       "heroName": "Exact OPEN MLBB Hero Name",
       "lane": "${turnType === 'ban' ? 'BAN' : 'EXP|Jungle|Mid|Gold|Roam'}",
-      "roleTag": "2-3 word badge (e.g. Hard Counter, Blind Flex, Comp Anchor, Must-Ban)",
-      "whyNow": "1 sharp sentence combining teammate synergy, enemy skill counter, and 5-comp fit.",
-      "spellOrCounterTip": "Short tactical note (e.g. Flicker vs Suppress, Purify vs CC, or lane win tip)."
+      "roleTag": "${turnType === 'ban' ? '2-3 word ban badge (e.g. Must-Ban S+, Phase-2 Pinch, Counter-Ban, Deny Combo)' : '2-3 word pick badge (e.g. Hard Counter, Blind Flex, Comp Anchor)'}",
+      "whyNow": "1 sharp sentence explaining why ${turnType === 'ban' ? 'banning this hero right now wins the ban phase' : 'picking this hero right now combines synergy, enemy skill counter, and 5-comp fit'}.",
+      "spellOrCounterTip": "${turnType === 'ban' ? 'Short ban impact note (e.g. Denies enemy Gold pinch or protects Blue FP).' : 'Short tactical note (e.g. Flicker vs Suppress, Purify vs CC, or lane win tip).'}"
     }
   ]
 }`;
@@ -1256,6 +1437,14 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     if (!res.ok) throw new Error(res.error);
 
     const parsed = JSON.parse(stripJsonFence(res.text)) as Partial<{
+      banStrategy: {
+        phaseLabel?: string;
+        focusTag?: string;
+        headline?: string;
+        leaveOpenOrTradeTip?: string;
+        protectOurPlanNote?: string;
+        enemyBanPrediction?: string;
+      };
       myDraftPrediction: {
         predictedComp?: string;
         confidencePct?: number;
@@ -1354,14 +1543,42 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
       verifiedActions.push(fbAct);
     }
 
+    const rawFocusTag = parsed.banStrategy?.focusTag;
+    const validFocusTag: AiLiveBanStrategy['focusTag'] =
+      rawFocusTag === 'Meta Priority' ||
+      rawFocusTag === 'Protect Our Comp' ||
+      rawFocusTag === 'Pinch Open Role' ||
+      rawFocusTag === 'Leave Open Bait' ||
+      rawFocusTag === 'Deny Enemy Combo'
+        ? rawFocusTag
+        : fallbackBanStrategy?.focusTag ?? 'Meta Priority';
+
+    const verifiedBanStrategy: AiLiveBanStrategy | undefined =
+      turnType === 'ban' && fallbackBanStrategy
+        ? {
+            phaseLabel: parsed.banStrategy?.phaseLabel || fallbackBanStrategy.phaseLabel,
+            focusTag: validFocusTag,
+            headline: parsed.banStrategy?.headline || fallbackBanStrategy.headline,
+            leaveOpenOrTradeTip:
+              parsed.banStrategy?.leaveOpenOrTradeTip || fallbackBanStrategy.leaveOpenOrTradeTip,
+            protectOurPlanNote:
+              parsed.banStrategy?.protectOurPlanNote || fallbackBanStrategy.protectOurPlanNote,
+            enemyBanPrediction:
+              parsed.banStrategy?.enemyBanPrediction || fallbackBanStrategy.enemyBanPrediction,
+            enemyOpenLanesToPinch: fallbackBanStrategy.enemyOpenLanesToPinch,
+          }
+        : undefined;
+
     return {
       data: {
         source: 'gemini',
         modelUsed: res.modelUsed,
         generatedAt: new Date().toISOString(),
         turnType,
+        turnOwner,
         turnLabel,
         userSide,
+        banStrategy: verifiedBanStrategy,
         myDraftPrediction: {
           predictedComp: myComp,
           predictedCompLabel: COMP5_PRETTY_LABEL[myComp],

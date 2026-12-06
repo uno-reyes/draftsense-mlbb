@@ -1389,13 +1389,32 @@ export interface AiLiveDraftCompletion {
   why: string;
 }
 
+export type AiDraftTurnOwner = 'you' | 'enemy' | 'complete';
+
+export interface AiLiveBanStrategy {
+  phaseLabel: string;
+  focusTag:
+    | 'Meta Priority'
+    | 'Protect Our Comp'
+    | 'Pinch Open Role'
+    | 'Leave Open Bait'
+    | 'Deny Enemy Combo';
+  headline: string;
+  leaveOpenOrTradeTip: string;
+  protectOurPlanNote: string;
+  enemyBanPrediction: string;
+  enemyOpenLanesToPinch: Lane[];
+}
+
 export interface AiLiveDraftPrediction {
   source: 'gemini' | 'builtin';
   modelUsed: string;
   generatedAt: string;
   turnType: 'pick' | 'ban';
+  turnOwner: AiDraftTurnOwner;
   turnLabel: string;
   userSide: TeamSide;
+  banStrategy?: AiLiveBanStrategy;
   myDraftPrediction: {
     predictedComp: CompArchetype5Id;
     predictedCompLabel: string;

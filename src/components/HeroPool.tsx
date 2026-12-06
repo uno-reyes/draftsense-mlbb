@@ -6,12 +6,14 @@ import {
   CheckCircle2,
   Compass,
   Crown,
+  Eye,
   Filter,
   Loader2,
   RefreshCw,
   Search,
   ShieldAlert,
   Sparkles,
+  Trophy,
   X,
   Zap,
 } from 'lucide-react';
@@ -274,8 +276,11 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
     [laneTimingPlan]
   );
   const isYourPickTurn = Boolean(isPicking && activeTarget?.side === userSide);
+  const isYourBanTurn = Boolean(isBanning && activeTarget?.side === userSide);
+  const isDraftComplete = !activeTarget;
 
-  // Fuse live Gemini AI Top 5 picks directly into the unified Top 5 Recommended Picks cards!
+  // Fuse live Gemini AI Top 5 picks directly into the unified Top 5 Recommended Picks cards
+  // (YOUR Turn -> ✨ AI #1..#5 Picks | ENEMY Turn -> 👁 Enemy #1..#5 Predicted Picks for fast on-site logging!)
   const unifiedTop5Picks = useMemo(() => {
     const items: {
       hero: Hero;
@@ -286,6 +291,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       isTournamentFlex?: boolean;
       empiricalEdgePct?: number;
       aiRank: number | null;
+      aiForEnemy: boolean;
       aiRoleTag: string | null;
       aiWhy: string | null;
       aiTip: string | null;
@@ -294,15 +300,18 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
     const seen = new Set<string>();
     const recById = new Map(recommendations.map((r) => [r.hero.id, r]));
 
-    // 1. Apply fresh, verified-open Gemini AI Top 5 recommendations first when on YOUR pick turn
-    if (
+    const aiMatchesPickTurn =
       isPicking &&
       aiDraftPrediction &&
       !aiDraftStale &&
       aiDraftPrediction.turnType === 'pick' &&
-      activeTarget?.side === userSide
-    ) {
+      ((activeTarget?.side === userSide && aiDraftPrediction.turnOwner === 'you') ||
+        (activeTarget?.side !== userSide && aiDraftPrediction.turnOwner === 'enemy'));
+
+    // 1. Apply fresh, verified-open Gemini AI Top 5 recommendations matching the active turn owner
+    if (aiMatchesPickTurn && aiDraftPrediction) {
       const openLaneSet = new Set(openLanePlans.map((lp) => lp.lane));
+      const isEnemyOwner = aiDraftPrediction.turnOwner === 'enemy';
       aiDraftPrediction.topActionRecommendations.forEach((act, idx) => {
         if (!act.heroId || seen.has(act.heroId)) return;
         if (pickedHeroIds.has(act.heroId) || bannedHeroIds.has(act.heroId)) return;
@@ -311,8 +320,9 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         seen.add(h.id);
         const det = recById.get(h.id);
         const candidateLane = act.lane !== 'BAN' ? act.lane : activeLane ?? undefined;
-        const recLaneVal =
-          candidateLane && (openLaneSet.size === 0 || openLaneSet.has(candidateLane))
+        const recLaneVal = isEnemyOwner
+          ? candidateLane ?? h.lanes[0]
+          : candidateLane && (openLaneSet.size === 0 || openLaneSet.has(candidateLane))
             ? candidateLane
             : activeLane ?? undefined;
         const compat = recLaneVal ? getHeroLaneCompatibility(h, recLaneVal, bracket) : null;
@@ -325,6 +335,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           isTournamentFlex: det?.isTournamentFlex ?? compat?.isTournamentFlex,
           empiricalEdgePct: det?.empiricalEdgePct,
           aiRank: idx + 1,
+          aiForEnemy: isEnemyOwner,
           aiRoleTag: act.roleTag,
           aiWhy: act.whyNow,
           aiTip: act.spellOrCounterTip,
@@ -347,6 +358,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         isTournamentFlex: rec.isTournamentFlex,
         empiricalEdgePct: rec.empiricalEdgePct,
         aiRank: null,
+        aiForEnemy: false,
         aiRoleTag: null,
         aiWhy: null,
         aiTip: null,
@@ -370,7 +382,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
     bracket,
   ]);
 
-  // Fuse live Gemini AI Top 5 bans directly into Smart Ban Priority during YOUR Ban turns!
+  // Fuse live Gemini AI Top 5 bans directly into Smart Ban Priority during Ban turns
+  // (YOUR Ban Turn -> ✨ AI #1..#5 Bans | ENEMY Ban Turn -> 👁 Enemy #1..#5 Predicted Bans!)
   const unifiedTop5Bans = useMemo(() => {
     const items: {
       hero: Hero;
@@ -379,17 +392,21 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       strategyTag: string;
       reason: string;
       aiRank: number | null;
+      aiForEnemy: boolean;
     }[] = [];
     const seen = new Set<string>();
     const detMap = new Map(smartBans.map((b) => [b.hero.id, b]));
 
-    if (
+    const aiMatchesBanTurn =
       isBanning &&
       aiDraftPrediction &&
       !aiDraftStale &&
       aiDraftPrediction.turnType === 'ban' &&
-      activeTarget?.side === userSide
-    ) {
+      ((activeTarget?.side === userSide && aiDraftPrediction.turnOwner === 'you') ||
+        (activeTarget?.side !== userSide && aiDraftPrediction.turnOwner === 'enemy'));
+
+    if (aiMatchesBanTurn && aiDraftPrediction) {
+      const isEnemyOwner = aiDraftPrediction.turnOwner === 'enemy';
       aiDraftPrediction.topActionRecommendations.forEach((act, idx) => {
         if (!act.heroId || seen.has(act.heroId)) return;
         if (pickedHeroIds.has(act.heroId) || bannedHeroIds.has(act.heroId)) return;
@@ -401,9 +418,10 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           hero: h,
           banRate: det?.banRate ?? h.stats[bracket].banRate,
           category: det?.category ?? 'draft_threat',
-          strategyTag: act.roleTag || det?.strategyTag || 'AI Priority Ban',
+          strategyTag: act.roleTag || det?.strategyTag || (isEnemyOwner ? 'Likely Enemy Ban' : 'AI Priority Ban'),
           reason: act.whyNow,
           aiRank: idx + 1,
+          aiForEnemy: isEnemyOwner,
         });
       });
     }
@@ -432,6 +450,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         strategyTag: sb.strategyTag,
         reason: sb.reason,
         aiRank: null,
+        aiForEnemy: false,
       });
     }
 
@@ -452,71 +471,112 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
 
   return (
     <section className="hud-panel rounded-xl p-4 sm:p-5 space-y-4" aria-label="MLBB Hero Pool">
-      {/* LIVE RECOMMENDED LANE BAR + OPTIONAL GEMINI AI MY-DRAFT PREDICTOR */}
+      {/* PHASE-PARTNERED AI LIVE DRAFT BAR (BAN PARTNER during Bans · PICK PARTNER during Picks · 5v5 BRIEFING when Complete) */}
       {(laneTimingPlan.length > 0 || onRunAiDraftPrediction) && (
-        <div className="rounded-xl p-3 bg-[#0B111E]/95 border border-violet-500/35 space-y-3">
+        <div
+          className={`rounded-xl p-3 bg-[#0B111E]/95 border space-y-3 transition-colors ${
+            isBanning
+              ? 'border-[#FF2A5F]/45'
+              : isDraftComplete
+                ? 'border-emerald-400/45'
+                : 'border-violet-500/40'
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Left: Interactive Recommended Lane Priority Strip (click any open lane to target it next!) */}
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono-num font-bold uppercase tracking-wider text-slate-300 mr-1">
-                <Compass className="w-3.5 h-3.5 text-[#00E5FF]" />
-                Rec Lane ({userSide === 'blue' ? 'Blue' : 'Red'}):
-              </span>
-              {laneTimingPlan.map((lp, idx) => {
-                const isLocked = lp.status === 'LOCKED';
-                const isSelectedLane =
-                  activeTarget?.type === 'pick' &&
-                  activeTarget.side === userSide &&
-                  activeLane === lp.lane;
-                const badgeText =
-                  lp.status === 'LOCKED'
-                    ? 'LOCKED'
-                    : lp.status === 'PICK_NOW_COUNTER'
-                      ? `COUNTER ${lp.pickNowScore}`
-                      : lp.status === 'FLEX_BAIT'
-                        ? `FLEX ${lp.pickNowScore}`
-                        : lp.status === 'WAIT_FOR_ENEMY'
-                          ? 'WAIT'
-                          : `SAFE ${lp.pickNowScore}`;
+            {/* Left Strip: 100% Partnered to Active Draft Phase (Ban Partner vs Pick Rec-Lanes vs Draft Complete) */}
+            {isBanning ? (
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#FF2A5F]/18 border border-[#FF2A5F]/50 text-[10.5px] font-mono-num font-bold uppercase tracking-wider text-rose-200">
+                  <Ban className="w-3.5 h-3.5 text-[#FF2A5F]" />
+                  {isYourBanTurn ? 'AI Ban Partner' : 'AI Enemy Ban Watch'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10.5px] font-bold ${
+                    isYourBanTurn
+                      ? 'bg-[#00E5FF]/15 border-[#00E5FF]/45 text-[#00E5FF]'
+                      : 'bg-rose-500/15 border-rose-400/45 text-rose-200'
+                  }`}
+                >
+                  {isYourBanTurn ? 'YOUR' : 'ENEMY'} {activeTarget.side.toUpperCase()} BAN #
+                  {activeTarget.index + 1}
+                </span>
+                <span className="text-[10.5px] text-slate-300 font-medium px-1.5 py-0.5 rounded bg-slate-900/80 border border-slate-800">
+                  {pickedHeroIds.size >= 4
+                    ? 'Phase-2 Pinch & Counter Bans'
+                    : userSide === 'blue'
+                      ? 'Phase-1 Blue FP Ban Discipline'
+                      : 'Phase-1 Red Counter-Ban Discipline'}
+                </span>
+              </div>
+            ) : isDraftComplete ? (
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-500/18 border border-emerald-400/50 text-[10.5px] font-mono-num font-bold uppercase tracking-wider text-emerald-200">
+                  <Trophy className="w-3.5 h-3.5 text-emerald-300" />
+                  Draft Complete · 5v5 AI Matchup Briefing
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono-num font-bold uppercase tracking-wider text-slate-300 mr-1">
+                  <Compass className="w-3.5 h-3.5 text-[#00E5FF]" />
+                  Rec Lane ({userSide === 'blue' ? 'Blue' : 'Red'}):
+                </span>
+                {laneTimingPlan.map((lp, idx) => {
+                  const isLocked = lp.status === 'LOCKED';
+                  const isSelectedLane =
+                    activeTarget?.type === 'pick' &&
+                    activeTarget.side === userSide &&
+                    activeLane === lp.lane;
+                  const badgeText =
+                    lp.status === 'LOCKED'
+                      ? 'LOCKED'
+                      : lp.status === 'PICK_NOW_COUNTER'
+                        ? `COUNTER ${lp.pickNowScore}`
+                        : lp.status === 'FLEX_BAIT'
+                          ? `FLEX ${lp.pickNowScore}`
+                          : lp.status === 'WAIT_FOR_ENEMY'
+                            ? 'WAIT'
+                            : `SAFE ${lp.pickNowScore}`;
 
-                const pillStyle = isLocked
-                  ? 'bg-slate-900/70 border-slate-800 text-slate-500 cursor-default opacity-65'
-                  : isSelectedLane
-                    ? 'bg-[#00E5FF]/22 border-[#00E5FF] text-white shadow-[0_0_10px_rgba(0,229,255,0.22)] cursor-pointer'
-                    : lp.status === 'PICK_NOW_COUNTER'
-                      ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/25 cursor-pointer'
-                      : lp.status === 'FLEX_BAIT'
-                        ? 'bg-violet-500/15 border-violet-400/45 text-violet-200 hover:bg-violet-500/25 cursor-pointer'
-                        : lp.status === 'WAIT_FOR_ENEMY'
-                          ? 'bg-amber-500/10 border-amber-500/35 text-amber-200 hover:bg-amber-500/20 cursor-pointer'
-                          : 'bg-[#121826] border-slate-700 text-slate-200 hover:border-[#00E5FF]/50 cursor-pointer';
+                  const pillStyle = isLocked
+                    ? 'bg-slate-900/70 border-slate-800 text-slate-500 cursor-default opacity-65'
+                    : isSelectedLane
+                      ? 'bg-[#00E5FF]/22 border-[#00E5FF] text-white shadow-[0_0_10px_rgba(0,229,255,0.22)] cursor-pointer'
+                      : lp.status === 'PICK_NOW_COUNTER'
+                        ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/25 cursor-pointer'
+                        : lp.status === 'FLEX_BAIT'
+                          ? 'bg-violet-500/15 border-violet-400/45 text-violet-200 hover:bg-violet-500/25 cursor-pointer'
+                          : lp.status === 'WAIT_FOR_ENEMY'
+                            ? 'bg-amber-500/10 border-amber-500/35 text-amber-200 hover:bg-amber-500/20 cursor-pointer'
+                            : 'bg-[#121826] border-slate-700 text-slate-200 hover:border-[#00E5FF]/50 cursor-pointer';
 
-                return (
-                  <button
-                    key={`live-lane-${lp.lane}`}
-                    type="button"
-                    disabled={isLocked || !onSelectRecommendedLane}
-                    onClick={() => !isLocked && onSelectRecommendedLane?.(lp.lane)}
-                    title={`${lp.verdictText}${lp.topHeroSuggestion ? ` · Top Pick: ${lp.topHeroSuggestion.heroName}` : ''}`}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10.5px] font-bold transition-all ${pillStyle}`}
-                  >
-                    {idx === 0 && !isLocked && (
-                      <span className="text-[9px] font-mono-num px-1 rounded bg-[#F5B700] text-[#0A0E17] font-extrabold">
-                        #1
-                      </span>
-                    )}
-                    <LaneIcon lane={lp.lane} className="w-3 h-3" />
-                    <span>{lp.lane}</span>
-                    <span className="font-mono-num text-[9.5px] opacity-85">{badgeText}</span>
-                  </button>
-                );
-              })}
-            </div>
+                  return (
+                    <button
+                      key={`live-lane-${lp.lane}`}
+                      type="button"
+                      disabled={isLocked || !onSelectRecommendedLane}
+                      onClick={() => !isLocked && onSelectRecommendedLane?.(lp.lane)}
+                      title={`${lp.verdictText}${lp.topHeroSuggestion ? ` · Top Pick: ${lp.topHeroSuggestion.heroName}` : ''}`}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10.5px] font-bold transition-all ${pillStyle}`}
+                    >
+                      {idx === 0 && !isLocked && (
+                        <span className="text-[9px] font-mono-num px-1 rounded bg-[#F5B700] text-[#0A0E17] font-extrabold">
+                          #1
+                        </span>
+                      )}
+                      <LaneIcon lane={lp.lane} className="w-3 h-3" />
+                      <span>{lp.lane}</span>
+                      <span className="font-mono-num text-[9.5px] opacity-85">{badgeText}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-            {/* Right: Auto-Lane + Auto-AI + Live AI My-Draft Predictor Controls */}
+            {/* Right: Context-Aware Auto-Lane (Picks only) + Auto-AI + Phase-Partnered AI Trigger */}
             {onRunAiDraftPrediction && (
               <div className="flex flex-wrap items-center gap-1.5 ml-auto">
-                {onToggleAutoSwitchLane && (
+                {isPicking && onToggleAutoSwitchLane && (
                   <button
                     type="button"
                     onClick={onToggleAutoSwitchLane}
@@ -545,7 +605,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                         ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/50'
                         : 'bg-[#0A0E17] text-slate-400 border-slate-700 hover:text-white'
                     }`}
-                    title="Automatically refresh Gemini AI Draft Predictor & Top 5 Recommended Picks after every pick or ban"
+                    title="Automatically refresh Gemini AI Draft Partner after every ban or pick"
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
@@ -560,43 +620,112 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   type="button"
                   disabled={aiDraftLoading}
                   onClick={onRunAiDraftPrediction}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-violet-500 to-cyan-500 text-white hover:brightness-110 transition-all shadow-[0_0_14px_rgba(139,92,246,0.3)] disabled:opacity-60 cursor-pointer"
-                  title="Ask Gemini AI to predict YOUR emerging 5v5 draft, ideal open-lane completions, enemy's next move, best lane NOW, and top 5 picks/bans"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white hover:brightness-110 transition-all disabled:opacity-60 cursor-pointer ${
+                    isBanning
+                      ? 'bg-gradient-to-r from-[#FF2A5F] to-violet-500 shadow-[0_0_14px_rgba(255,42,95,0.28)]'
+                      : isDraftComplete
+                        ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
+                        : 'bg-gradient-to-r from-violet-500 to-cyan-500 shadow-[0_0_14px_rgba(139,92,246,0.3)]'
+                  }`}
+                  title={
+                    isBanning
+                      ? 'Ask Gemini AI for live Ban Strategy, Phase-1 FP/Trade or Phase-2 Role Pinching, Enemy Ban Watch, and Top 5 Priority Bans'
+                      : isDraftComplete
+                        ? 'Ask Gemini AI for a complete 5v5 Matchup & Win-Condition Briefing'
+                        : 'Ask Gemini AI for Best Lane NOW, YOUR emerging 5v5 draft completions, Enemy next move, and Top 5 Picks'
+                  }
                 >
                   {aiDraftLoading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : isBanning ? (
+                    <Ban className="w-3.5 h-3.5" />
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
                   <span>
                     {aiDraftLoading
-                      ? 'AI Predicting Draft...'
-                      : aiDraftPrediction
-                        ? aiDraftStale
-                          ? '✨ Refresh AI Draft Prediction'
-                          : '✨ Re-Run AI Predictor'
-                        : '✨ AI Predict My Draft & Best Pick'}
+                      ? isBanning
+                        ? 'AI Analyzing Bans...'
+                        : isDraftComplete
+                          ? 'AI Reviewing 5v5...'
+                          : isYourPickTurn
+                            ? 'AI Predicting Pick...'
+                            : 'AI Watching Enemy...'
+                      : isBanning
+                        ? aiDraftPrediction?.turnType === 'ban' && !aiDraftStale
+                          ? '✨ Re-Run Ban AI'
+                          : isYourBanTurn
+                            ? '✨ AI Predict Best Ban'
+                            : '✨ AI Watch Enemy Ban'
+                        : isDraftComplete
+                          ? '✨ Refresh 5v5 AI Review'
+                          : isYourPickTurn
+                            ? aiDraftPrediction?.turnType === 'pick' && !aiDraftStale
+                              ? '✨ Re-Run Pick AI'
+                              : '✨ AI Predict Best Pick & Lane'
+                            : '✨ AI Predict Enemy Pick'}
                   </span>
                 </button>
               </div>
             )}
           </div>
 
-          {/* Expandable Live AI My-Draft Predictor + Best Lane & Top 3 Picks/Bans Card */}
+          {/* PHASE-MATCHED EXPANDABLE AI LIVE DRAFT PARTNER CARD */}
           {aiDraftPrediction && (
-            <div className="rounded-xl p-3.5 bg-gradient-to-br from-violet-950/50 via-[#0E1526] to-cyan-950/35 border border-violet-400/50 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-violet-400/25">
+            <div
+              className={`rounded-xl p-3.5 border space-y-3 transition-colors ${
+                isBanning
+                  ? 'bg-gradient-to-br from-rose-950/55 via-[#0E1526] to-violet-950/35 border-[#FF2A5F]/50'
+                  : isDraftComplete
+                    ? 'bg-gradient-to-br from-emerald-950/45 via-[#0E1526] to-cyan-950/35 border-emerald-400/50'
+                    : isYourPickTurn
+                      ? 'bg-gradient-to-br from-violet-950/50 via-[#0E1526] to-cyan-950/35 border-violet-400/50'
+                      : 'bg-gradient-to-br from-rose-950/45 via-[#0E1526] to-amber-950/25 border-rose-400/50'
+              }`}
+            >
+              {/* Card Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-500/25 border border-violet-400/50 text-[10px] font-mono-num font-bold uppercase text-violet-100">
-                    <Sparkles className="w-3 h-3" />
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono-num font-bold uppercase ${
+                      isBanning
+                        ? 'bg-[#FF2A5F]/22 border-[#FF2A5F]/55 text-rose-100'
+                        : isDraftComplete
+                          ? 'bg-emerald-500/22 border-emerald-400/55 text-emerald-100'
+                          : 'bg-violet-500/25 border-violet-400/50 text-violet-100'
+                    }`}
+                  >
+                    {isBanning ? (
+                      <Ban className="w-3 h-3" />
+                    ) : isDraftComplete ? (
+                      <Trophy className="w-3 h-3" />
+                    ) : isYourPickTurn ? (
+                      <Sparkles className="w-3 h-3" />
+                    ) : (
+                      <Eye className="w-3 h-3" />
+                    )}
                     {aiDraftPrediction.source === 'gemini'
                       ? `GEMINI AI · ${aiDraftPrediction.modelUsed}`
                       : aiDraftPrediction.modelUsed}
                   </span>
                   <span className="text-xs font-display font-bold uppercase tracking-wide text-white">
-                    Live Draft Prediction · {aiDraftPrediction.turnLabel}
+                    {isBanning
+                      ? isYourBanTurn
+                        ? `AI Ban Partner · YOUR ${activeTarget.side.toUpperCase()} BAN #${activeTarget.index + 1}`
+                        : `AI Enemy Ban Watch · ENEMY ${activeTarget.side.toUpperCase()} BAN #${activeTarget.index + 1}`
+                      : isDraftComplete
+                        ? `AI 5v5 Matchup Briefing · ${userSide.toUpperCase()} SIDE`
+                        : isYourPickTurn
+                          ? `AI Pick Partner · YOUR ${activeTarget.side.toUpperCase()} PICK #${activeTarget.index + 1}${activeLane ? ` (${activeLane})` : ''}`
+                          : `AI Enemy Pick Watch · ENEMY ${activeTarget.side.toUpperCase()} PICK #${activeTarget.index + 1}`}
                   </span>
-                  {aiDraftStale && (
+                  {aiDraftLoading && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/18 border border-cyan-400/45 text-[10px] font-mono-num font-bold text-cyan-200">
+                      <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                      Syncing to turn...
+                    </span>
+                  )}
+                  {!aiDraftLoading && aiDraftStale && (
                     <button
                       type="button"
                       onClick={onRunAiDraftPrediction}
@@ -613,7 +742,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                     type="button"
                     onClick={onCloseAiDraftPrediction}
                     className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-                    title="Hide AI prediction panel"
+                    title="Hide AI partner panel"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -626,159 +755,356 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-                {/* Left 5 Cols: AI Prediction of YOUR Draft + Open-Lane Dream Completions + Enemy Next Move */}
-                <div className="lg:col-span-5 space-y-2.5">
-                  <div className="rounded-lg bg-[#0A0E17]/80 border border-[#00E5FF]/35 p-2.5 space-y-2">
+              {/* MODE A: BAN PHASE PARTNER LAYOUT (100% about Banning — Zero Pick-Lane Clutter!) */}
+              {isBanning ? (
+                aiDraftPrediction.turnType !== 'ban' || !aiDraftPrediction.banStrategy ? (
+                  <div className="rounded-lg bg-[#0A0E17]/75 border border-[#FF2A5F]/35 px-3 py-2.5 flex items-center justify-between gap-2 text-xs text-rose-100">
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF2A5F]" />
+                      Switching AI Partner to {isYourBanTurn ? 'YOUR' : 'ENEMY'} Ban #{activeTarget.index + 1} strategy...
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onRunAiDraftPrediction}
+                      className="px-2 py-1 rounded bg-[#FF2A5F]/20 border border-[#FF2A5F]/50 text-[10.5px] font-bold text-rose-100 hover:bg-[#FF2A5F]/30 cursor-pointer"
+                    >
+                      Refresh Now
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                    {/* Left 7 Cols: Ban Strategy, Blue FP / Red 2-for-1 / Phase-2 Role Pinch, Protect Our Core */}
+                    <div className="lg:col-span-7 space-y-2.5">
+                      <div className="rounded-lg bg-[#0A0E17]/85 border border-[#FF2A5F]/40 p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#FF2A5F]">
+                            {aiDraftPrediction.banStrategy.phaseLabel}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-[#F5B700]/18 border border-[#F5B700]/45 text-[10px] font-mono-num font-bold text-[#F5B700]">
+                            {aiDraftPrediction.banStrategy.focusTag}
+                          </span>
+                        </div>
+                        <p className="text-xs font-semibold text-white leading-snug">
+                          {aiDraftPrediction.banStrategy.headline}
+                        </p>
+
+                        <div className="rounded-md bg-[#00E5FF]/[0.08] border border-[#00E5FF]/35 px-2.5 py-1.5 text-[11px] text-cyan-100 leading-snug">
+                          <strong className="text-[#00E5FF]">
+                            {userSide === 'blue' && pickedHeroIds.size < 4
+                              ? 'Blue FP / Leave-Open Rule:'
+                              : pickedHeroIds.size >= 4
+                                ? 'Phase-2 Pinch Rule:'
+                                : 'Ban Trade Rule:'}
+                          </strong>{' '}
+                          {aiDraftPrediction.banStrategy.leaveOpenOrTradeTip}
+                        </div>
+
+                        {aiDraftPrediction.banStrategy.enemyOpenLanesToPinch.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span className="text-[9.5px] font-mono-num font-bold uppercase text-rose-300">
+                              Pinchable Enemy Open Lanes:
+                            </span>
+                            {aiDraftPrediction.banStrategy.enemyOpenLanesToPinch.map((l) => (
+                              <span
+                                key={`pinch-${l}`}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/18 border border-rose-400/45 text-[10px] font-bold text-rose-100"
+                              >
+                                <LaneIcon lane={l} className="w-2.5 h-2.5" />
+                                {l}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="rounded-md bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 text-[10.5px] text-amber-200 flex items-start gap-1.5">
+                          <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                          <span>
+                            <strong className="text-amber-100">Protect Our Draft:</strong>{' '}
+                            {aiDraftPrediction.banStrategy.protectOurPlanNote}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right 5 Cols: Enemy Ban/Target Radar + Protected Comp Summary + Sync Strip */}
+                    <div className="lg:col-span-5 space-y-2.5 flex flex-col justify-between">
+                      <div className="rounded-lg bg-[#0A0E17]/80 border border-rose-400/35 p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-rose-300">
+                            Enemy Ban &amp; Target Watch
+                          </span>
+                          {pickedHeroIds.size > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/15 border border-[#FF2A5F]/40 text-[9.5px] font-mono-num font-bold text-rose-200">
+                              Enemy: {aiDraftPrediction.enemyDraftPrediction.predictedCompLabel}{' '}
+                              {aiDraftPrediction.enemyDraftPrediction.confidencePct}%
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-rose-100/90 leading-snug">
+                          {aiDraftPrediction.banStrategy.enemyBanPrediction}
+                        </p>
+                        <div className="pt-1 border-t border-slate-800/90 flex items-center justify-between gap-2 text-[10.5px] text-cyan-200">
+                          <span className="text-slate-400">Your Target Identity:</span>
+                          <span className="font-bold text-[#00E5FF]">
+                            {aiDraftPrediction.myDraftPrediction.predictedCompLabel} (
+                            {userSide.toUpperCase()})
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 px-3 py-2 flex items-center gap-2 text-[11px] text-rose-100">
+                        <Ban className="w-3.5 h-3.5 text-[#FF2A5F] shrink-0" />
+                        <span>
+                          <strong>
+                            {isYourBanTurn ? 'AI Top 5 Priority Bans' : 'AI Top 5 Likely Enemy Bans'}
+                          </strong>{' '}
+                          are fused into the <strong>Smart Ban Priority</strong> cards below — 1 click locks ban &amp; auto-advances!
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )
+              ) : isDraftComplete ? (
+                /* MODE C: DRAFT COMPLETE — 5v5 MATCHUP & WIN-CON SUMMARY */
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <div className="rounded-lg bg-[#0A0E17]/80 border border-[#00E5FF]/40 p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#00E5FF]">
-                        AI Predicts YOUR Draft ({aiDraftPrediction.userSide.toUpperCase()})
+                        YOUR Final 5v5 Draft ({userSide.toUpperCase()})
                       </span>
                       <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[10px] font-mono-num font-bold text-cyan-200">
                         {aiDraftPrediction.myDraftPrediction.predictedCompLabel}{' '}
                         {aiDraftPrediction.myDraftPrediction.confidencePct}%
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-200 leading-snug">
+                    <p className="text-xs text-slate-200 leading-snug">
                       {aiDraftPrediction.myDraftPrediction.winOutlook}
                     </p>
-                    <div className="rounded-md bg-amber-500/10 border border-amber-500/30 px-2 py-1 text-[10.5px] text-amber-200 flex items-start gap-1.5">
+                    <div className="rounded-md bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 text-[10.5px] text-amber-200 flex items-start gap-1.5">
                       <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
                       <span>
-                        <strong className="text-amber-100">Fix Risk:</strong>{' '}
+                        <strong className="text-amber-100">Solve With Builds/Spells:</strong>{' '}
                         {aiDraftPrediction.myDraftPrediction.draftVulnerability}
                       </span>
                     </div>
-
-                    {/* AI Completed Remaining Blueprint for YOUR Open Lanes */}
-                    {aiDraftPrediction.myDraftPrediction.predictedRemainingPicks.length > 0 && (
-                      <div className="pt-1 border-t border-slate-800 space-y-1">
-                        <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
-                          AI Ideal Completion For Your Open Lanes
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-                          {aiDraftPrediction.myDraftPrediction.predictedRemainingPicks.map((comp) => {
-                            const h = comp.heroId ? heroById.get(comp.heroId) ?? null : null;
-                            const isOpen = Boolean(
-                              h && !pickedHeroIds.has(h.id) && !bannedHeroIds.has(h.id)
-                            );
-                            return (
-                              <div
-                                key={`ai-comp-${comp.lane}-${comp.heroName}`}
-                                className="rounded-md bg-[#111828] border border-slate-800 px-2 py-1 flex items-center justify-between gap-1.5"
-                                title={comp.why}
-                              >
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  {h && <HeroAvatar hero={h} size="xs" />}
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1 text-[10.5px] font-bold text-white truncate">
-                                      <span className="text-[9px] font-mono-num text-[#00E5FF]">
-                                        {comp.lane}
-                                      </span>
-                                      <span className="truncate">{comp.heroName}</span>
-                                    </div>
-                                    <div className="text-[9px] text-slate-400 truncate">
-                                      {comp.why}
-                                    </div>
-                                  </div>
-                                </div>
-                                {isOpen && isYourPickTurn && h && (
-                                  <button
-                                    type="button"
-                                    onClick={() => onSelectHero(h.id, comp.lane)}
-                                    className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[9.5px] font-bold text-[#00E5FF] hover:bg-[#00E5FF]/30 shrink-0 cursor-pointer"
-                                  >
-                                    Pick
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
                   </div>
 
-                  {/* Enemy Draft & Next Move Prediction */}
-                  <div className="rounded-lg bg-[#0A0E17]/80 border border-[#FF2A5F]/35 p-2.5 space-y-1">
+                  <div className="rounded-lg bg-[#0A0E17]/80 border border-[#FF2A5F]/40 p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#FF2A5F]">
-                        AI Enemy Prediction
+                        ENEMY Final 5v5 Threat Profile
                       </span>
                       <span className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/15 border border-[#FF2A5F]/40 text-[10px] font-mono-num font-bold text-rose-200">
                         {aiDraftPrediction.enemyDraftPrediction.predictedCompLabel}{' '}
                         {aiDraftPrediction.enemyDraftPrediction.confidencePct}%
                       </span>
                     </div>
-                    <p className="text-[11px] text-rose-100/90 leading-snug">
+                    <p className="text-xs text-rose-100/90 leading-snug">
                       {aiDraftPrediction.enemyDraftPrediction.predictedNextMove}
                     </p>
+                    <div className="text-[10.5px] text-emerald-200 bg-emerald-500/10 border border-emerald-500/30 rounded-md px-2.5 py-1.5">
+                      Draft locked! Switch to <strong>Builds, Emblems &amp; Spells</strong> or{' '}
+                      <strong>Strategy &amp; 2D Map</strong> tabs above for full in-game execution.
+                    </div>
                   </div>
                 </div>
-
-                {/* Right 7 Cols: AI Best Lane Right Now + AI Enemy Prediction (Top 5 AI Picks are fused directly into Top 5 Recommended Picks below!) */}
-                <div className="lg:col-span-7 space-y-2.5 flex flex-col justify-between">
-                  {/* AI Recommended Lane Right Now */}
-                  <div className="rounded-lg bg-emerald-500/[0.08] border border-emerald-400/45 p-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                        <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-emerald-300">
-                          AI Best Lane Right Now:
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/55 text-xs font-bold text-white">
-                          <LaneIcon
-                            lane={aiDraftPrediction.recommendedLaneNow.lane}
-                            className="w-3 h-3"
-                          />
-                          {aiDraftPrediction.recommendedLaneNow.lane}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/20 border border-[#F5B700]/45 text-[9.5px] font-bold text-[#F5B700]">
-                          {aiDraftPrediction.recommendedLaneNow.timingTag}
-                        </span>
-                        {autoSwitchLane && activeLane === aiDraftPrediction.recommendedLaneNow.lane && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[9.5px] font-bold text-[#00E5FF]">
-                            ✓ Auto-Switched
+              ) : (
+                /* MODE B: PICK PHASE PARTNER LAYOUT (YOUR PICK TURN vs ENEMY PICK WATCH!) */
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                  {/* Left 5 Cols */}
+                  <div className="lg:col-span-5 space-y-2.5">
+                    {!isYourPickTurn && (
+                      /* Enemy Pick Watch promoted to top on Enemy's Pick Turn */
+                      <div className="rounded-lg bg-[#0A0E17]/85 border border-[#FF2A5F]/45 p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#FF2A5F]">
+                            Enemy Likely Pick Right Now
                           </span>
-                        )}
+                          <span className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/15 border border-[#FF2A5F]/40 text-[10px] font-mono-num font-bold text-rose-200">
+                            {aiDraftPrediction.enemyDraftPrediction.predictedCompLabel}{' '}
+                            {aiDraftPrediction.enemyDraftPrediction.confidencePct}%
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-rose-100 leading-snug">
+                          {aiDraftPrediction.enemyDraftPrediction.predictedNextMove}
+                        </p>
                       </div>
-                      <p className="text-[11px] text-emerald-100/90 leading-snug">
-                        {aiDraftPrediction.recommendedLaneNow.reason}
-                      </p>
-                    </div>
-                    {onSelectRecommendedLane &&
-                      activeLane !== aiDraftPrediction.recommendedLaneNow.lane &&
-                      openLanePlans.some((l) => l.lane === aiDraftPrediction.recommendedLaneNow.lane) && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSelectRecommendedLane(aiDraftPrediction.recommendedLaneNow.lane)
-                          }
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/22 border border-emerald-400/60 text-[11px] font-bold text-emerald-100 hover:bg-emerald-500/35 shrink-0 cursor-pointer"
-                        >
-                          Switch to {aiDraftPrediction.recommendedLaneNow.lane}
-                        </button>
-                      )}
-                  </div>
+                    )}
 
-                  {/* Quick Summary Pill: AI Top 5 Picks/Bans are integrated straight into the unified strip below! */}
-                  <div className="rounded-lg bg-violet-500/10 border border-violet-400/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-violet-100">
-                    <span className="flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-violet-300 shrink-0" />
-                      <span>
-                        <strong>AI Top 5 {aiDraftPrediction.turnType === 'ban' ? 'Bans' : 'Picks'}</strong> are fused directly into the{' '}
-                        <strong>{aiDraftPrediction.turnType === 'ban' ? 'Smart Ban Priority' : 'Top 5 Recommended Picks'}</strong> cards below — 1 click locks hero &amp; auto-refreshes!
-                      </span>
-                    </span>
-                    {aiDraftLoading && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono-num text-cyan-200">
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                        Updating...
-                      </span>
+                    <div className="rounded-lg bg-[#0A0E17]/80 border border-[#00E5FF]/35 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#00E5FF]">
+                          AI Predicts YOUR Draft ({aiDraftPrediction.userSide.toUpperCase()})
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[10px] font-mono-num font-bold text-cyan-200">
+                          {aiDraftPrediction.myDraftPrediction.predictedCompLabel}{' '}
+                          {aiDraftPrediction.myDraftPrediction.confidencePct}%
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-200 leading-snug">
+                        {aiDraftPrediction.myDraftPrediction.winOutlook}
+                      </p>
+                      <div className="rounded-md bg-amber-500/10 border border-amber-500/30 px-2 py-1 text-[10.5px] text-amber-200 flex items-start gap-1.5">
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                        <span>
+                          <strong className="text-amber-100">Fix Risk:</strong>{' '}
+                          {aiDraftPrediction.myDraftPrediction.draftVulnerability}
+                        </span>
+                      </div>
+
+                      {/* AI Completed Remaining Blueprint for YOUR Open Lanes (shown during YOUR Pick Turn!) */}
+                      {isYourPickTurn &&
+                        aiDraftPrediction.myDraftPrediction.predictedRemainingPicks.length > 0 && (
+                          <div className="pt-1 border-t border-slate-800 space-y-1">
+                            <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                              AI Ideal Completion For Your Open Lanes
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                              {aiDraftPrediction.myDraftPrediction.predictedRemainingPicks.map((comp) => {
+                                const h = comp.heroId ? heroById.get(comp.heroId) ?? null : null;
+                                const isOpen = Boolean(
+                                  h && !pickedHeroIds.has(h.id) && !bannedHeroIds.has(h.id)
+                                );
+                                return (
+                                  <div
+                                    key={`ai-comp-${comp.lane}-${comp.heroName}`}
+                                    className="rounded-md bg-[#111828] border border-slate-800 px-2 py-1 flex items-center justify-between gap-1.5"
+                                    title={comp.why}
+                                  >
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      {h && <HeroAvatar hero={h} size="xs" />}
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1 text-[10.5px] font-bold text-white truncate">
+                                          <span className="text-[9px] font-mono-num text-[#00E5FF]">
+                                            {comp.lane}
+                                          </span>
+                                          <span className="truncate">{comp.heroName}</span>
+                                        </div>
+                                        <div className="text-[9px] text-slate-400 truncate">
+                                          {comp.why}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    {isOpen && h && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onSelectHero(h.id, comp.lane)}
+                                        className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[9.5px] font-bold text-[#00E5FF] hover:bg-[#00E5FF]/30 shrink-0 cursor-pointer"
+                                      >
+                                        Pick
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                    </div>
+
+                    {isYourPickTurn && (
+                      <div className="rounded-lg bg-[#0A0E17]/80 border border-[#FF2A5F]/35 p-2.5 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#FF2A5F]">
+                            AI Enemy Next Move
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/15 border border-[#FF2A5F]/40 text-[10px] font-mono-num font-bold text-rose-200">
+                            {aiDraftPrediction.enemyDraftPrediction.predictedCompLabel}{' '}
+                            {aiDraftPrediction.enemyDraftPrediction.confidencePct}%
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-rose-100/90 leading-snug">
+                          {aiDraftPrediction.enemyDraftPrediction.predictedNextMove}
+                        </p>
+                      </div>
                     )}
                   </div>
+
+                  {/* Right 7 Cols: Best Lane NOW (or Ready Next-Turn Counter Lane) + Top 5 Sync */}
+                  <div className="lg:col-span-7 space-y-2.5 flex flex-col justify-between">
+                    <div className="rounded-lg bg-emerald-500/[0.08] border border-emerald-400/45 p-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                          <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-emerald-300">
+                            {isYourPickTurn
+                              ? 'AI Best Lane Right Now:'
+                              : 'Your Ready Next-Turn Counter Lane:'}
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/55 text-xs font-bold text-white">
+                            <LaneIcon
+                              lane={aiDraftPrediction.recommendedLaneNow.lane}
+                              className="w-3 h-3"
+                            />
+                            {aiDraftPrediction.recommendedLaneNow.lane}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/20 border border-[#F5B700]/45 text-[9.5px] font-bold text-[#F5B700]">
+                            {aiDraftPrediction.recommendedLaneNow.timingTag}
+                          </span>
+                          {isYourPickTurn &&
+                            autoSwitchLane &&
+                            activeLane === aiDraftPrediction.recommendedLaneNow.lane && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[9.5px] font-bold text-[#00E5FF]">
+                                ✓ Auto-Switched
+                              </span>
+                            )}
+                        </div>
+                        <p className="text-[11px] text-emerald-100/90 leading-snug">
+                          {aiDraftPrediction.recommendedLaneNow.reason}
+                        </p>
+                      </div>
+                      {isYourPickTurn &&
+                        onSelectRecommendedLane &&
+                        activeLane !== aiDraftPrediction.recommendedLaneNow.lane &&
+                        openLanePlans.some((l) => l.lane === aiDraftPrediction.recommendedLaneNow.lane) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSelectRecommendedLane(aiDraftPrediction.recommendedLaneNow.lane)
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-500/22 border border-emerald-400/60 text-[11px] font-bold text-emerald-100 hover:bg-emerald-500/35 shrink-0 cursor-pointer"
+                          >
+                            Switch to {aiDraftPrediction.recommendedLaneNow.lane}
+                          </button>
+                        )}
+                    </div>
+
+                    <div
+                      className={`rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] border ${
+                        isYourPickTurn
+                          ? 'bg-violet-500/10 border-violet-400/35 text-violet-100'
+                          : 'bg-rose-500/10 border-rose-400/35 text-rose-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        {isYourPickTurn ? (
+                          <Sparkles className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                        )}
+                        <span>
+                          {isYourPickTurn ? (
+                            <>
+                              <strong>AI Top 5 Picks</strong> are fused directly into{' '}
+                              <strong>Top 5 Recommended Picks</strong> below — 1 click locks hero &amp; auto-refreshes!
+                            </>
+                          ) : (
+                            <>
+                              <strong>AI Predicted Enemy Picks</strong> are highlighted below — click whoever the enemy locks to trigger instant counter-picks!
+                            </>
+                          )}
+                        </span>
+                      </span>
+                      {aiDraftLoading && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono-num text-cyan-200">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          Updating...
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>
@@ -797,19 +1123,30 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <Crown className="w-4 h-4 text-[#F5B700]" />
               <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white">
-                Top 5 Recommended Picks —{' '}
+                {isYourPickTurn ? 'Top 5 Recommended Picks — ' : 'Likely Enemy Picks (Click to Log) — '}
                 <span
                   className={
                     activeTarget.side === 'blue' ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
                   }
                 >
-                  {activeTarget.side === 'blue' ? 'Blue' : 'Red'} {activeLane}
+                  {isYourPickTurn ? 'YOUR' : 'ENEMY'} {activeTarget.side === 'blue' ? 'Blue' : 'Red'}{' '}
+                  {isYourPickTurn ? activeLane : 'Flex'}
                 </span>
               </h3>
               {unifiedTop5Picks.some((p) => p.aiRank !== null) && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/22 border border-violet-400/55 text-[10px] font-mono-num font-bold uppercase text-violet-100">
-                  <Sparkles className="w-3 h-3" />
-                  {aiDraftPrediction?.source === 'gemini' ? 'Gemini AI + GMS Ranked' : 'AI + GMS Ranked'}
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono-num font-bold uppercase ${
+                    isYourPickTurn
+                      ? 'bg-violet-500/22 border-violet-400/55 text-violet-100'
+                      : 'bg-rose-500/20 border-rose-400/50 text-rose-100'
+                  }`}
+                >
+                  {isYourPickTurn ? <Sparkles className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                  {isYourPickTurn
+                    ? aiDraftPrediction?.source === 'gemini'
+                      ? 'Gemini AI + GMS Ranked'
+                      : 'AI + GMS Ranked'
+                    : 'AI Enemy Pick Watch'}
                 </span>
               )}
               {aiDraftLoading && (
@@ -818,14 +1155,16 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   Refreshing AI...
                 </span>
               )}
-              {activeStageLabel && (
+              {activeStageLabel && isYourPickTurn && (
                 <span className="px-2 py-0.5 rounded-md bg-[#F5B700]/15 border border-[#F5B700]/45 text-[10px] font-bold uppercase tracking-wider text-[#F5B700]">
                   {activeStageLabel}
                 </span>
               )}
             </div>
             <span className="text-[11px] text-slate-400">
-              AI Draft Predictor + Live Moonton Glory+ Counters + Auto Best Lane + My Pool
+              {isYourPickTurn
+                ? 'AI Draft Partner + Live Moonton Glory+ Counters + Auto Best Lane + My Pool'
+                : 'AI Predicted Enemy Open-Role Picks — 1 click logs enemy hero & updates your counters'}
             </span>
           </div>
 
@@ -869,8 +1208,14 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                         </div>
                         <div className="flex flex-wrap items-center gap-1 mt-0.5">
                           {isAiRanked && (
-                            <span className="text-[8.5px] font-mono-num font-extrabold px-1 rounded bg-violet-500/25 text-violet-200 border border-violet-400/50">
-                              ✨ AI #{rec.aiRank}
+                            <span
+                              className={`text-[8.5px] font-mono-num font-extrabold px-1 rounded border ${
+                                rec.aiForEnemy
+                                  ? 'bg-rose-500/25 text-rose-100 border-rose-400/55'
+                                  : 'bg-violet-500/25 text-violet-200 border-violet-400/50'
+                              }`}
+                            >
+                              {rec.aiForEnemy ? `👁 Enemy #${rec.aiRank}` : `✨ AI #${rec.aiRank}`}
                             </span>
                           )}
                           {rec.recommendedLane && (
@@ -952,20 +1297,26 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <Ban className="w-4 h-4 text-[#FF2A5F]" />
               <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white">
-                Smart Ban Priority —{' '}
+                {isYourBanTurn ? 'Smart Ban Priority — ' : 'Likely Enemy Bans (Click to Log) — '}
                 <span
                   className={
                     activeTarget.side === 'blue' ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
                   }
                 >
-                  {activeTarget.side === 'blue' ? 'Blue' : 'Red'} Ban #
+                  {isYourBanTurn ? 'YOUR' : 'ENEMY'} {activeTarget.side === 'blue' ? 'Blue' : 'Red'} Ban #
                   {activeTarget.index + 1}
                 </span>
               </h3>
               {unifiedTop5Bans.some((b) => b.aiRank !== null) && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/22 border border-violet-400/55 text-[10px] font-mono-num font-bold uppercase text-violet-100">
-                  <Sparkles className="w-3 h-3" />
-                  AI + GMS Bans
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono-num font-bold uppercase ${
+                    isYourBanTurn
+                      ? 'bg-violet-500/22 border-violet-400/55 text-violet-100'
+                      : 'bg-rose-500/20 border-rose-400/50 text-rose-100'
+                  }`}
+                >
+                  {isYourBanTurn ? <Sparkles className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                  {isYourBanTurn ? 'AI + GMS Bans' : 'AI Enemy Ban Watch'}
                 </span>
               )}
               {aiDraftLoading && (
@@ -976,7 +1327,9 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               )}
             </div>
             <span className="text-[11px] text-slate-400">
-              AI Draft Predictor + Live Glory+ Ban/WR + Protects Your Locked Allies &amp; Main Pool
+              {isYourBanTurn
+                ? 'AI Ban Partner + Live Glory+ Ban/WR + Protects Your Locked Allies & Main Pool'
+                : 'AI Predicted Enemy Ban Targets — click who enemy bans to auto-refresh your next move'}
             </span>
           </div>
 
@@ -1009,8 +1362,14 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   </div>
                   <div className="flex flex-wrap items-center gap-1 mt-0.5">
                     {sb.aiRank !== null && (
-                      <span className="px-1 py-0.2 rounded text-[8.5px] font-mono-num font-extrabold bg-violet-500/25 text-violet-200 border border-violet-400/50">
-                        ✨ AI #{sb.aiRank}
+                      <span
+                        className={`px-1 py-0.2 rounded text-[8.5px] font-mono-num font-extrabold border ${
+                          sb.aiForEnemy
+                            ? 'bg-rose-500/25 text-rose-100 border-rose-400/55'
+                            : 'bg-violet-500/25 text-violet-200 border-violet-400/50'
+                        }`}
+                      >
+                        {sb.aiForEnemy ? `👁 Enemy #${sb.aiRank}` : `✨ AI #${sb.aiRank}`}
                       </span>
                     )}
                     <span
