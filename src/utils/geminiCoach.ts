@@ -1028,10 +1028,10 @@ export async function generateAiLiveDraftPrediction(params: {
     ? `${activeTarget.side.toUpperCase()} ${turnType === 'ban' ? `BAN #${activeTarget.index + 1}` : `PICK #${activeTarget.index + 1}${activeLane ? ` (${activeLane})` : ''}`}`
     : `${userSide.toUpperCase()} LIVE DRAFT REVIEW`;
 
-  // Build verified Top 3 Action Recommendations for current turn (Ban OR Pick)
+  // Build verified Top 5 Action Recommendations for current turn (Ban OR Pick)
   const fallbackActions: AiLiveDraftActionPick[] = [];
   if (turnType === 'ban') {
-    for (const sb of smartBans.slice(0, 3)) {
+    for (const sb of smartBans.slice(0, 5)) {
       if (takenIds.has(sb.hero.id)) continue;
       fallbackActions.push({
         heroId: sb.hero.id,
@@ -1044,8 +1044,8 @@ export async function generateAiLiveDraftPrediction(params: {
     }
   } else {
     const addedIds = new Set<string>();
-    // 1. Always surface #1 hero for the active lane (or #1 recommended lane if different!)
-    for (const rec of recommendations.slice(0, 3)) {
+    // 1. Always include #1 hero for the active lane & Top 5 active-lane recommendations
+    for (const rec of recommendations.slice(0, 5)) {
       if (takenIds.has(rec.hero.id) || addedIds.has(rec.hero.id)) continue;
       addedIds.add(rec.hero.id);
       fallbackActions.push({
@@ -1060,13 +1060,14 @@ export async function generateAiLiveDraftPrediction(params: {
             : `Blind Safety ${rec.blindSafetyScore}% · ${rec.laneCompatPct ?? 90}% lane fit`,
       });
     }
-    // 2. If recommended lane differs from activeLane, ensure #1 recommended lane hero is included cleanly
+    // 2. If recommended lane differs from activeLane, elevate #1 recommended lane hero cleanly
     if (
       topLanePlan?.topHeroSuggestion &&
       !takenIds.has(topLanePlan.topHeroSuggestion.heroId) &&
       !addedIds.has(topLanePlan.topHeroSuggestion.heroId)
     ) {
       const sug = topLanePlan.topHeroSuggestion;
+      addedIds.add(sug.heroId);
       fallbackActions.splice(Math.min(1, fallbackActions.length), 0, {
         heroId: sug.heroId,
         heroName: sug.heroName,
@@ -1074,6 +1075,20 @@ export async function generateAiLiveDraftPrediction(params: {
         roleTag: `Best ${topLanePlan.lane} Now`,
         whyNow: sug.reason,
         spellOrCounterTip: `${topLanePlan.predictedWinProbIfPickedNow}% projected lane win rate`,
+      });
+    }
+    // 3. Backfill up to 5 from compBestPicks if needed
+    for (const cp of pf?.compBestPicks ?? []) {
+      if (fallbackActions.length >= 5) break;
+      if (takenIds.has(cp.heroId) || addedIds.has(cp.heroId)) continue;
+      addedIds.add(cp.heroId);
+      fallbackActions.push({
+        heroId: cp.heroId,
+        heroName: cp.heroName,
+        lane: cp.lane,
+        roleTag: `${COMP5_PRETTY_LABEL[myCompId].split(' ')[0]} Fit`,
+        whyNow: cp.reason,
+        spellOrCounterTip: `${cp.compFitPct}% comp fit · ${cp.contributionTitle}`,
       });
     }
   }
@@ -1115,7 +1130,7 @@ export async function generateAiLiveDraftPrediction(params: {
         topLanePlan?.verdictText ??
         `Lock ${recLane} now to anchor your core spine while keeping counter-sensitive lanes open.`,
     },
-    topActionRecommendations: fallbackActions.slice(0, 3),
+    topActionRecommendations: fallbackActions.slice(0, 5),
   };
 
   const config = getSavedGeminiConfig();
@@ -1156,21 +1171,29 @@ export async function generateAiLiveDraftPrediction(params: {
   const activeTurnCandidates =
     turnType === 'ban'
       ? smartBans
-          .slice(0, 8)
+          .slice(0, 10)
           .map((b) => `${b.hero.name} (${b.strategyTag}, Prio ${b.priorityScore}: ${b.reason})`)
           .join('; ')
       : [
           ...recommendations.slice(0, 6).map(
             (r) =>
-              `${r.hero.name} (${activeLane}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%: ${r.reasons.join(', ')})`
+              `${r.hero.name} (${activeLane}, Score ${r.totalScore}, BlindSafe ${r.blindSafetyScore}%${
+                r.empiricalEdgePct ? `, GMS ${r.empiricalEdgePct > 0 ? '+' : ''}${r.empiricalEdgePct}%` : ''
+              }: ${r.reasons.join(', ')})`
           ),
+          ...openLanePlans
+            .filter((lp) => lp.topHeroSuggestion && lp.lane !== activeLane)
+            .map(
+              (lp) =>
+                `${lp.topHeroSuggestion!.heroName} (${lp.lane}, LaneScore ${lp.pickNowScore}, ${lp.predictedWinProbIfPickedNow}% WR: ${lp.topHeroSuggestion!.reason})`
+            ),
           ...(pf?.compBestPicks ?? [])
-            .slice(0, 4)
+            .slice(0, 5)
             .map((cp) => `${cp.heroName} (${cp.lane}, CompFit ${cp.compFitPct}%: ${cp.reason})`),
         ].join('; ');
 
   const prompt = `You are an MPL World Championship Head Coach & Draft Analyst for Mobile Legends: Bang Bang (Season 42 · Patch 2.2.23).
-Analyze BOTH YOUR TEAM'S DRAFT AND THE ENEMY'S DRAFT right now in live pick/ban, predict how YOUR draft completes into a winning 5v5 comp, recommend the EXACT BEST LANE to pick right now, and recommend the TOP 3 OPEN HEROES (or BANS) for this exact turn.
+Analyze BOTH YOUR TEAM'S DRAFT AND THE ENEMY'S DRAFT right now in live pick/ban, predict how YOUR draft completes into a winning 5v5 comp, recommend the EXACT BEST LANE to pick right now, and recommend the TOP 5 OPEN HEROES (or TOP 5 BANS) for this exact turn.
 
 CRITICAL RULES:
 - ONLY recommend hero names that are CURRENTLY OPEN (from the open candidates listed below or open MLBB heroes — NEVER recommend any already-picked or banned hero!).
@@ -1322,11 +1345,11 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
         whyNow: String(act.whyNow || 'High-precision Patch 2.2.23 turn recommendation.'),
         spellOrCounterTip: String(act.spellOrCounterTip || 'Adapt spell/items to enemy CC & burst.'),
       });
-      if (verifiedActions.length >= 3) break;
+      if (verifiedActions.length >= 5) break;
     }
-    // Backfill up to 3 strictly verified open picks/bans if needed
+    // Backfill up to 5 strictly verified open picks/bans if needed
     for (const fbAct of fallbackActions) {
-      if (verifiedActions.length >= 3) break;
+      if (verifiedActions.length >= 5) break;
       if (fbAct.heroId && seenActionIds.has(fbAct.heroId)) continue;
       verifiedActions.push(fbAct);
     }
@@ -1360,7 +1383,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
           timingTag: validTag,
           reason: parsed.recommendedLaneNow?.reason || fallback.recommendedLaneNow.reason,
         },
-        topActionRecommendations: verifiedActions.slice(0, 3),
+        topActionRecommendations: verifiedActions.slice(0, 5),
       },
     };
   } catch (err) {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -230,8 +230,11 @@ export function App() {
   const [aiDraftLoading, setAiDraftLoading] = useState(false);
   const [aiDraftNotice, setAiDraftNotice] = useState<string | null>(null);
   const [aiDraftStale, setAiDraftStale] = useState(false);
-  const [autoAiDraft, setAutoAiDraft] = useState(false);
+  const [autoAiDraft, setAutoAiDraft] = useState(true);
+  const [autoSwitchLane, setAutoSwitchLane] = useState(true);
+  const [manualLaneOverrideTurnKey, setManualLaneOverrideTurnKey] = useState<string | null>(null);
   const [lastActionNotice, setLastActionNotice] = useState<string | null>(null);
+  const aiRequestIdRef = useRef(0);
   const [sharedSimState, setSharedSimState] =
     useState<InitialStrategySimState | null>(null);
   const [headerShareCopied, setHeaderShareCopied] = useState(false);
@@ -261,20 +264,21 @@ export function App() {
   };
 
   const handleUndoDraft = () => {
-    setDraftHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setBlueSlots(last.blueSlots);
-      setRedSlots(last.redSlots);
-      setBlueBans(last.blueBans);
-      setRedBans(last.redBans);
-      setActiveTarget(last.activeTarget);
-      setDeepCoach(null);
-      setDeepCoachNotice(null);
-      setAiDraftStale(true);
-      setLastActionNotice('↩ Undid last step');
-      return prev.slice(0, -1);
-    });
+    if (draftHistory.length === 0) return;
+    const last = draftHistory[draftHistory.length - 1];
+    aiRequestIdRef.current += 1;
+    setDraftHistory((prev) => prev.slice(0, -1));
+    setBlueSlots(last.blueSlots);
+    setRedSlots(last.redSlots);
+    setBlueBans(last.blueBans);
+    setRedBans(last.redBans);
+    setActiveTarget(last.activeTarget);
+    setManualLaneOverrideTurnKey(null);
+    setDeepCoach(null);
+    setDeepCoachNotice(null);
+    setAiDraftStale(true);
+    setAiDraftLoading(false);
+    setLastActionNotice('↩ Undid last step');
   };
 
   useEffect(() => {
@@ -295,7 +299,8 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [draftHistory.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftHistory]);
 
   useEffect(() => {
     let mounted = true;
@@ -532,6 +537,9 @@ export function App() {
       const resolved = resolveAutoSlotLanes(marked, heroMap, oppSlots, bracket);
       if (side === 'blue') setBlueSlots(resolved);
       else setRedSlots(resolved);
+      if (side === mySide) {
+        setManualLaneOverrideTurnKey(null);
+      }
       invalidateDeepCoach();
       return;
     }
@@ -546,6 +554,16 @@ export function App() {
 
     if (side === 'blue') setBlueSlots(nextSlots);
     else setRedSlots(nextSlots);
+
+    // Respect manual lane selection from TeamPanel dropdown on YOUR active empty pick slot
+    if (
+      side === mySide &&
+      activeTarget?.type === 'pick' &&
+      activeTarget.side === mySide &&
+      activeTarget.index === index
+    ) {
+      setManualLaneOverrideTurnKey(`pick-${side}-${index}`);
+    }
 
     // Keep Solo-Q `myLane` strictly synchronized whenever the player's own slot lane changes (directly or via swap)!
     if (side === mySide && myLane !== 'ALL') {
@@ -830,7 +848,7 @@ export function App() {
           used.add(heroId);
         }
       } else if (action === 'auto') {
-        // 5v5 Arena Active-Turn sequential fill
+        // 5v5 Arena Active-Turn chronological sequential fill (respects Tournament P2 Bans + enemy AI lanes!)
         const step =
           lastArenaTarget &&
           !isStepFilled(lastArenaTarget, bBans, rBans, bSlots, rSlots)
@@ -841,13 +859,39 @@ export function App() {
           if (step.side === 'blue') bBans[step.index] = heroId;
           else rBans[step.index] = heroId;
         } else {
-          if (step.side === 'blue') bSlots[step.index] = { ...bSlots[step.index], heroId };
-          else rSlots[step.index] = { ...rSlots[step.index], heroId };
+          const isEnemyStep = step.side !== mySide;
+          if (step.side === 'blue') {
+            bSlots[step.index] = {
+              ...bSlots[step.index],
+              heroId,
+              laneAuto: isEnemyStep ? true : false,
+            };
+          } else {
+            rSlots[step.index] = {
+              ...rSlots[step.index],
+              heroId,
+              laneAuto: isEnemyStep ? true : false,
+            };
+          }
+          if (isEnemyStep) enemyTouched = true;
         }
         used.add(heroId);
-        const nxt = draftSequence.find(
-          (st) => !isStepFilled(st, bBans, rBans, bSlots, rSlots)
+        const curIdx = draftSequence.findIndex(
+          (st) => st.type === step.type && st.side === step.side && st.index === step.index
         );
+        let nxt = null;
+        if (curIdx !== -1) {
+          for (let i = curIdx + 1; i < draftSequence.length; i++) {
+            if (!isStepFilled(draftSequence[i], bBans, rBans, bSlots, rSlots)) {
+              nxt = draftSequence[i];
+              break;
+            }
+          }
+        }
+        if (!nxt) {
+          nxt =
+            draftSequence.find((st) => !isStepFilled(st, bBans, rBans, bSlots, rSlots)) ?? null;
+        }
         lastArenaTarget = nxt
           ? { type: nxt.type, side: nxt.side, index: nxt.index }
           : null;
@@ -876,16 +920,25 @@ export function App() {
     invalidateDeepCoach();
   };
 
-  // Auto-adjust YOUR active empty pick slot to the Guaranteed Lane-Win Formula's #1 recommended lane
-  // whenever you haven't manually locked/overridden that slot's lane (`laneAuto !== false`)!
-  const recommendedNextLane = analysis.proFramework?.biasedCoach.recommendedNextLane ?? null;
+  const activeTurnSlotKey = activeTarget
+    ? `${activeTarget.type}-${activeTarget.side}-${activeTarget.index}`
+    : null;
+
+  // Auto-switch YOUR active empty pick slot to the #1 Best Lane (AI's fresh call first, else Lane-Win Formula!)
+  // Automatically respects manual lane selection on the current turn and never touches already-locked lanes!
+  const recommendedNextLane =
+    (!aiDraftStale && aiDraftPrediction?.recommendedLaneNow.lane) ||
+    analysis.proFramework?.biasedCoach.recommendedNextLane ||
+    null;
+
   useEffect(() => {
-    if (appMode !== 'arena' || !recommendedNextLane) return;
+    if (!autoSwitchLane || appMode !== 'arena' || !recommendedNextLane) return;
     if (!activeTarget || activeTarget.type !== 'pick' || activeTarget.side !== mySide) return;
+    if (manualLaneOverrideTurnKey && manualLaneOverrideTurnKey === activeTurnSlotKey) return;
 
     const slots = mySide === 'blue' ? blueSlots : redSlots;
     const current = slots[activeTarget.index];
-    if (!current || current.heroId || current.laneAuto === false) return;
+    if (!current || current.heroId) return;
     if (current.lane === recommendedNextLane) return;
 
     // Only swap with another EMPTY slot holding `recommendedNextLane` so locked lanes are never touched
@@ -902,7 +955,17 @@ export function App() {
     });
     if (mySide === 'blue') setBlueSlots(adjusted);
     else setRedSlots(adjusted);
-  }, [appMode, activeTarget, mySide, recommendedNextLane, blueSlots, redSlots]);
+  }, [
+    autoSwitchLane,
+    appMode,
+    activeTarget,
+    activeTurnSlotKey,
+    manualLaneOverrideTurnKey,
+    mySide,
+    recommendedNextLane,
+    blueSlots,
+    redSlots,
+  ]);
 
   const handleChooseRecommendedLane = (lane: Lane) => {
     const slots = mySide === 'blue' ? blueSlots : redSlots;
@@ -911,6 +974,7 @@ export function App() {
         ? activeTarget.index
         : slots.findIndex((s) => !s.heroId);
     if (targetIdx === -1) return;
+    setManualLaneOverrideTurnKey(`pick-${mySide}-${targetIdx}`);
     handleChangeSlotLane(mySide, targetIdx, lane);
     setActiveTarget({ type: 'pick', side: mySide, index: targetIdx });
   };
@@ -928,13 +992,14 @@ export function App() {
   const handleClearPick = (side: TeamSide, index: number) => {
     if (side === 'blue') {
       setBlueSlots((prev) =>
-        prev.map((s, i) => (i === index ? { ...s, heroId: null } : s))
+        prev.map((s, i) => (i === index ? { ...s, heroId: null, laneAuto: true } : s))
       );
     } else {
       setRedSlots((prev) =>
-        prev.map((s, i) => (i === index ? { ...s, heroId: null } : s))
+        prev.map((s, i) => (i === index ? { ...s, heroId: null, laneAuto: true } : s))
       );
     }
+    setManualLaneOverrideTurnKey(null);
     setActiveTarget({ type: 'pick', side, index });
     setSoloTarget({ type: 'pick', side, index });
     setActivePresetLabel(null);
@@ -1059,10 +1124,12 @@ export function App() {
         side: soloTarget.side === 'blue' ? 'red' : 'blue',
       });
     }
+    setManualLaneOverrideTurnKey(null);
     invalidateDeepCoach();
   };
 
   const handleReset = () => {
+    aiRequestIdRef.current += 1;
     const freshBlue = createInitialSlots();
     const freshRed = createInitialSlots();
     setBlueBans(createInitialBans());
@@ -1071,6 +1138,10 @@ export function App() {
     setRedSlots(freshRed);
     setActiveTarget({ type: 'ban', side: 'blue', index: 0 });
     setSoloTarget(findNextSoloTarget(mySide, myPickOrder, freshBlue, freshRed));
+    setManualLaneOverrideTurnKey(null);
+    setAiDraftPrediction(null);
+    setAiDraftNotice(null);
+    setAiDraftLoading(false);
     setActivePresetLabel(null);
     setLastActionNotice(null);
     invalidateDeepCoach();
@@ -1092,6 +1163,7 @@ export function App() {
 
   const handleRunAiDraftPrediction = async () => {
     if (heroes.length === 0) return;
+    const reqId = ++aiRequestIdRef.current;
     setAiDraftLoading(true);
     setAiDraftNotice(null);
     try {
@@ -1112,16 +1184,25 @@ export function App() {
         smartBans: smartBanResult.bans,
         teamRoster,
       });
+      // Ignore stale responses if the user already locked another pick while Gemini was responding
+      if (reqId !== aiRequestIdRef.current) return;
       setAiDraftPrediction(res.data);
       setAiDraftNotice(res.notice ?? null);
       setAiDraftStale(false);
     } finally {
-      setAiDraftLoading(false);
+      if (reqId === aiRequestIdRef.current) {
+        setAiDraftLoading(false);
+      }
     }
   };
 
-  // Optional Auto-AI Refresh whenever user enables `Auto-AI` and it becomes YOUR turn in 5v5 Arena!
-  const draftStateFingerprint = useMemo(
+  // Auto-Refresh Gemini AI right after EVERY pick, ban, or explicit manual lane override (zero loop on Auto-Lane!)
+  const manualLaneKey =
+    manualLaneOverrideTurnKey && manualLaneOverrideTurnKey === activeTurnSlotKey
+      ? `${manualLaneOverrideTurnKey}:${activeLane ?? ''}`
+      : '';
+
+  const aiTriggerFingerprint = useMemo(
     () =>
       [
         mySide,
@@ -1131,23 +1212,39 @@ export function App() {
         activeTarget?.type ?? 'none',
         activeTarget?.side ?? 'none',
         activeTarget?.index ?? -1,
-        blueSlots.map((s) => `${s.lane}:${s.heroId ?? ''}`).join(','),
-        redSlots.map((s) => `${s.lane}:${s.heroId ?? ''}`).join(','),
-        blueBans.join(','),
-        redBans.join(','),
+        manualLaneKey,
+        blueSlots.map((s) => s.heroId ?? '').join(','),
+        redSlots.map((s) => s.heroId ?? '').join(','),
+        blueBans.slice(0, activeBanCountPerSide).join(','),
+        redBans.slice(0, activeBanCountPerSide).join(','),
       ].join('|'),
-    [mySide, sequenceMode, banMode, desiredComp, activeTarget, blueSlots, redSlots, blueBans, redBans]
+    [
+      mySide,
+      sequenceMode,
+      banMode,
+      desiredComp,
+      activeTarget,
+      manualLaneKey,
+      blueSlots,
+      redSlots,
+      blueBans,
+      redBans,
+      activeBanCountPerSide,
+    ]
   );
 
   useEffect(() => {
     if (!autoAiDraft || appMode !== 'arena' || arenaSubTab !== 'draft') return;
-    if (!activeTarget || activeTarget.side !== mySide || heroes.length === 0) return;
+    if (heroes.length === 0) return;
+    // Automatically run live AI right after any pick/ban is locked OR whenever it's YOUR pick turn!
+    const hasBoardActivity = completedSteps > 0 || (activeTarget?.type === 'pick' && activeTarget.side === mySide);
+    if (!hasBoardActivity) return;
     const timer = window.setTimeout(() => {
       void handleRunAiDraftPrediction();
-    }, 350);
+    }, 280);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoAiDraft, appMode, arenaSubTab, draftStateFingerprint]);
+  }, [autoAiDraft, appMode, arenaSubTab, aiTriggerFingerprint]);
 
   const handleGenerateDeepCoach = async () => {
     if (heroes.length === 0) return;
@@ -1765,6 +1862,11 @@ export function App() {
                     aiDraftStale={aiDraftStale}
                     autoAiDraft={autoAiDraft}
                     onToggleAutoAiDraft={() => setAutoAiDraft((v) => !v)}
+                    autoSwitchLane={autoSwitchLane}
+                    onToggleAutoSwitchLane={() => {
+                      setManualLaneOverrideTurnKey(null);
+                      setAutoSwitchLane((v) => !v);
+                    }}
                     onRunAiDraftPrediction={handleRunAiDraftPrediction}
                     onCloseAiDraftPrediction={() => setAiDraftPrediction(null)}
                     disableSpeedDraft={profileModalOpen || aiModalOpen || teamRosterModalOpen}

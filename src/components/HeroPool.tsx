@@ -60,6 +60,8 @@ interface HeroPoolProps {
   aiDraftStale?: boolean;
   autoAiDraft?: boolean;
   onToggleAutoAiDraft?: () => void;
+  autoSwitchLane?: boolean;
+  onToggleAutoSwitchLane?: () => void;
   onRunAiDraftPrediction?: () => void;
   onCloseAiDraftPrediction?: () => void;
   disableSpeedDraft?: boolean;
@@ -99,6 +101,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   aiDraftStale = false,
   autoAiDraft = false,
   onToggleAutoAiDraft,
+  autoSwitchLane = true,
+  onToggleAutoSwitchLane,
   onRunAiDraftPrediction,
   onCloseAiDraftPrediction,
   disableSpeedDraft = false,
@@ -269,6 +273,182 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
     () => laneTimingPlan.filter((l) => l.status !== 'LOCKED'),
     [laneTimingPlan]
   );
+  const isYourPickTurn = Boolean(isPicking && activeTarget?.side === userSide);
+
+  // Fuse live Gemini AI Top 5 picks directly into the unified Top 5 Recommended Picks cards!
+  const unifiedTop5Picks = useMemo(() => {
+    const items: {
+      hero: Hero;
+      recommendedLane: Lane | undefined;
+      totalScore: number;
+      laneCompatPct?: number;
+      laneCompatLabel?: string;
+      isTournamentFlex?: boolean;
+      empiricalEdgePct?: number;
+      aiRank: number | null;
+      aiRoleTag: string | null;
+      aiWhy: string | null;
+      aiTip: string | null;
+      reasons: string[];
+    }[] = [];
+    const seen = new Set<string>();
+    const recById = new Map(recommendations.map((r) => [r.hero.id, r]));
+
+    // 1. Apply fresh, verified-open Gemini AI Top 5 recommendations first when on YOUR pick turn
+    if (
+      isPicking &&
+      aiDraftPrediction &&
+      !aiDraftStale &&
+      aiDraftPrediction.turnType === 'pick' &&
+      activeTarget?.side === userSide
+    ) {
+      const openLaneSet = new Set(openLanePlans.map((lp) => lp.lane));
+      aiDraftPrediction.topActionRecommendations.forEach((act, idx) => {
+        if (!act.heroId || seen.has(act.heroId)) return;
+        if (pickedHeroIds.has(act.heroId) || bannedHeroIds.has(act.heroId)) return;
+        const h = heroById.get(act.heroId);
+        if (!h) return;
+        seen.add(h.id);
+        const det = recById.get(h.id);
+        const candidateLane = act.lane !== 'BAN' ? act.lane : activeLane ?? undefined;
+        const recLaneVal =
+          candidateLane && (openLaneSet.size === 0 || openLaneSet.has(candidateLane))
+            ? candidateLane
+            : activeLane ?? undefined;
+        const compat = recLaneVal ? getHeroLaneCompatibility(h, recLaneVal, bracket) : null;
+        items.push({
+          hero: h,
+          recommendedLane: recLaneVal,
+          totalScore: det?.totalScore ?? Math.min(99, Math.round((h.stats[bracket].powerIndex ?? 72) + (5 - idx) * 2)),
+          laneCompatPct: det?.laneCompatPct ?? compat?.compatibilityPct,
+          laneCompatLabel: det?.laneCompatLabel ?? compat?.tierLabel,
+          isTournamentFlex: det?.isTournamentFlex ?? compat?.isTournamentFlex,
+          empiricalEdgePct: det?.empiricalEdgePct,
+          aiRank: idx + 1,
+          aiRoleTag: act.roleTag,
+          aiWhy: act.whyNow,
+          aiTip: act.spellOrCounterTip,
+          reasons: det?.reasons ?? [act.roleTag],
+        });
+      });
+    }
+
+    // 2. Backfill up to 5 from the deterministic Pick-Order / GMS engine
+    for (const rec of recommendations) {
+      if (items.length >= 5) break;
+      if (seen.has(rec.hero.id)) continue;
+      seen.add(rec.hero.id);
+      items.push({
+        hero: rec.hero,
+        recommendedLane: activeLane ?? undefined,
+        totalScore: rec.totalScore,
+        laneCompatPct: rec.laneCompatPct,
+        laneCompatLabel: rec.laneCompatLabel,
+        isTournamentFlex: rec.isTournamentFlex,
+        empiricalEdgePct: rec.empiricalEdgePct,
+        aiRank: null,
+        aiRoleTag: null,
+        aiWhy: null,
+        aiTip: null,
+        reasons: rec.reasons,
+      });
+    }
+
+    return items.slice(0, 5);
+  }, [
+    isPicking,
+    aiDraftPrediction,
+    aiDraftStale,
+    activeTarget,
+    userSide,
+    openLanePlans,
+    recommendations,
+    pickedHeroIds,
+    bannedHeroIds,
+    heroById,
+    activeLane,
+    bracket,
+  ]);
+
+  // Fuse live Gemini AI Top 5 bans directly into Smart Ban Priority during YOUR Ban turns!
+  const unifiedTop5Bans = useMemo(() => {
+    const items: {
+      hero: Hero;
+      banRate: number;
+      category: SmartBanRecommendation['category'];
+      strategyTag: string;
+      reason: string;
+      aiRank: number | null;
+    }[] = [];
+    const seen = new Set<string>();
+    const detMap = new Map(smartBans.map((b) => [b.hero.id, b]));
+
+    if (
+      isBanning &&
+      aiDraftPrediction &&
+      !aiDraftStale &&
+      aiDraftPrediction.turnType === 'ban' &&
+      activeTarget?.side === userSide
+    ) {
+      aiDraftPrediction.topActionRecommendations.forEach((act, idx) => {
+        if (!act.heroId || seen.has(act.heroId)) return;
+        if (pickedHeroIds.has(act.heroId) || bannedHeroIds.has(act.heroId)) return;
+        const h = heroById.get(act.heroId);
+        if (!h) return;
+        seen.add(h.id);
+        const det = detMap.get(h.id);
+        items.push({
+          hero: h,
+          banRate: det?.banRate ?? h.stats[bracket].banRate,
+          category: det?.category ?? 'draft_threat',
+          strategyTag: act.roleTag || det?.strategyTag || 'AI Priority Ban',
+          reason: act.whyNow,
+          aiRank: idx + 1,
+        });
+      });
+    }
+
+    const baseList =
+      smartBans.length > 0
+        ? smartBans
+        : banRecommendations.map((h) => ({
+            hero: h,
+            priorityScore: 80,
+            category: 'must_ban' as const,
+            strategyTag: `${h.stats[bracket].tier}-Tier`,
+            reason: `${h.stats[bracket].banRate.toFixed(1)}% Ban · ${h.stats[bracket].winRate.toFixed(1)}% WR`,
+            banRate: h.stats[bracket].banRate,
+            winRate: h.stats[bracket].winRate,
+          }));
+
+    for (const sb of baseList) {
+      if (items.length >= 5) break;
+      if (seen.has(sb.hero.id)) continue;
+      seen.add(sb.hero.id);
+      items.push({
+        hero: sb.hero,
+        banRate: sb.banRate,
+        category: sb.category,
+        strategyTag: sb.strategyTag,
+        reason: sb.reason,
+        aiRank: null,
+      });
+    }
+
+    return items.slice(0, 5);
+  }, [
+    isBanning,
+    aiDraftPrediction,
+    aiDraftStale,
+    activeTarget,
+    userSide,
+    smartBans,
+    banRecommendations,
+    pickedHeroIds,
+    bannedHeroIds,
+    heroById,
+    bracket,
+  ]);
 
   return (
     <section className="hud-panel rounded-xl p-4 sm:p-5 space-y-4" aria-label="MLBB Hero Pool">
@@ -333,9 +513,29 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               })}
             </div>
 
-            {/* Right: Optional AI My-Draft & Next Pick Predictor Button + Auto-AI Toggle */}
+            {/* Right: Auto-Lane + Auto-AI + Live AI My-Draft Predictor Controls */}
             {onRunAiDraftPrediction && (
               <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+                {onToggleAutoSwitchLane && (
+                  <button
+                    type="button"
+                    onClick={onToggleAutoSwitchLane}
+                    className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer ${
+                      autoSwitchLane
+                        ? 'bg-[#00E5FF]/16 text-[#00E5FF] border-[#00E5FF]/45'
+                        : 'bg-[#0A0E17] text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                    title="Automatically switch your active pick slot to AI / Formula's #1 Best Lane on every pick turn (click any lane pill to manually override)"
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        autoSwitchLane ? 'bg-[#00E5FF]' : 'bg-slate-500'
+                      }`}
+                    />
+                    Auto-Lane
+                  </button>
+                )}
+
                 {onToggleAutoAiDraft && (
                   <button
                     type="button"
@@ -345,7 +545,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                         ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/50'
                         : 'bg-[#0A0E17] text-slate-400 border-slate-700 hover:text-white'
                     }`}
-                    title="Automatically refresh Gemini AI Draft Predictor whenever it becomes your turn"
+                    title="Automatically refresh Gemini AI Draft Predictor & Top 5 Recommended Picks after every pick or ban"
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
@@ -361,7 +561,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   disabled={aiDraftLoading}
                   onClick={onRunAiDraftPrediction}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-violet-500 to-cyan-500 text-white hover:brightness-110 transition-all shadow-[0_0_14px_rgba(139,92,246,0.3)] disabled:opacity-60 cursor-pointer"
-                  title="Ask Gemini AI to predict YOUR emerging 5v5 draft, ideal open-lane completions, enemy's next move, best lane NOW, and top 3 picks/bans"
+                  title="Ask Gemini AI to predict YOUR emerging 5v5 draft, ideal open-lane completions, enemy's next move, best lane NOW, and top 5 picks/bans"
                 >
                   {aiDraftLoading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -482,7 +682,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                                     </div>
                                   </div>
                                 </div>
-                                {isOpen && isPicking && h && (
+                                {isOpen && isYourPickTurn && h && (
                                   <button
                                     type="button"
                                     onClick={() => onSelectHero(h.id, comp.lane)}
@@ -516,11 +716,11 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   </div>
                 </div>
 
-                {/* Right 7 Cols: AI Recommended Lane Right Now + AI Top 3 Heroes / Bans Right Now */}
-                <div className="lg:col-span-7 space-y-2.5">
+                {/* Right 7 Cols: AI Best Lane Right Now + AI Enemy Prediction (Top 5 AI Picks are fused directly into Top 5 Recommended Picks below!) */}
+                <div className="lg:col-span-7 space-y-2.5 flex flex-col justify-between">
                   {/* AI Recommended Lane Right Now */}
-                  <div className="rounded-lg bg-emerald-500/[0.08] border border-emerald-400/45 p-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5 min-w-0 flex-1">
+                  <div className="rounded-lg bg-emerald-500/[0.08] border border-emerald-400/45 p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                         <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-emerald-300">
@@ -536,12 +736,18 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                         <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/20 border border-[#F5B700]/45 text-[9.5px] font-bold text-[#F5B700]">
                           {aiDraftPrediction.recommendedLaneNow.timingTag}
                         </span>
+                        {autoSwitchLane && activeLane === aiDraftPrediction.recommendedLaneNow.lane && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/18 border border-[#00E5FF]/45 text-[9.5px] font-bold text-[#00E5FF]">
+                            ✓ Auto-Switched
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-emerald-100/90 leading-snug">
                         {aiDraftPrediction.recommendedLaneNow.reason}
                       </p>
                     </div>
                     {onSelectRecommendedLane &&
+                      activeLane !== aiDraftPrediction.recommendedLaneNow.lane &&
                       openLanePlans.some((l) => l.lane === aiDraftPrediction.recommendedLaneNow.lane) && (
                         <button
                           type="button"
@@ -555,88 +761,21 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                       )}
                   </div>
 
-                  {/* AI Top 3 Recommended Picks or Bans Right Now (1-Click Actionable!) */}
-                  <div className="space-y-1.5">
-                    <div className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-[#F5B700]">
-                      AI Top 3 {aiDraftPrediction.turnType === 'ban' ? 'Priority Bans' : 'Recommended Heroes'} Right Now
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                      {aiDraftPrediction.topActionRecommendations.map((act, idx) => {
-                        const h = act.heroId ? heroById.get(act.heroId) ?? null : null;
-                        const isOpen = Boolean(
-                          h && !pickedHeroIds.has(h.id) && !bannedHeroIds.has(h.id)
-                        );
-                        return (
-                          <div
-                            key={`ai-act-${idx}-${act.heroName}`}
-                            className="rounded-xl bg-[#0A0E17]/90 border border-[#F5B700]/40 p-2.5 flex flex-col justify-between gap-2"
-                          >
-                            <div className="space-y-1.5">
-                              <div className="flex items-center gap-2">
-                                <div className="relative shrink-0">
-                                  {h ? (
-                                    <HeroAvatar hero={h} size="sm" />
-                                  ) : (
-                                    <div className="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-bold text-white">
-                                      #{idx + 1}
-                                    </div>
-                                  )}
-                                  <span className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-gradient-to-br from-violet-400 to-cyan-400 text-[#0A0E17] text-[9.5px] font-mono-num font-extrabold flex items-center justify-center">
-                                    {idx + 1}
-                                  </span>
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="font-display font-bold text-sm text-white truncate">
-                                    {act.heroName}
-                                  </div>
-                                  <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                                    <span
-                                      className={`text-[9px] font-mono-num font-bold px-1 rounded border ${
-                                        act.lane === 'BAN'
-                                          ? 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/50'
-                                          : 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/40'
-                                      }`}
-                                    >
-                                      {act.lane}
-                                    </span>
-                                    <span className="text-[9px] font-bold px-1 rounded bg-[#F5B700]/18 text-[#F5B700] border border-[#F5B700]/40 truncate">
-                                      {act.roleTag}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                              <p className="text-[10.5px] text-slate-200 leading-snug">
-                                {act.whyNow}
-                              </p>
-                              <div className="text-[9.5px] text-cyan-200/85 bg-cyan-500/10 border border-cyan-500/25 rounded px-1.5 py-0.5 leading-snug">
-                                {act.spellOrCounterTip}
-                              </div>
-                            </div>
-
-                            {isOpen && h && activeTarget && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onSelectHero(
-                                    h.id,
-                                    act.lane !== 'BAN' ? act.lane : undefined
-                                  )
-                                }
-                                className={`w-full py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                                  aiDraftPrediction.turnType === 'ban'
-                                    ? 'bg-[#FF2A5F]/22 text-rose-100 border border-[#FF2A5F]/55 hover:bg-[#FF2A5F]/35'
-                                    : 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/55 hover:bg-[#00E5FF]/32'
-                                }`}
-                              >
-                                {aiDraftPrediction.turnType === 'ban'
-                                  ? `Ban ${h.name}`
-                                  : `Lock ${h.name}${act.lane !== 'BAN' ? ` (${act.lane})` : ''}`}
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                  {/* Quick Summary Pill: AI Top 5 Picks/Bans are integrated straight into the unified strip below! */}
+                  <div className="rounded-lg bg-violet-500/10 border border-violet-400/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-violet-100">
+                    <span className="flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                      <span>
+                        <strong>AI Top 5 {aiDraftPrediction.turnType === 'ban' ? 'Bans' : 'Picks'}</strong> are fused directly into the{' '}
+                        <strong>{aiDraftPrediction.turnType === 'ban' ? 'Smart Ban Priority' : 'Top 5 Recommended Picks'}</strong> cards below — 1 click locks hero &amp; auto-refreshes!
+                      </span>
+                    </span>
+                    {aiDraftLoading && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono-num text-cyan-200">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Updating...
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -645,8 +784,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         </div>
       )}
 
-      {/* Top 5 Smart Pick or Ban Recommendations Strip */}
-      {isPicking && recommendations.length > 0 && (
+      {/* UNIFIED AI + GMS TOP 5 RECOMMENDED PICKS STRIP */}
+      {isPicking && unifiedTop5Picks.length > 0 && (
         <div
           className={`rounded-xl p-3.5 border ${
             activeTarget.side === 'blue'
@@ -667,6 +806,18 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   {activeTarget.side === 'blue' ? 'Blue' : 'Red'} {activeLane}
                 </span>
               </h3>
+              {unifiedTop5Picks.some((p) => p.aiRank !== null) && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/22 border border-violet-400/55 text-[10px] font-mono-num font-bold uppercase text-violet-100">
+                  <Sparkles className="w-3 h-3" />
+                  {aiDraftPrediction?.source === 'gemini' ? 'Gemini AI + GMS Ranked' : 'AI + GMS Ranked'}
+                </span>
+              )}
+              {aiDraftLoading && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/18 border border-cyan-400/45 text-[10px] font-mono-num font-bold text-cyan-200">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Refreshing AI...
+                </span>
+              )}
               {activeStageLabel && (
                 <span className="px-2 py-0.5 rounded-md bg-[#F5B700]/15 border border-[#F5B700]/45 text-[10px] font-bold uppercase tracking-wider text-[#F5B700]">
                   {activeStageLabel}
@@ -674,84 +825,120 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               )}
             </div>
             <span className="text-[11px] text-slate-400">
-              Live Moonton GMS Counters + Pick-Order Blind Safety + My Pool
+              AI Draft Predictor + Live Moonton Glory+ Counters + Auto Best Lane + My Pool
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-            {recommendations.map((rec, idx) => {
+            {unifiedTop5Picks.map((rec, idx) => {
               const st = rec.hero.stats[bracket];
+              const isAiRanked = rec.aiRank !== null;
               return (
                 <button
                   key={rec.hero.id}
                   type="button"
-                  onClick={() => onSelectHero(rec.hero.id)}
-                  className="text-left rounded-xl p-2.5 bg-[#121826]/95 border border-[#F5B700]/35 hover:border-[#00E5FF] hover:-translate-y-0.5 transition-all cursor-pointer group"
+                  onClick={() => onSelectHero(rec.hero.id, rec.recommendedLane)}
+                  className={`text-left rounded-xl p-2.5 bg-[#121826]/95 border hover:-translate-y-0.5 transition-all cursor-pointer group flex flex-col justify-between gap-1.5 ${
+                    isAiRanked
+                      ? 'border-violet-400/55 hover:border-[#00E5FF] shadow-[0_0_12px_rgba(139,92,246,0.14)]'
+                      : 'border-[#F5B700]/35 hover:border-[#00E5FF]'
+                  }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <div className="relative">
-                      <HeroAvatar hero={rec.hero} size="sm" />
-                      <span className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-[#F5B700] text-[#0A0E17] text-[10px] font-mono-num font-extrabold flex items-center justify-center shadow">
-                        {idx + 1}
-                      </span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-display font-bold text-sm text-white truncate group-hover:text-[#00E5FF] transition-colors">
-                          {rec.hero.name}
-                        </span>
-                        <span className="font-mono-num text-[11px] font-bold text-[#10B981]">
-                          {rec.totalScore}
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                        <HeroAvatar hero={rec.hero} size="sm" />
+                        <span
+                          className={`absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full text-[#0A0E17] text-[10px] font-mono-num font-extrabold flex items-center justify-center shadow ${
+                            isAiRanked
+                              ? 'bg-gradient-to-br from-violet-400 to-cyan-300'
+                              : 'bg-[#F5B700]'
+                          }`}
+                        >
+                          {idx + 1}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                        <TierBadge tier={st.tier} compact />
-                        <span className="text-[10px] font-mono-num text-slate-300">
-                          {st.winRate.toFixed(1)}%
-                        </span>
-                        {rec.laneCompatPct !== undefined && (
-                          <span
-                            className={`text-[9px] font-mono-num font-bold px-1 rounded border ${
-                              rec.isTournamentFlex
-                                ? 'bg-violet-500/20 text-violet-200 border-violet-400/45'
-                                : rec.laneCompatPct >= 85
-                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                                  : 'bg-amber-500/15 text-amber-200 border-amber-400/35'
-                            }`}
-                            title={`${rec.laneCompatPct}% ${activeLane} compatibility (${rec.laneCompatLabel})`}
-                          >
-                            {rec.laneCompatPct}%{rec.isTournamentFlex ? ' Flex' : ' Fit'}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-display font-bold text-sm text-white truncate group-hover:text-[#00E5FF] transition-colors">
+                            {rec.hero.name}
                           </span>
-                        )}
-                        {rec.empiricalEdgePct !== undefined && Math.abs(rec.empiricalEdgePct) >= 0.5 && (
-                          <span
-                            className={`text-[9.5px] font-mono-num font-bold px-1 rounded ${
-                              rec.empiricalEdgePct > 0
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : 'bg-[#FF2A5F]/20 text-rose-300'
-                            }`}
-                          >
-                            GMS {rec.empiricalEdgePct > 0 ? '+' : ''}
-                            {rec.empiricalEdgePct}%
+                          <span className="font-mono-num text-[11px] font-bold text-[#10B981]">
+                            {rec.totalScore}
                           </span>
-                        )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                          {isAiRanked && (
+                            <span className="text-[8.5px] font-mono-num font-extrabold px-1 rounded bg-violet-500/25 text-violet-200 border border-violet-400/50">
+                              ✨ AI #{rec.aiRank}
+                            </span>
+                          )}
+                          {rec.recommendedLane && (
+                            <span className="text-[8.5px] font-mono-num font-bold px-1 rounded bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40">
+                              {rec.recommendedLane}
+                            </span>
+                          )}
+                          <TierBadge tier={st.tier} compact />
+                          <span className="text-[10px] font-mono-num text-slate-300">
+                            {st.winRate.toFixed(1)}%
+                          </span>
+                          {rec.laneCompatPct !== undefined && (
+                            <span
+                              className={`text-[9px] font-mono-num font-bold px-1 rounded border ${
+                                rec.isTournamentFlex
+                                  ? 'bg-violet-500/20 text-violet-200 border-violet-400/45'
+                                  : rec.laneCompatPct >= 85
+                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                                    : 'bg-amber-500/15 text-amber-200 border-amber-400/35'
+                              }`}
+                              title={`${rec.laneCompatPct}% ${rec.recommendedLane ?? activeLane} compatibility (${rec.laneCompatLabel})`}
+                            >
+                              {rec.laneCompatPct}%{rec.isTournamentFlex ? ' Flex' : ' Fit'}
+                            </span>
+                          )}
+                          {rec.empiricalEdgePct !== undefined && Math.abs(rec.empiricalEdgePct) >= 0.5 && (
+                            <span
+                              className={`text-[9.5px] font-mono-num font-bold px-1 rounded ${
+                                rec.empiricalEdgePct > 0
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-[#FF2A5F]/20 text-rose-300'
+                              }`}
+                            >
+                              GMS {rec.empiricalEdgePct > 0 ? '+' : ''}
+                              {rec.empiricalEdgePct}%
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
+
+                    {rec.aiWhy ? (
+                      <p className="mt-1.5 text-[10px] text-slate-200 leading-snug line-clamp-2">
+                        {rec.aiWhy}
+                      </p>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {rec.reasons.slice(0, 2).map((reason) => (
+                          <span
+                            key={reason}
+                            className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded border truncate max-w-full ${
+                              reason.startsWith('★')
+                                ? 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/45 font-bold'
+                                : 'bg-slate-800/90 text-slate-200 border-slate-700/80'
+                            }`}
+                          >
+                            {reason}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {rec.reasons.slice(0, 2).map((reason) => (
-                      <span
-                        key={reason}
-                        className={`text-[9.5px] leading-tight px-1.5 py-0.5 rounded border truncate max-w-full ${
-                          reason.startsWith('★')
-                            ? 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/45 font-bold'
-                            : 'bg-slate-800/90 text-slate-200 border-slate-700/80'
-                        }`}
-                      >
-                        {reason}
-                      </span>
-                    ))}
-                  </div>
+
+                  {rec.aiTip && (
+                    <div className="text-[9.5px] text-cyan-200/90 bg-cyan-500/10 border border-cyan-500/25 rounded px-1.5 py-0.5 truncate">
+                      {rec.aiTip}
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -759,10 +946,10 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         </div>
       )}
 
-      {isBanning && (smartBans.length > 0 || banRecommendations.length > 0) && (
+      {isBanning && unifiedTop5Bans.length > 0 && (
         <div className="rounded-xl p-3.5 border border-[#FF2A5F]/40 bg-[#FF2A5F]/[0.06] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Ban className="w-4 h-4 text-[#FF2A5F]" />
               <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white">
                 Smart Ban Priority —{' '}
@@ -775,9 +962,21 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                   {activeTarget.index + 1}
                 </span>
               </h3>
+              {unifiedTop5Bans.some((b) => b.aiRank !== null) && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/22 border border-violet-400/55 text-[10px] font-mono-num font-bold uppercase text-violet-100">
+                  <Sparkles className="w-3 h-3" />
+                  AI + GMS Bans
+                </span>
+              )}
+              {aiDraftLoading && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/18 border border-cyan-400/45 text-[10px] font-mono-num font-bold text-cyan-200">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Refreshing AI...
+                </span>
+              )}
             </div>
             <span className="text-[11px] text-slate-400">
-              Factors in Live GMS Ban/WR + Counters to Your Locked Allies &amp; Main Pool
+              AI Draft Predictor + Live Glory+ Ban/WR + Protects Your Locked Allies &amp; Main Pool
             </span>
           </div>
 
@@ -789,23 +988,14 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-            {(smartBans.length > 0
-              ? smartBans
-              : banRecommendations.map((h) => ({
-                  hero: h,
-                  priorityScore: 80,
-                  category: 'must_ban' as const,
-                  strategyTag: `${h.stats[bracket].tier}-Tier`,
-                  reason: `${h.stats[bracket].banRate.toFixed(1)}% Ban · ${h.stats[bracket].winRate.toFixed(1)}% WR`,
-                  banRate: h.stats[bracket].banRate,
-                  winRate: h.stats[bracket].winRate,
-                }))
-            ).map((sb) => (
+            {unifiedTop5Bans.map((sb) => (
               <button
                 key={sb.hero.id}
                 type="button"
                 onClick={() => onSelectHero(sb.hero.id)}
-                className="text-left rounded-xl p-2 bg-[#121826]/95 border border-[#FF2A5F]/35 hover:border-[#FF2A5F] transition-all flex items-start gap-2 cursor-pointer"
+                className={`text-left rounded-xl p-2 bg-[#121826]/95 border hover:border-[#FF2A5F] transition-all flex items-start gap-2 cursor-pointer ${
+                  sb.aiRank !== null ? 'border-violet-400/55' : 'border-[#FF2A5F]/35'
+                }`}
               >
                 <HeroAvatar hero={sb.hero} size="sm" />
                 <div className="min-w-0 flex-1">
@@ -817,20 +1007,27 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                       {sb.banRate.toFixed(0)}%B
                     </span>
                   </div>
-                  <span
-                    className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold border ${
-                      sb.category === 'pool_counter'
-                        ? 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/45'
-                        : sb.category === 'draft_threat'
-                          ? 'bg-rose-500/20 text-rose-200 border-rose-400/50'
-                          : sb.category === 'leave_open_bait'
-                            ? 'bg-cyan-500/15 text-cyan-200 border-cyan-400/45'
-                            : 'bg-slate-800 text-slate-300 border-slate-700'
-                    }`}
-                  >
-                    {sb.strategyTag}
-                  </span>
-                  <div className="text-[9.5px] text-slate-400 truncate mt-0.5">
+                  <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                    {sb.aiRank !== null && (
+                      <span className="px-1 py-0.2 rounded text-[8.5px] font-mono-num font-extrabold bg-violet-500/25 text-violet-200 border border-violet-400/50">
+                        ✨ AI #{sb.aiRank}
+                      </span>
+                    )}
+                    <span
+                      className={`inline-block px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                        sb.category === 'pool_counter'
+                          ? 'bg-[#F5B700]/18 text-[#F5B700] border-[#F5B700]/45'
+                          : sb.category === 'draft_threat'
+                            ? 'bg-rose-500/20 text-rose-200 border-rose-400/50'
+                            : sb.category === 'leave_open_bait'
+                              ? 'bg-cyan-500/15 text-cyan-200 border-cyan-400/45'
+                              : 'bg-slate-800 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {sb.strategyTag}
+                    </span>
+                  </div>
+                  <div className="text-[9.5px] text-slate-300 line-clamp-2 mt-0.5">
                     {sb.reason}
                   </div>
                 </div>
