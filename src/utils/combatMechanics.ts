@@ -1503,10 +1503,13 @@ export function evaluateKitRangePairwiseEdge(
   let reason: string | null = null;
 
   // 1. Suppress ignores Purify & destroys Untargetable / Hyper-Mobile assassins!
-  if (cA.ccType === 'Suppress' && (cB.hasUntargetable || heroB.attributes.mobility >= 84)) {
+  // (Independent checks ensure exact antisymmetry delta(A,B) === -delta(B,A)!)
+  const aSuppressesB = cA.ccType === 'Suppress' && (cB.hasUntargetable || heroB.attributes.mobility >= 84);
+  const bSuppressesA = cB.ccType === 'Suppress' && (cA.hasUntargetable || heroA.attributes.mobility >= 84);
+  if (aSuppressesB && !bSuppressesA) {
     delta += 4.5;
     reason = `${heroA.name} Suppress bypasses ${heroB.name}'s mobility & Purify`;
-  } else if (cB.ccType === 'Suppress' && (cA.hasUntargetable || heroA.attributes.mobility >= 84)) {
+  } else if (bSuppressesA && !aSuppressesB) {
     delta -= 4.5;
     reason = `${heroB.name} Suppress locks down ${heroA.name} through Purify`;
   }
@@ -1522,31 +1525,33 @@ export function evaluateKitRangePairwiseEdge(
   }
 
   // 3. Long-Reach Dive Assassin punishes immobile Artillery backliners!
-  if (
+  const aDivesB =
     cA.comboRoles.includes('Dive-Finisher') &&
     cA.engageRangeUnits >= 175 &&
     cB.rangeTier === 'Artillery' &&
     heroB.attributes.mobility <= 55 &&
-    !cB.hasCcImmunity
-  ) {
-    delta += 3.2;
-    if (!reason) reason = `${heroA.name} (${cA.engageRangeUnits}u dive reach) punishes immobile ${heroB.name}`;
-  } else if (
+    !cB.hasCcImmunity;
+  const bDivesA =
     cB.comboRoles.includes('Dive-Finisher') &&
     cB.engageRangeUnits >= 175 &&
     cA.rangeTier === 'Artillery' &&
     heroA.attributes.mobility <= 55 &&
-    !cA.hasCcImmunity
-  ) {
+    !cA.hasCcImmunity;
+  if (aDivesB && !bDivesA) {
+    delta += 3.2;
+    if (!reason) reason = `${heroA.name} (${cA.engageRangeUnits}u dive reach) punishes immobile ${heroB.name}`;
+  } else if (bDivesA && !aDivesB) {
     delta -= 3.2;
     if (!reason) reason = `${heroB.name} (${cB.engageRangeUnits}u dive reach) punishes immobile ${heroA.name}`;
   }
 
   // 4. CC-Immunity / Cleanse nullifies pure AoE-Setter telegraphed engage
-  if (cA.hasCcImmunity && heroA.tags.includes('Cleanse') && cB.comboRoles.includes('AoE-Setter')) {
+  const aCleansesB = cA.hasCcImmunity && heroA.tags.includes('Cleanse') && cB.comboRoles.includes('AoE-Setter');
+  const bCleansesA = cB.hasCcImmunity && heroB.tags.includes('Cleanse') && cA.comboRoles.includes('AoE-Setter');
+  if (aCleansesB && !bCleansesA) {
     delta += 3.6;
     if (!reason) reason = `${heroA.name} CC-Cleanse neutralizes ${heroB.name}'s engage combo`;
-  } else if (cB.hasCcImmunity && heroB.tags.includes('Cleanse') && cA.comboRoles.includes('AoE-Setter')) {
+  } else if (bCleansesA && !aCleansesB) {
     delta -= 3.6;
     if (!reason) reason = `${heroB.name} CC-Cleanse neutralizes ${heroA.name}'s engage combo`;
   }

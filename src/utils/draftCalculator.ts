@@ -840,14 +840,15 @@ export function calculateDraftAnalysis(
   const counterDiff = counterScoreBlue - counterScoreRed;
   const compDiff = compScoreBlue - compScoreRed;
   const combatDiff = combatScoreBlue - combatScoreRed;
+  const macroCompEdge =
+    proFramework.compMatrix.edgePts * 0.42 + proFramework.triangleEdgePts * 0.28;
 
-  const rawAdvantage =
-    WEIGHT_META * metaDiff +
-    WEIGHT_COUNTER * counterDiff +
-    WEIGHT_COMP * compDiff +
-    WEIGHT_COMBAT * combatDiff +
-    proFramework.compMatrix.edgePts * 0.42 +
-    proFramework.triangleEdgePts * 0.28;
+  const wMeta = WEIGHT_META * metaDiff;
+  const wCounter = WEIGHT_COUNTER * counterDiff;
+  const wComp = WEIGHT_COMP * compDiff + macroCompEdge;
+  const wCombat = WEIGHT_COMBAT * combatDiff;
+
+  const rawAdvantage = wMeta + wCounter + wComp + wCombat;
 
   // Smooth confidence scaling based on how many heroes are drafted on both sides
   const totalDrafted = blueDrafted.length + redDrafted.length;
@@ -869,18 +870,18 @@ export function calculateDraftAnalysis(
       : Math.round(clamp(sigmoid * 100, 6, 94) * 10) / 10;
   const redWinProb = Math.round((100 - blueWinProb) * 10) / 10;
 
-  // Translate weighted deltas into approximate percentage-point impact for HUD telemetry
+  // Exact Mean-Value-Theorem logistic attribution so the 4 HUD pillar deltas sum cleanly to (blueWinProb - 50)!
   const totalProbShift = blueWinProb - 50;
-  const absWeightedSum =
-    Math.abs(WEIGHT_META * metaDiff) +
-    Math.abs(WEIGHT_COUNTER * counterDiff) +
-    Math.abs(WEIGHT_COMP * compDiff) +
-    Math.abs(WEIGHT_COMBAT * combatDiff);
+  const probPerAdvantageUnit =
+    totalDrafted === 0
+      ? 0
+      : Math.abs(rawAdvantage) > 0.05
+        ? totalProbShift / rawAdvantage
+        : 0.052 * balancedDraftFactor * 25;
 
   const scaleToProbPoints = (weightedComponent: number): number => {
-    if (totalDrafted === 0 || absWeightedSum < 0.01) return 0;
-    const share = weightedComponent / absWeightedSum;
-    return Math.round(share * Math.abs(totalProbShift) * 10) / 10;
+    if (totalDrafted === 0) return 0;
+    return Math.round(weightedComponent * probPerAdvantageUnit * 10) / 10;
   };
 
   const favoredSide: TeamSide | 'even' =
@@ -913,16 +914,16 @@ export function calculateDraftAnalysis(
     components: {
       metaScoreBlue: Math.round(metaScoreBlue * 10) / 10,
       metaScoreRed: Math.round(metaScoreRed * 10) / 10,
-      metaDeltaWeighted: scaleToProbPoints(WEIGHT_META * metaDiff),
+      metaDeltaWeighted: scaleToProbPoints(wMeta),
       counterScoreBlue,
       counterScoreRed,
-      counterDeltaWeighted: scaleToProbPoints(WEIGHT_COUNTER * counterDiff),
+      counterDeltaWeighted: scaleToProbPoints(wCounter),
       compScoreBlue,
       compScoreRed,
-      compDeltaWeighted: scaleToProbPoints(WEIGHT_COMP * compDiff),
+      compDeltaWeighted: scaleToProbPoints(wComp),
       combatScoreBlue,
       combatScoreRed,
-      combatDeltaWeighted: scaleToProbPoints(WEIGHT_COMBAT * combatDiff),
+      combatDeltaWeighted: scaleToProbPoints(wCombat),
     },
     bluePillars: blueComp.pillars,
     redPillars: redComp.pillars,
