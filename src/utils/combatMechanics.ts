@@ -1789,6 +1789,76 @@ export function detectTeamSkillCombos(
     });
   }
 
+  // 7. Patch 2.2.23 MPL UBE / Unkillable Sustain Core (Healer/Pocket + Multi-HP / Tank-Jungle Brawler)
+  const UBE_ENABLERS = new Set(['angela', 'floryn', 'estes', 'mathilda', 'rafaela']);
+  const UBE_ANCHORS = new Set(['masha', 'fredrinn', 'lukas', 'yu_zhong', 'barats', 'baxia', 'lapu_lapu', 'hylos', 'uranus', 'freya', 'aulus']);
+  const ubeEnabler = withProfile.find(
+    (x) => UBE_ENABLERS.has(x.hero.id) || x.hero.tags.includes('Healer')
+  );
+  const ubeAnchor = withProfile.find(
+    (x) =>
+      x.hero.id !== ubeEnabler?.hero.id &&
+      (UBE_ANCHORS.has(x.hero.id) || (x.hero.attributes.frontline >= 80 && x.hero.attributes.sustain >= 82))
+  );
+  if (ubeEnabler && ubeAnchor) {
+    const counteredBy: string[] = [];
+    let strength = 85;
+    // Signature MPL Patch 2.2.23 duo boosts (Angela + Revamped Masha / Fredrinn / Lukas; Mathilda + Fredrinn/Barats)
+    if (
+      (ubeEnabler.hero.id === 'angela' && (ubeAnchor.hero.id === 'masha' || ubeAnchor.hero.id === 'fredrinn' || ubeAnchor.hero.id === 'lukas')) ||
+      (ubeEnabler.hero.id === 'mathilda' && (ubeAnchor.hero.id === 'fredrinn' || ubeAnchor.hero.id === 'barats'))
+    ) {
+      strength += 6;
+    }
+    const enemyTankMelters = enemyWithProfile.filter(
+      (e) => e.hero.id === 'karrie' || e.hero.id === 'lunox' || e.hero.id === 'baxia' || e.hero.id === 'cici'
+    );
+    if (enemyTankMelters.length > 0) {
+      strength -= Math.min(20, enemyTankMelters.length * 11);
+      counteredBy.push(`${enemyTankMelters.map((e) => e.hero.name).slice(0, 2).join(' / ')} %HP / Anti-Heal`);
+    }
+    combos.push({
+      id: `${side}-ube-sustain`,
+      name: 'UBE Unkillable Sustain Core',
+      side,
+      heroes: [ubeEnabler.hero.name, ubeAnchor.hero.name],
+      heroIds: [ubeEnabler.hero.id, ubeAnchor.hero.id],
+      comboChain: `${ubeEnabler.hero.name} [Heal/Pocket Shield] ➔ ${ubeAnchor.hero.name} [Unkillable Frontline Brawl]`,
+      synergyStrength: clampVal(strength, 45, 96),
+      counteredBy,
+      bestTerrain: 'Extended 5v5 Lord & River Brawls',
+      activeNow: (ubeEnabler.ultReady ?? true) && (ubeAnchor.ultReady ?? true),
+    });
+  }
+
+  // 8. Patch 2.2.23 MPL Global Vision & Pick-Off Web (Yi Sun-shin / Zetian / Novaria / Selena / Chip + Finisher)
+  const VISION_REVEALERS = new Set(['yi_sun_shin', 'zetian', 'novaria', 'selena', 'aldous', 'chip']);
+  const visionHero = withProfile.find((x) => VISION_REVEALERS.has(x.hero.id));
+  const visionFinisher = withProfile.find(
+    (x) =>
+      x.hero.id !== visionHero?.hero.id &&
+      (VISION_REVEALERS.has(x.hero.id) ||
+        x.combat.comboRoles.includes('Dive-Finisher') ||
+        x.combat.comboRoles.includes('Poke-Artillery') ||
+        x.hero.attributes.burst >= 84)
+  );
+  if (visionHero && visionFinisher) {
+    let strength = 82;
+    if (VISION_REVEALERS.has(visionFinisher.hero.id)) strength += 5;
+    combos.push({
+      id: `${side}-vision-web`,
+      name: 'Global Vision & Pick-Off Web',
+      side,
+      heroes: [visionHero.hero.name, visionFinisher.hero.name],
+      heroIds: [visionHero.hero.id, visionFinisher.hero.id],
+      comboChain: `${visionHero.hero.name} [Map Reveal] ➔ ${visionFinisher.hero.name} [Fog Snipe / Collapse]`,
+      synergyStrength: clampVal(strength, 50, 94),
+      counteredBy: enemyHasDiggie ? ['Diggie Vision Denial'] : [],
+      bestTerrain: 'Fog Bushes & Cross-Map Rotations',
+      activeNow: (visionHero.ultReady ?? true) && (visionFinisher.ultReady ?? true),
+    });
+  }
+
   return combos
     .sort((a, b) => b.synergyStrength - a.synergyStrength)
     .slice(0, 3);

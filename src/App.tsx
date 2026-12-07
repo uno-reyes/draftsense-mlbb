@@ -55,7 +55,7 @@ import {
   buildSimulatedSoloQLobby,
   getGlobalTurn,
 } from './utils/soloQueueEngine';
-import { resolveAutoSlotLanes } from './utils/predictionEngine';
+import { inferEnemyBanTells, resolveAutoSlotLanes } from './utils/predictionEngine';
 import { COMP5_SHORT } from './utils/proDraftFrameworks';
 import type { QuickInputAction } from './utils/quickHeroParser';
 import { Header } from './components/Header';
@@ -497,11 +497,31 @@ export function App() {
     desiredComp,
   ]);
 
-  // Smart Priority Bans (Live GMS Ban/WR + Protects Locked Allies & Personal Mains + Blue FP Open Logic)
+  // Smart Priority Bans (Live GMS Ban/WR + Protects Locked Allies & Personal Mains + Enemy Ban-Tell Denial + Blue FP Open Logic)
   const smartBanResult = useMemo(() => {
     if (!activeTarget || activeTarget.type !== 'ban') {
       return { bans: [], blueFirstPickTip: null as string | null };
     }
+    const oppBanList = (activeTarget.side === 'blue' ? redBans : blueBans)
+      .slice(0, activeBanCountPerSide)
+      .filter((x): x is string => Boolean(x));
+    const oppSlots = activeTarget.side === 'blue' ? redSlots : blueSlots;
+    const oppFilledLanes = new Set<Lane>(
+      oppSlots.filter((s) => Boolean(s.heroId)).map((s) => s.lane)
+    );
+    const oppOpenLanes = LANES.filter((l) => !oppFilledLanes.has(l));
+    const takenForTell = new Set<string>(bannedHeroIds);
+    for (const s of blueSlots) if (s.heroId) takenForTell.add(s.heroId);
+    for (const s of redSlots) if (s.heroId) takenForTell.add(s.heroId);
+    const tellIntel = inferEnemyBanTells({
+      enemyBanIds: oppBanList,
+      takenIds: takenForTell,
+      openEnemyLanes: oppOpenLanes,
+      heroes,
+      bracket,
+      turnType: 'ban',
+    });
+
     return getSmartBanRecommendations({
       banningSide: activeTarget.side,
       bannedIds: bannedHeroIds,
@@ -510,9 +530,10 @@ export function App() {
       heroes,
       bracket,
       playerProfile,
+      telegraphedEnemyTargets: tellIntel.telegraphedTargets,
       limit: 5,
     });
-  }, [activeTarget, bannedHeroIds, blueSlots, redSlots, heroes, bracket, playerProfile]);
+  }, [activeTarget, bannedHeroIds, blueBans, redBans, activeBanCountPerSide, blueSlots, redSlots, heroes, bracket, playerProfile]);
 
   const banRecommendations = useMemo(
     () => smartBanResult.bans.map((b) => b.hero),

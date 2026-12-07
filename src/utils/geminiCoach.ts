@@ -36,6 +36,7 @@ import { getHeroCombatProfile } from './combatMechanics';
 import { getHeroLaneCompatibility } from './laneCompatibility';
 import { estimateHeroMovementProfile } from './movementSpeed';
 import { buildHeroPlan } from './buildEngine';
+import { inferEnemyBanTells } from './predictionEngine';
 
 const STORAGE_KEY_API = 'draftsense_gemini_api_key';
 const STORAGE_KEY_MODEL = 'draftsense_gemini_model';
@@ -1301,6 +1302,27 @@ export async function generateAiLiveDraftPrediction(params: {
   const enemyOpenLanesToPinch: Lane[] = (['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'] as Lane[]).filter(
     (l) => !enemyFilledLanes.has(l)
   );
+  // Decode Enemy Ban-Tell Intelligence (what enemy bans reveal about their planned picks/combos!)
+  const banTellIntel = inferEnemyBanTells({
+    enemyBanIds: enemyBans,
+    takenIds,
+    openEnemyLanes: enemyOpenLanesToPinch,
+    heroes,
+    bracket,
+    turnType,
+  });
+  const banTellTargetMap = new Map(
+    banTellIntel.telegraphedTargets.map((t) => [t.heroId, t])
+  );
+  const resolvedEnemyCompId: CompArchetype5Id =
+    enemyLockedHeroes.length === 0 && banTellIntel.telegraphedComp5
+      ? banTellIntel.telegraphedComp5
+      : enemyCompId;
+  const resolvedEnemyCompConfidence =
+    enemyLockedHeroes.length === 0 && banTellIntel.telegraphedComp5
+      ? Math.max(enemyCompConfidence, 48)
+      : enemyCompConfidence;
+
   const topBan1 = smartBans[0];
   const topBan2 = smartBans[1];
   const topBan3 = smartBans[2];
@@ -1601,22 +1623,26 @@ export async function generateAiLiveDraftPrediction(params: {
       candidateDossierMap.set(item.hero.id, dossier);
     }
 
-    // Rank simulated candidates by combined winning trajectory (exact simulated Win% Lift + MPL Authority + Base Score + Combo/Scenario Fix!)
+    // Rank simulated candidates by combined winning trajectory (exact simulated Win% Lift + MPL Authority + Base Score + Combo/Scenario Fix + Ban-Tell Steal!)
     simulatedDossiers.sort((a, b) => {
+      const stealA = banTellTargetMap.has(a.hero.id) ? 4.5 : 0;
+      const stealB = banTellTargetMap.has(b.hero.id) ? 4.5 : 0;
       const rankA =
         a.baseScore +
         a.winDeltaPct * 2.8 +
         (a.lane === activeLane ? 4.5 : 0) +
         (a.mplContestPct >= 20 ? 3.5 : a.mplContestPct >= 8 ? 1.5 : 0) +
         (a.newCombos.length > 0 ? 3 : 0) +
-        Math.max(0, a.weakestScenarioLiftPct) * 0.4;
+        Math.max(0, a.weakestScenarioLiftPct) * 0.4 +
+        stealA;
       const rankB =
         b.baseScore +
         b.winDeltaPct * 2.8 +
         (b.lane === activeLane ? 4.5 : 0) +
         (b.mplContestPct >= 20 ? 3.5 : b.mplContestPct >= 8 ? 1.5 : 0) +
         (b.newCombos.length > 0 ? 3 : 0) +
-        Math.max(0, b.weakestScenarioLiftPct) * 0.4;
+        Math.max(0, b.weakestScenarioLiftPct) * 0.4 +
+        stealB;
       return rankB - rankA;
     });
   }
@@ -1793,6 +1819,7 @@ export async function generateAiLiveDraftPrediction(params: {
     userSide,
     winTrajectory: fallbackWinTrajectory,
     banStrategy: fallbackBanStrategy,
+    banTellIntel: banTellIntel.signals.length > 0 ? banTellIntel : undefined,
     myDraftPrediction: {
       predictedComp: myCompId,
       predictedCompLabel: COMP5_PRETTY_LABEL[myCompId],
@@ -1809,15 +1836,17 @@ export async function generateAiLiveDraftPrediction(params: {
       predictedRemainingPicks: fallbackCompletions.slice(0, 5),
     },
     enemyDraftPrediction: {
-      predictedComp: enemyCompId,
-      predictedCompLabel: COMP5_PRETTY_LABEL[enemyCompId],
-      confidencePct: enemyCompConfidence,
+      predictedComp: resolvedEnemyCompId,
+      predictedCompLabel: COMP5_PRETTY_LABEL[resolvedEnemyCompId],
+      confidencePct: resolvedEnemyCompConfidence,
       predictedNextMove:
-        turnType === 'ban' && fallbackBanStrategy
-          ? fallbackBanStrategy.enemyBanPrediction
-          : topEnemyNext
-            ? `High chance (${topEnemyNext.probabilityPct}%) enemy targets ${topEnemyNext.heroName} (${topEnemyNext.predictedLane}) — ${topEnemyNext.reason}.`
-            : 'Enemy draft still wide open — track their next pick/ban confession to lock your counter comp.',
+        banTellIntel.signals.length > 0 && banTellIntel.telegraphedTargets.length > 0 && enemyLockedHeroes.length <= 2
+          ? banTellIntel.summaryHeadline
+          : turnType === 'ban' && fallbackBanStrategy
+            ? fallbackBanStrategy.enemyBanPrediction
+            : topEnemyNext
+              ? `High chance (${topEnemyNext.probabilityPct}%) enemy targets ${topEnemyNext.heroName} (${topEnemyNext.predictedLane}) — ${topEnemyNext.reason}.`
+              : 'Enemy draft still wide open — track their next pick/ban confession to lock your counter comp.',
     },
     recommendedLaneNow: {
       lane: recLane,
@@ -1890,7 +1919,7 @@ export async function generateAiLiveDraftPrediction(params: {
             .slice(0, 10)
             .map(
               (d) =>
-                `${d.hero.name} (${d.lane}) | SimWin: ${d.simulatedWinPct}% (${d.winDeltaPct >= 0 ? '+' : ''}${d.winDeltaPct}%) | ${d.proBrief} | Compat: ${d.laneCompatPct}%${d.isTournamentFlex ? ' ProFlex' : ''} | Spell: ${d.recommendedSpell} | ${d.mobilityNote} | Setup: ${d.comboRoles.join('/')}${d.newCombos.length > 0 ? ` [UNLOCKS ${d.newCombos[0]}]` : ''}${d.weakestScenarioLiftPct !== 0 ? ` | WeakScenario ${d.weakestScenarioLiftPct > 0 ? '+' : ''}${d.weakestScenarioLiftPct}%` : ''}${d.gmsCounterSum !== 0 ? ` | GMS vs Enemy ${d.gmsCounterSum > 0 ? '+' : ''}${d.gmsCounterSum}%` : ''}${d.gmsSynergySum !== 0 ? ` | GMS w/ Ally ${d.gmsSynergySum > 0 ? '+' : ''}${d.gmsSynergySum}%` : ''} | ${d.reason}`
+                `${d.hero.name} (${d.lane}) | SimWin: ${d.simulatedWinPct}% (${d.winDeltaPct >= 0 ? '+' : ''}${d.winDeltaPct}%) | ${d.proBrief} | Compat: ${d.laneCompatPct}%${d.isTournamentFlex ? ' ProFlex' : ''} | Spell: ${d.recommendedSpell} | ${d.mobilityNote} | Setup: ${d.comboRoles.join('/')}${d.newCombos.length > 0 ? ` [UNLOCKS ${d.newCombos[0]}]` : ''}${banTellTargetMap.has(d.hero.id) ? ` [STEALS ENEMY BAN-TELL]` : ''}${d.weakestScenarioLiftPct !== 0 ? ` | WeakScenario ${d.weakestScenarioLiftPct > 0 ? '+' : ''}${d.weakestScenarioLiftPct}%` : ''}${d.gmsCounterSum !== 0 ? ` | GMS vs Enemy ${d.gmsCounterSum > 0 ? '+' : ''}${d.gmsCounterSum}%` : ''}${d.gmsSynergySum !== 0 ? ` | GMS w/ Ally ${d.gmsSynergySum > 0 ? '+' : ''}${d.gmsSynergySum}%` : ''} | ${d.reason}`
             )
             .join('\n  ');
 
@@ -1950,7 +1979,7 @@ ${phaseRoleInstruction}
 CRITICAL RULES:
 - ONLY recommend hero names that are CURRENTLY OPEN (NEVER recommend any already-picked or banned hero!).
 - Enemy hero lanes are UNKNOWN until the loading screen — treat enemy lanes ONLY as AI-predicted probabilities!
-- Think through EVERY tactical dimension before ranking: (1) Live 698-game MPL Pro Tournament priority & lane WR, (2) Team Combos & Engage/Follow-Up Setups, (3) Direct & GMS Empirical Counters, (4) All 5 Combat Scenarios (Pit Fight, Bush Pick-Off, Siege/Poke, Split Tempo, Early Invade), (5) Battle Spell rules (Suppress CANNOT be Purified; heavy AoE CC rewards Purify/CC-immune; sustain requires Anti-Heal), (6) Mobility, Rotation Speed (MS/Wall-Hop/Global) & Poke/Engage Range, (7) Lane & 5-Comp Compatibility, and (8) Closing Critical Draft Gaps so YOUR TEAM WINS THE DRAFT!
+- Think through EVERY tactical dimension before ranking: (1) Live 698-game MPL Pro Tournament priority & lane WR, (2) ENEMY BAN-TELL FORESIGHT: read what the enemy's bans telegraph they want to PICK or PROTECT next (e.g. Diggie ban → AoE Setters like Atlas/Tigreal/Minotaur/Kalea; Khufra/Phoveus/Minsitthar ban → Dash carries Fanny/Ling/Joy/Hayabusa/Harith; Baxia/Luo Yi ban → UBE Heal/Sustain Angela/Floryn/Estes/Masha/Fredrinn; Valentina ban → High-Impact Ult Faramis/Atlas/Kalea/Zetian; Karrie/Lunox ban → Tank-Jungle/Multi-HP Fredrinn/Masha/Barats) — recommend STEALING their telegraphed pick or DENY-BANNING it!, (3) Patch 2.2.23 Meta Combos & Comps (UBE Unkillable Sustain: Angela/Floryn/Estes + Revamped Masha/Fredrinn/Lukas; Wombo-Combo Wipe: Atlas/Minotaur/Tigreal/Kalea + Zhuxin/Zetian/Yve/Pharsa/Eudora; Global Vision & Pick-Off Web: Yi Sun-shin + Zetian/Novaria/Selena; Anti-Tank %HP: Karrie/Lunox vs Tank-Jungle), (4) Direct & GMS Empirical Counters, (5) All 5 Combat Scenarios (Pit Fight, Bush Pick-Off, Siege/Poke, Split Tempo, Early Invade), (6) Battle Spell rules (ONLY Franco & Barats have true unpurifiable Suppress), (7) Mobility, Rotation Speed (MS/Wall-Hop/Global) & Poke/Engage Range, and (8) Closing Critical Draft Gaps so YOUR TEAM WINS THE DRAFT!
 - Follow Patch 2.2.23 meta & ALL hero revamps (Chastise Pauldron replaced Twilight Armor; Dominance Ice is Hybrid DEF + Anti-Heal; Revamped Kaja [2.1.95] flies over walls with S2 Soaring Wings and casts AoE Divine Binding lasso — NO LONGER single-target unpurifiable Suppress; only Franco & Barats have true unpurifiable Suppress; Revamped Rafaela has global Divine Resurrection ally revive; Revamped Grock has all-skill CC immunity & pull-wall S2; Revamped Eudora has AoE Superconductor bounce-stun + 40% MS chain; Revamped Aulus has 4-stack %HP slam + S2 recast dash + Cleaving Axe Ult; Revamped Freya uses 6 Sacred Orbs; Revamped Alice has no mana; Revamped Popol mounts Kupa; Hirara/Marcel/Obsidia/Sora/Zetian/Kalea are active).
 - Be 100% biased toward helping YOUR TEAM (${userSide.toUpperCase()} side) WIN THE DRAFT!
 
@@ -1965,6 +1994,16 @@ LOBBY & PRO TOURNAMENT TELEMETRY:
 - ENEMY LOCKED PICKS (AI-predicted lanes): ${enemyLockedHeroes.map((x) => `${x.hero.name} (AI:${x.lane}, ${getHeroCombatProfile(x.hero).ccType}, ${getHeroCombatProfile(x.hero).comboRoles.slice(0, 2).join('/')})`).join('; ') || 'None yet'}
 - ENEMY UNFILLED OPEN LANES (for Phase-2 Pinch): ${enemyOpenLanesToPinch.join(', ') || 'All 5 filled'}
 - ENEMY BANS: ${enemyBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}
+- ENEMY BAN-TELL FORESIGHT (WHAT THEIR BANS TELEGRAPH): ${
+    banTellIntel.signals.length > 0
+      ? banTellIntel.signals
+          .map(
+            (s) =>
+              `Banned ${s.bannedHeroName} → Telegraphs ${s.telegraphedArchetype} [${s.likelyTargetHeroNames.join(' / ')}] (${s.stealOrDenyAction})`
+          )
+          .join(' | ')
+      : 'No strong enemy ban-tell yet'
+  }
 - YOUR 8 DRAFT PILLARS: ${pillarsPromptLine}
 - CRITICAL GAPS TO FIX NOW: ${criticalGaps.join(' | ') || 'No critical holes'}
 - ACTIVE COMBOS & SETUPS: YOURS=[${yourCombos.map((c) => `${c.name}(${c.synergyStrength}: ${c.comboChain})`).join(', ') || 'Building...'}] | ENEMY=[${enemyCombos.map((c) => `${c.name}(${c.synergyStrength}: ${c.comboChain})`).join(', ') || 'None yet'}]
@@ -2246,6 +2285,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
         userSide,
         winTrajectory: verifiedWinTrajectory,
         banStrategy: verifiedBanStrategy,
+        banTellIntel: banTellIntel.signals.length > 0 ? banTellIntel : undefined,
         myDraftPrediction: {
           predictedComp: myComp,
           predictedCompLabel: COMP5_PRETTY_LABEL[myComp],

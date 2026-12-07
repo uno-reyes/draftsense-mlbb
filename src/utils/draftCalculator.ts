@@ -15,6 +15,7 @@ import type {
   TeamPillars,
   TeamSide,
   TeamWarning,
+  TelegraphedEnemyTarget,
   Tier,
   TournamentTeamRoster,
 } from '../types/draft';
@@ -1329,6 +1330,7 @@ export function getSmartBanRecommendations(params: {
   heroes: Hero[];
   bracket: RankBracket;
   playerProfile?: PlayerProfile | null;
+  telegraphedEnemyTargets?: TelegraphedEnemyTarget[];
   limit?: number;
 }): {
   bans: SmartBanRecommendation[];
@@ -1342,8 +1344,13 @@ export function getSmartBanRecommendations(params: {
     heroes,
     bracket,
     playerProfile,
+    telegraphedEnemyTargets = [],
     limit = 5,
   } = params;
+
+  const telegraphedMap = new Map(
+    telegraphedEnemyTargets.map((t) => [t.heroId, t])
+  );
 
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
   const taken = new Set<string>(bannedIds);
@@ -1434,6 +1441,12 @@ export function getSmartBanRecommendations(params: {
       }
     }
 
+    // Enemy Ban-Tell Denial Bonus: if the enemy's bans telegraph this open hero, boost Deny-Ban priority!
+    const banTellTarget = telegraphedMap.get(candidate.id);
+    const banTellDenyBonus = banTellTarget
+      ? Math.round(clamp((banTellTarget.signalScore - 55) * 0.55, 9, 22))
+      : 0;
+
     // Don't recommend banning a hero the user explicitly marked as their own Main!
     const isUserOwnMain = userMains.some((m) => m.id === candidate.id);
     const selfMainPenalty = isUserOwnMain ? 38 : 0;
@@ -1445,10 +1458,16 @@ export function getSmartBanRecommendations(params: {
       openOpMonsters.length >= 2 &&
       st.banRate >= 50 &&
       allyThreatBonus === 0 &&
-      poolCounterBonus === 0;
+      poolCounterBonus === 0 &&
+      banTellDenyBonus === 0;
 
     const priorityScore = Math.round(
-      basePriority + allyThreatBonus + poolCounterBonus - selfMainPenalty - (isBlueLeaveOpen ? 8 : 0)
+      basePriority +
+        allyThreatBonus +
+        poolCounterBonus +
+        banTellDenyBonus -
+        selfMainPenalty -
+        (isBlueLeaveOpen ? 8 : 0)
     );
 
     let category: SmartBanRecommendation['category'] = 'must_ban';
@@ -1459,6 +1478,10 @@ export function getSmartBanRecommendations(params: {
       category = 'draft_threat';
       strategyTag = 'Protects Locked Ally';
       reason = `Hard-counters your ${counteredAllyName}`;
+    } else if (banTellTarget && banTellDenyBonus >= 9) {
+      category = 'deny_ban_tell';
+      strategyTag = 'Deny Ban-Tell';
+      reason = `Enemy banned ${banTellTarget.triggeredByBans.join(' + ')} → telegraphs ${candidate.name} (${banTellTarget.lane})`;
     } else if (counteredMainName) {
       category = 'pool_counter';
       strategyTag = 'Protects Your Main';

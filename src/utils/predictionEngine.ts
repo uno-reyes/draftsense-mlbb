@@ -1,5 +1,8 @@
 import type {
+  CompArchetype5Id,
   DraftSlot,
+  EnemyBanTellIntel,
+  EnemyBanTellSignal,
   EnemyLaneForecast,
   FlexLaneProbability,
   Hero,
@@ -9,6 +12,7 @@ import type {
   PredictedEnemyPick,
   RankBracket,
   TeamSide,
+  TelegraphedEnemyTarget,
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
 import {
@@ -339,15 +343,348 @@ function softmaxProbabilities(scores: number[], temperature = 10): number[] {
   return exps.map((e) => Math.round((e / sum) * 1000) / 10);
 }
 
+interface ProBanTellRule {
+  archetype: string;
+  comp5: CompArchetype5Id;
+  targetIds: string[];
+  action: string;
+  reason: string;
+}
+
+/**
+ * Curated MPL / Mythical Immortal Patch 2.2.23 Ban-Tell Rules:
+ * When the enemy spends a ban on a specific counter-hero, it telegraphs the exact
+ * archetype or combo piece they plan to pick (or protect) next!
+ */
+const PRO_BAN_TELL_RULES: Record<string, ProBanTellRule> = {
+  diggie: {
+    archetype: 'AoE Hard-CC Setter / Wombo-Combo',
+    comp5: 'engage',
+    targetIds: ['atlas', 'tigreal', 'minotaur', 'kalea', 'kaja', 'guinevere', 'khufra', 'gatotkaca', 'terizla'],
+    action: 'STEAL or DENY-BAN their top open AoE Setter (Atlas / Tigreal / Minotaur / Kalea)',
+    reason: 'Banning Diggie clears the #1 cleanse counter so enemy can freely lock an AoE Wombo Setter.',
+  },
+  khufra: {
+    archetype: 'Hyper-Mobility Dash Carry',
+    comp5: 'split',
+    targetIds: ['fanny', 'ling', 'joy', 'lancelot', 'hayabusa', 'wanwan', 'benedetta', 'harith', 'nolan'],
+    action: 'STEAL or DENY-BAN Fanny / Ling / Joy / Hayabusa or lock Phoveus / Minsitthar',
+    reason: 'Banning Khufra removes anti-dash ball disruption, telegraphing a high-mobility Assassin/Gold carry.',
+  },
+  phoveus: {
+    archetype: 'Multi-Dash Diver / Blink Comp',
+    comp5: 'split',
+    targetIds: ['joy', 'wanwan', 'harith', 'fanny', 'ling', 'lancelot', 'benedetta', 'suyou', 'hirara', 'arlott'],
+    action: 'STEAL or DENY-BAN Joy / Harith / Wanwan / Suyou or pick Khufra / Minsitthar',
+    reason: 'Banning Phoveus protects dash-heavy carries from non-stop ultimate resets.',
+  },
+  minsitthar: {
+    archetype: 'Blink-Dependent Dive / Assassin',
+    comp5: 'catch',
+    targetIds: ['joy', 'lancelot', 'fanny', 'ling', 'hayabusa', 'harith', 'wanwan', 'benedetta', 'hirara'],
+    action: 'STEAL or DENY-BAN top dash carry or draft Khufra / Phoveus / Franco',
+    reason: 'Banning Minsitthar clears the King’s Calling ground-lock so enemy divers can dash freely.',
+  },
+  franco: {
+    archetype: 'Slippery Hyper-Carry / Untargetable Assassin',
+    comp5: 'catch',
+    targetIds: ['fanny', 'ling', 'joy', 'hayabusa', 'nolan', 'lancelot', 'wanwan', 'hirara'],
+    action: 'STEAL or DENY-BAN Fanny / Ling / Hayabusa or lock Barats / Khufra',
+    reason: 'Banning Franco removes unpurifiable Suppress lockdown for slippery hyper-carries.',
+  },
+  barats: {
+    archetype: 'Dive Assassin / Melee Engage Core',
+    comp5: 'catch',
+    targetIds: ['fanny', 'ling', 'hayabusa', 'joy', 'lukas', 'masha', 'fredrinn'],
+    action: 'STEAL or DENY-BAN enemy dive carry or answer with Franco / Karrie',
+    reason: 'Banning Barats removes unpurifiable Detona’s Welcome Suppress against dive/melee threats.',
+  },
+  baxia: {
+    archetype: 'UBE Healer / Heavy Sustain Comp',
+    comp5: 'protect',
+    targetIds: ['estes', 'angela', 'floryn', 'masha', 'fredrinn', 'yu_zhong', 'uranus', 'lukas', 'lapu_lapu', 'ruby'],
+    action: 'STEAL or DENY-BAN Angela / Floryn / Estes / Masha and plan early Anti-Heal',
+    reason: 'Banning Baxia removes built-in 50% passive Anti-Heal, telegraphing a Heal/Sustain UBE comp.',
+  },
+  luo_yi: {
+    archetype: 'Clustered UBE / 5-Man Deathball',
+    comp5: 'protect',
+    targetIds: ['estes', 'floryn', 'angela', 'minotaur', 'fredrinn', 'barats', 'faramis'],
+    action: 'STEAL or DENY-BAN Estes / Floryn / Faramis or answer with AoE punish (Zhuxin / Yve)',
+    reason: 'Banning Luo Yi prevents Yin-Yang splash punishment on tightly stacked UBE deathballs.',
+  },
+  valentina: {
+    archetype: 'Game-Changing Teamfight Ultimate',
+    comp5: 'engage',
+    targetIds: ['atlas', 'tigreal', 'faramis', 'diggie', 'kalea', 'yve', 'zetian', 'angela', 'estes', 'minotaur'],
+    action: 'STEAL or DENY-BAN their high-value Ult anchor (Faramis / Atlas / Kalea / Zetian)',
+    reason: 'Banning Valentina protects a high-impact teamfight Ultimate from being stolen and mirrored.',
+  },
+  lolita: {
+    archetype: 'Projectile Marksman / Artillery Mage',
+    comp5: 'poke',
+    targetIds: ['granger', 'kimmy', 'beatrix', 'change', 'cyclops', 'moskov', 'clint', 'harley', 'bane'],
+    action: 'STEAL or DENY-BAN Granger / Beatrix / Kimmy or draft Hard-Engage divers',
+    reason: 'Banning Lolita removes projectile shield reflection, telegraphing projectile-heavy carries.',
+  },
+  esmeralda: {
+    archetype: 'Heavy Shield / Pocket-Protect Comp',
+    comp5: 'protect',
+    targetIds: ['angela', 'mathilda', 'harith', 'hanabi', 'freya', 'diggie', 'lolita'],
+    action: 'STEAL or DENY-BAN Angela / Mathilda / Harith / Freya',
+    reason: 'Banning Esmeralda stops shield-stealing, telegraphing a heavy Shield-Sustain lineup.',
+  },
+  karrie: {
+    archetype: 'Tank-Jungle / Multi-HP Frontline',
+    comp5: 'protect',
+    targetIds: ['fredrinn', 'masha', 'barats', 'baxia', 'hylos', 'lukas', 'gatotkaca', 'uranus'],
+    action: 'STEAL or DENY-BAN Fredrinn / Masha / Hylos or lock Lunox / Cici / Claude (%HP melt)',
+    reason: 'Banning Karrie removes the #1 %HP true-damage tank-shredder, telegraphing a bulky frontline comp.',
+  },
+  lunox: {
+    archetype: 'High-HP Tank / Sustain Frontline',
+    comp5: 'protect',
+    targetIds: ['fredrinn', 'masha', 'barats', 'hylos', 'uranus', 'yu_zhong', 'lukas'],
+    action: 'Lock Karrie or Cici to shred their telegraphed Tank/Brawler core',
+    reason: 'Banning Lunox removes magic %HP melt, telegraphing a durable frontline composition.',
+  },
+  saber: {
+    archetype: 'Squishy Immobile Carry / Artillery',
+    comp5: 'poke',
+    targetIds: ['layla', 'miya', 'lesley', 'xavier', 'pharsa', 'zetian', 'novaria', 'fanny', 'ling'],
+    action: 'Draft Backline Dive (Hayabusa / Joy / Suyou / Helcurt) to punish their squishy carry',
+    reason: 'Banning Saber protects a fragile backline carry or hyper-mobile assassin from point-click lock.',
+  },
+  helcurt: {
+    archetype: 'Squishy Artillery / Split-Map Carry',
+    comp5: 'poke',
+    targetIds: ['pharsa', 'yve', 'xavier', 'zetian', 'novaria', 'layla', 'lesley', 'claude'],
+    action: 'Prepare Dive/Catch pressure against their telegraphed squishy backline',
+    reason: 'Banning Helcurt removes global darkness dive threats against immobile backliners.',
+  },
+  faramis: {
+    archetype: 'All-In Burst / AoE Wombo',
+    comp5: 'engage',
+    targetIds: ['atlas', 'tigreal', 'kalea', 'kadita', 'zhuxin', 'pharsa', 'zetian', 'eudora'],
+    action: 'STEAL or DENY-BAN their AoE Wombo combo or answer with Diggie / Mathilda',
+    reason: 'Banning Faramis removes Cult Altar team-save, telegraphing a 1-rotation AoE wipe comp.',
+  },
+};
+
+/**
+ * Decodes WHAT the Enemy Team's bans telegraph about their intended picks, combos, and comp!
+ * Combines curated MPL Patch 2.2.23 ban-tell rules + generalized counter-graph inference for all 130+ heroes.
+ */
+export function inferEnemyBanTells(params: {
+  enemyBanIds: string[];
+  takenIds: Set<string>;
+  openEnemyLanes: Lane[];
+  heroes: Hero[];
+  bracket: RankBracket;
+  turnType?: 'pick' | 'ban';
+}): EnemyBanTellIntel {
+  const { enemyBanIds, takenIds, openEnemyLanes, heroes, bracket, turnType = 'pick' } = params;
+  const heroMap = new Map(heroes.map((h) => [h.id, h]));
+  const openLaneSet = new Set(openEnemyLanes.length > 0 ? openEnemyLanes : LANES);
+
+  const signals: EnemyBanTellSignal[] = [];
+  const targetScoreMap = new Map<
+    string,
+    {
+      hero: Hero;
+      lane: Lane;
+      score: number;
+      bans: Set<string>;
+      reasons: string[];
+    }
+  >();
+  const compVotes: Record<CompArchetype5Id, number> = {
+    poke: 0,
+    engage: 0,
+    split: 0,
+    catch: 0,
+    protect: 0,
+  };
+
+  for (const banId of enemyBanIds) {
+    const bannedHero = heroMap.get(banId);
+    if (!bannedHero) continue;
+
+    const rule = PRO_BAN_TELL_RULES[banId];
+    const matchedOpenTargets: Hero[] = [];
+
+    if (rule) {
+      compVotes[rule.comp5] += 2;
+      for (const tid of rule.targetIds) {
+        if (takenIds.has(tid)) continue;
+        const th = heroMap.get(tid);
+        if (!th) continue;
+        const fitsOpenLane = th.lanes.some((l) => openLaneSet.has(l));
+        if (!fitsOpenLane) continue;
+        matchedOpenTargets.push(th);
+        const preferredLane = th.lanes.find((l) => openLaneSet.has(l)) ?? th.lanes[0] ?? 'Mid';
+        const metaBonus = Math.max(0, (getHeroMetaScore(th, bracket, preferredLane) - 55) * 0.25);
+        const existing = targetScoreMap.get(th.id);
+        const pts = 12 + metaBonus;
+        if (existing) {
+          existing.score += pts;
+          existing.bans.add(bannedHero.name);
+        } else {
+          targetScoreMap.set(th.id, {
+            hero: th,
+            lane: preferredLane,
+            score: pts,
+            bans: new Set([bannedHero.name]),
+            reasons: [rule.reason],
+          });
+        }
+      }
+
+      if (matchedOpenTargets.length > 0) {
+        matchedOpenTargets.sort(
+          (a, b) => getHeroMetaScore(b, bracket) - getHeroMetaScore(a, bracket)
+        );
+        const top3 = matchedOpenTargets.slice(0, 3);
+        signals.push({
+          bannedHeroId: bannedHero.id,
+          bannedHeroName: bannedHero.name,
+          telegraphedArchetype: rule.archetype,
+          telegraphedComp5: rule.comp5,
+          likelyTargetHeroIds: top3.map((h) => h.id),
+          likelyTargetHeroNames: top3.map((h) => h.name),
+          stealOrDenyAction: rule.action,
+          reason: rule.reason,
+        });
+      }
+      continue;
+    }
+
+    // Generalized Counter-Graph Ban-Tell for ANY of the 130+ heroes:
+    // If enemy bans Hero X, check which OPEN meta heroes Hero X strongly counters!
+    const victims: { hero: Hero; edge: number; lane: Lane }[] = [];
+    for (const candidate of heroes) {
+      if (takenIds.has(candidate.id) || candidate.id === bannedHero.id) continue;
+      const lane = candidate.lanes.find((l) => openLaneSet.has(l));
+      if (!lane) continue;
+      const emp = bannedHero.empiricalCounters?.[candidate.id] ?? 0;
+      const staticHit =
+        bannedHero.strongAgainst.includes(candidate.id) ||
+        candidate.weakAgainst.includes(bannedHero.id);
+      if (!staticHit && emp < 1.8) continue;
+      const meta = getHeroMetaScore(candidate, bracket, lane);
+      if (meta < 58 && candidate.stats[bracket].pickRate < 0.8) continue;
+      const edge = (staticHit ? 6.5 : 0) + Math.max(0, emp * 2.4) + (meta - 55) * 0.18;
+      victims.push({ hero: candidate, edge, lane });
+    }
+
+    victims.sort((a, b) => b.edge - a.edge);
+    const topVictims = victims.slice(0, 3);
+    if (topVictims.length > 0) {
+      const lead = topVictims[0].hero;
+      const inferredComp: CompArchetype5Id =
+        lead.tags.includes('Hard-Engage') || lead.tags.includes('Wombo-Combo')
+          ? 'engage'
+          : lead.tags.includes('Healer') || lead.tags.includes('Hypercarry')
+            ? 'protect'
+            : lead.tags.includes('Split-Push')
+              ? 'split'
+              : lead.tags.includes('Poke-Zone')
+                ? 'poke'
+                : 'catch';
+      compVotes[inferredComp] += 1;
+
+      for (const v of topVictims) {
+        const existing = targetScoreMap.get(v.hero.id);
+        const pts = Math.min(11, 5 + v.edge * 0.45);
+        if (existing) {
+          existing.score += pts;
+          existing.bans.add(bannedHero.name);
+        } else {
+          targetScoreMap.set(v.hero.id, {
+            hero: v.hero,
+            lane: v.lane,
+            score: pts,
+            bans: new Set([bannedHero.name]),
+            reasons: [`${bannedHero.name} directly counters ${v.hero.name}; banning it clears the path.`],
+          });
+        }
+      }
+
+      signals.push({
+        bannedHeroId: bannedHero.id,
+        bannedHeroName: bannedHero.name,
+        telegraphedArchetype: `${lead.roles[0]} / ${lead.lanes[0]} Priority`,
+        telegraphedComp5: inferredComp,
+        likelyTargetHeroIds: topVictims.map((v) => v.hero.id),
+        likelyTargetHeroNames: topVictims.map((v) => v.hero.name),
+        stealOrDenyAction:
+          turnType === 'ban'
+            ? `Consider DENY-BANNING ${topVictims[0].hero.name} if it threatens your comp`
+            : `Watch for enemy ${topVictims[0].hero.name} — STEAL or prep counter`,
+        reason: `Enemy banned ${bannedHero.name}, which hard-counters open ${topVictims.map((v) => v.hero.name).join(' / ')}.`,
+      });
+    }
+  }
+
+  const telegraphedTargets: TelegraphedEnemyTarget[] = [...targetScoreMap.values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6)
+    .map((entry) => {
+      const triggeredByBans = [...entry.bans];
+      const recommendedAction: TelegraphedEnemyTarget['recommendedAction'] =
+        turnType === 'ban'
+          ? 'DENY_BAN'
+          : entry.score >= 12
+            ? 'STEAL'
+            : 'COUNTER_PREP';
+      return {
+        heroId: entry.hero.id,
+        heroName: entry.hero.name,
+        lane: entry.lane,
+        signalScore: Math.round(clamp(55 + entry.score * 2.1, 58, 97)),
+        triggeredByBans,
+        recommendedAction,
+        reason: `Telegraphed by enemy ${triggeredByBans.join(' + ')} ban${triggeredByBans.length > 1 ? 's' : ''} — ${entry.reasons[0]}`,
+      };
+    });
+
+  let telegraphedComp5: CompArchetype5Id | null = null;
+  let maxCompVote = 0;
+  for (const [cid, count] of Object.entries(compVotes) as [CompArchetype5Id, number][]) {
+    if (count > maxCompVote) {
+      maxCompVote = count;
+      telegraphedComp5 = cid;
+    }
+  }
+
+  const summaryHeadline =
+    signals.length > 0 && telegraphedTargets.length > 0
+      ? `Ban-Tell Alert: Enemy banned ${signals[0].bannedHeroName} → telegraphs ${signals[0].telegraphedArchetype} (${telegraphedTargets
+          .slice(0, 3)
+          .map((t) => t.heroName)
+          .join(' / ')}) — ${turnType === 'ban' ? 'Deny-Ban or Bait!' : 'Steal or Counter-Prep!'}`
+      : enemyBanIds.length > 0
+        ? 'Enemy bans look standard meta-denial so far — watch their next ban/pick for comp tells.'
+        : 'No enemy bans locked yet — enemy ban-tells will appear automatically as they ban.';
+
+  return {
+    signals: signals.slice(0, 4),
+    telegraphedTargets,
+    telegraphedComp5,
+    summaryHeadline,
+  };
+}
+
 /**
  * Predicts the probability distribution of the Enemy Team's upcoming picks
- * across every open enemy lane.
+ * across every open enemy lane — now enhanced with Enemy Ban-Tell Foresight!
  */
 export function predictEnemyNextPicks(params: {
   allySide: TeamSide;
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
   bannedIds: Set<string>;
+  enemyBanIds?: string[];
   heroes: Hero[];
   bracket: RankBracket;
   topPerLane?: number;
@@ -355,12 +692,14 @@ export function predictEnemyNextPicks(params: {
   openEnemyLanes: Lane[];
   laneForecasts: EnemyLaneForecast[];
   overallTopPredictions: PredictedEnemyPick[];
+  banTellIntel: EnemyBanTellIntel;
 } {
   const {
     allySide,
     blueSlots,
     redSlots,
     bannedIds,
+    enemyBanIds = [],
     heroes,
     bracket,
     topPerLane = 4,
@@ -388,6 +727,19 @@ export function predictEnemyNextPicks(params: {
   const predictedEnemyLanes = predictTeamLaning(enemySlots, heroMap, allySlots, bracket);
   const filledEnemyLanes = new Set(predictedEnemyLanes.map((p) => p.predictedLane));
   const openEnemyLanes = LANES.filter((l) => !filledEnemyLanes.has(l));
+
+  // Decode Enemy Ban-Tell signals so telegraphed targets jump in next-pick probability!
+  const banTellIntel = inferEnemyBanTells({
+    enemyBanIds,
+    takenIds,
+    openEnemyLanes,
+    heroes,
+    bracket,
+    turnType: 'pick',
+  });
+  const banTellBoostMap = new Map(
+    banTellIntel.telegraphedTargets.map((t) => [t.heroId, t])
+  );
 
   const enemyNeedsFrontline =
     revealedEnemies.length >= 1 &&
@@ -462,6 +814,10 @@ export function predictEnemyNextPicks(params: {
       }
 
       const primaryLaneBonus = candidate.lanes[0] === lane ? 4.5 : 0;
+      const banTellMatch = banTellBoostMap.get(candidate.id);
+      const banTellBoost = banTellMatch
+        ? clamp((banTellMatch.signalScore - 55) * 0.34, 5.5, 13.5)
+        : 0;
       const trapDampener = isTrapPick(candidate, bracket)
         ? bracket === 'pro_meta'
           ? -24
@@ -474,11 +830,15 @@ export function predictEnemyNextPicks(params: {
         synMatches.length * 5.2 +
         needBoost +
         primaryLaneBonus +
+        banTellBoost +
         trapDampener;
 
       const counterThreatScore = clamp(Math.round(50 + counterSum * 2.2), 10, 99);
 
       const reasons: string[] = [];
+      if (banTellMatch) {
+        reasons.push(`Telegraphed by enemy ${banTellMatch.triggeredByBans[0]} ban`);
+      }
       if (countersHit.length > 0) {
         reasons.push(`Counters your ${countersHit.slice(0, 2).join(', ')}`);
       }
@@ -555,6 +915,7 @@ export function predictEnemyNextPicks(params: {
     openEnemyLanes,
     laneForecasts,
     overallTopPredictions,
+    banTellIntel,
   };
 }
 

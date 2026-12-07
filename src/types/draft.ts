@@ -1234,7 +1234,7 @@ export interface PlayerProfile {
 export interface SmartBanRecommendation {
   hero: Hero;
   priorityScore: number;
-  category: 'must_ban' | 'pool_counter' | 'draft_threat' | 'leave_open_bait';
+  category: 'must_ban' | 'pool_counter' | 'draft_threat' | 'leave_open_bait' | 'deny_ban_tell';
   strategyTag: string;
   reason: string;
   banRate: number;
@@ -1435,6 +1435,34 @@ export interface AiLiveBanStrategy {
   enemyOpenLanesToPinch: Lane[];
 }
 
+export interface EnemyBanTellSignal {
+  bannedHeroId: string;
+  bannedHeroName: string;
+  telegraphedArchetype: string;
+  telegraphedComp5: CompArchetype5Id;
+  likelyTargetHeroIds: string[];
+  likelyTargetHeroNames: string[];
+  stealOrDenyAction: string;
+  reason: string;
+}
+
+export interface TelegraphedEnemyTarget {
+  heroId: string;
+  heroName: string;
+  lane: Lane;
+  signalScore: number;
+  triggeredByBans: string[];
+  recommendedAction: 'STEAL' | 'DENY_BAN' | 'COUNTER_PREP';
+  reason: string;
+}
+
+export interface EnemyBanTellIntel {
+  signals: EnemyBanTellSignal[];
+  telegraphedTargets: TelegraphedEnemyTarget[];
+  telegraphedComp5: CompArchetype5Id | null;
+  summaryHeadline: string;
+}
+
 export interface AiLiveDraftPrediction {
   source: 'gemini' | 'builtin';
   modelUsed: string;
@@ -1445,6 +1473,7 @@ export interface AiLiveDraftPrediction {
   userSide: TeamSide;
   winTrajectory?: AiDraftWinTrajectory;
   banStrategy?: AiLiveBanStrategy;
+  banTellIntel?: EnemyBanTellIntel;
   myDraftPrediction: {
     predictedComp: CompArchetype5Id;
     predictedCompLabel: string;

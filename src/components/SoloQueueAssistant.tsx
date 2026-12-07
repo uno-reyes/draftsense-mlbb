@@ -199,11 +199,14 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         blueSlots,
         redSlots,
         bannedIds: bannedHeroIds,
+        enemyBanIds: (mySide === 'blue' ? redBans : blueBans)
+          .slice(0, activeBanPerSide)
+          .filter((x): x is string => Boolean(x)),
         heroes,
         bracket,
         topPerLane: 2,
       }),
-    [mySide, blueSlots, redSlots, bannedHeroIds, heroes, bracket]
+    [mySide, blueSlots, redSlots, bannedHeroIds, blueBans, redBans, activeBanPerSide, heroes, bracket]
   );
 
   // Live 120-permutation Auto-Lane solver for BOTH Enemy picks AND Solo-Q Teammates (in case allies swap heroes!)

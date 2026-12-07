@@ -870,6 +870,72 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                 </div>
               )}
 
+              {/* ENEMY BAN-TELL FORESIGHT PANEL (Decodes what enemy bans telegraph so you can STEAL or DENY-BAN!) */}
+              {aiDraftPrediction.banTellIntel &&
+                aiDraftPrediction.banTellIntel.signals.length > 0 && (
+                  <div className="rounded-lg bg-gradient-to-r from-[#FF2A5F]/14 via-[#0B1222]/95 to-[#F5B700]/12 border border-[#F5B700]/45 p-2.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/50 text-[9.5px] font-mono-num font-extrabold uppercase">
+                          ENEMY BAN-TELL FORESIGHT
+                        </span>
+                        <span className="text-[11px] font-bold text-amber-100">
+                          {aiDraftPrediction.banTellIntel.summaryHeadline}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[10.5px]">
+                      {aiDraftPrediction.banTellIntel.signals.slice(0, 2).map((sig) => (
+                        <div
+                          key={`bt-${sig.bannedHeroId}`}
+                          className="rounded-md bg-[#0A0E17]/85 border border-slate-700/80 px-2.5 py-1.5 space-y-0.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-bold text-rose-200">
+                              Enemy banned {sig.bannedHeroName} →{' '}
+                              <span className="text-[#F5B700]">{sig.telegraphedArchetype}</span>
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-300 leading-snug">
+                            {sig.stealOrDenyAction}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {aiDraftPrediction.banTellIntel.telegraphedTargets.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span className="text-[9.5px] font-mono-num font-bold uppercase text-slate-400">
+                          {isBanning ? '1-Click Deny-Ban:' : '1-Click Steal Target:'}
+                        </span>
+                        {aiDraftPrediction.banTellIntel.telegraphedTargets.slice(0, 4).map((t) => {
+                          const targetHero = heroes.find((h) => h.id === t.heroId);
+                          const disabled = !targetHero || pickedHeroIds.has(t.heroId) || bannedHeroIds.has(t.heroId);
+                          return (
+                            <button
+                              key={`btt-${t.heroId}`}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => targetHero && onSelectHero(targetHero.id)}
+                              title={t.reason}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#0F172A] border border-[#F5B700]/45 text-amber-100 hover:bg-[#F5B700]/20 hover:border-[#F5B700] transition-colors cursor-pointer disabled:opacity-40"
+                            >
+                              <span>{t.heroName}</span>
+                              <span className="text-[9px] font-mono-num text-cyan-300">
+                                {t.lane}
+                              </span>
+                              <span className="text-[8.5px] font-mono-num px-1 rounded bg-[#FF2A5F]/25 text-rose-200">
+                                {isBanning ? 'DENY' : 'STEAL'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
               {/* MODE A: BAN PHASE PARTNER LAYOUT (100% about Banning — Zero Pick-Lane Clutter!) */}
               {isBanning ? (
                 aiDraftPrediction.turnType !== 'ban' || !aiDraftPrediction.banStrategy ? (

@@ -134,8 +134,8 @@ export function scoreHeroComp5Affinities(hero: Hero): Record<CompArchetype5Id, n
 
   let poke = 18;
   if (tags.has('Poke-Zone')) poke += 34;
-  if (combat.pokeRangeUnits >= 650) poke += 26;
-  else if (combat.pokeRangeUnits >= 540) poke += 15;
+  if (combat.pokeRangeUnits >= 185) poke += 26;
+  else if (combat.pokeRangeUnits >= 155) poke += 15;
   if (roles.has('Mage') && hero.attributes.frontline < 55) poke += 12;
   if (combat.comboRoles.includes('Poke-Artillery')) poke += 16;
   if (tags.has('Anti-Projectile')) poke -= 6;
@@ -192,7 +192,7 @@ function describeHeroCompContribution(
 
   switch (comp) {
     case 'poke': {
-      if (combat.comboRoles.includes('Poke-Artillery') || combat.pokeRangeUnits >= 650) {
+      if (combat.comboRoles.includes('Poke-Artillery') || combat.pokeRangeUnits >= 185) {
         return {
           title: 'Long-Range Artillery & Siege',
           detail: `Chips enemy HP from ${combat.pokeRangeUnits}u range before fights start and forces recalls on objectives.`,
