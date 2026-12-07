@@ -49,6 +49,7 @@ interface BuildsAndLaningHubProps {
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
   bannedHeroIds: Set<string>;
+  enemyBanIds?: string[];
   userSide: TeamSide;
   userSlotIndex: number | null;
   onQuickFill: () => void;
@@ -99,6 +100,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
   blueSlots,
   redSlots,
   bannedHeroIds,
+  enemyBanIds = [],
   userSide,
   userSlotIndex,
   onQuickFill,
@@ -127,11 +129,12 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
         blueSlots,
         redSlots,
         bannedIds: bannedHeroIds,
+        enemyBanIds,
         heroes,
         bracket,
         topPerLane: 3,
       }),
-    [userSide, blueSlots, redSlots, bannedHeroIds, heroes, bracket]
+    [userSide, blueSlots, redSlots, bannedHeroIds, enemyBanIds, heroes, bracket]
   );
 
   const blueFlex = useMemo(

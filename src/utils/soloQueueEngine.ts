@@ -372,7 +372,8 @@ export function getSoloQRecommendations(params: {
     for (const enemy of enemyDrafted) {
       const sameLane = enemy.lane === effectiveLane;
       const edge = evaluateHeroMatchup(candidate, enemy.hero, sameLane);
-      rawCounter += edge.delta * (sameLane ? 1.25 : 1.0);
+      // evaluateHeroMatchup already applies the calibrated 1.25x same-lane multiplier
+      rawCounter += edge.delta;
       if (edge.delta >= 5.5) {
         countersMatched.push(enemy.hero.name);
       }
@@ -795,19 +796,23 @@ export function buildSimulatedSoloQLobby(params: {
   const myGlobalTurn = context.globalTurn;
   const blueSlots: DraftSlot[] = blueLanes.map((lane, idx) => {
     const turn = getGlobalTurn('blue', (idx + 1) as PickOrder);
+    const isMySlot = side === 'blue' && idx === pickOrder - 1;
     return {
       slotIndex: idx,
       lane,
       heroId: turn < myGlobalTurn ? pickMetaForLane(lane) : null,
+      laneAuto: isMySlot ? false : true,
     };
   });
 
   const redSlots: DraftSlot[] = redLanes.map((lane, idx) => {
     const turn = getGlobalTurn('red', (idx + 1) as PickOrder);
+    const isMySlot = side === 'red' && idx === pickOrder - 1;
     return {
       slotIndex: idx,
       lane,
       heroId: turn < myGlobalTurn ? pickMetaForLane(lane) : null,
+      laneAuto: isMySlot ? false : true,
     };
   });
 

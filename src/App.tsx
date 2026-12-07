@@ -1160,15 +1160,18 @@ export function App() {
   };
 
   const handleClearPick = (side: TeamSide, index: number) => {
-    if (side === 'blue') {
-      setBlueSlots((prev) =>
-        prev.map((s, i) => (i === index ? { ...s, heroId: null, laneAuto: true } : s))
-      );
-    } else {
-      setRedSlots((prev) =>
-        prev.map((s, i) => (i === index ? { ...s, heroId: null, laneAuto: true } : s))
-      );
-    }
+    pushDraftHistory();
+    const isOwnLockedSoloSlot =
+      side === mySide && index === myPickOrder - 1 && myLane !== 'ALL';
+    const nextLaneAuto = isOwnLockedSoloSlot ? false : true;
+    const targetSlots = side === 'blue' ? blueSlots : redSlots;
+    const oppSlots = side === 'blue' ? redSlots : blueSlots;
+    const cleared = targetSlots.map((s, i) =>
+      i === index ? { ...s, heroId: null, laneAuto: nextLaneAuto } : s
+    );
+    const resolved = resolveAutoSlotLanes(cleared, heroMap, oppSlots, bracket);
+    if (side === 'blue') setBlueSlots(resolved);
+    else setRedSlots(resolved);
     setManualLaneOverrideTurnKey(null);
     setActiveTarget({ type: 'pick', side, index });
     setSoloTarget({ type: 'pick', side, index });
@@ -1177,6 +1180,7 @@ export function App() {
   };
 
   const handleClearBan = (side: TeamSide, index: number) => {
+    pushDraftHistory();
     if (side === 'blue') {
       setBlueBans((prev) => prev.map((id, i) => (i === index ? null : id)));
     } else {
@@ -1326,12 +1330,28 @@ export function App() {
 
   const handleReset = () => {
     aiRequestIdRef.current += 1;
-    const freshBlue = createInitialSlots();
-    const freshRed = createInitialSlots();
+    let freshBlue = createInitialSlots();
+    let freshRed = createInitialSlots();
+    // Preserve the user's chosen Solo-Q lane lock on their own pick slot after Clear Lobby!
+    if (myLane !== 'ALL') {
+      const idx = myPickOrder - 1;
+      const alignMyLane = (slots: DraftSlot[]): DraftSlot[] => {
+        const curLane = slots[idx]?.lane;
+        const swapIdx = slots.findIndex((s, i) => i !== idx && s.lane === myLane);
+        return slots.map((s, i) => {
+          if (i === idx) return { ...s, lane: myLane, laneAuto: false };
+          if (i === swapIdx && curLane) return { ...s, lane: curLane };
+          return s;
+        });
+      };
+      if (mySide === 'blue') freshBlue = alignMyLane(freshBlue);
+      else freshRed = alignMyLane(freshRed);
+    }
     setBlueBans(createInitialBans());
     setRedBans(createInitialBans());
     setBlueSlots(freshBlue);
     setRedSlots(freshRed);
+    setDraftHistory([]);
     setActiveTarget({ type: 'ban', side: 'blue', index: 0 });
     setSoloTarget(findNextSoloTarget(mySide, myPickOrder, freshBlue, freshRed));
     setManualLaneOverrideTurnKey(null);
@@ -1687,6 +1707,9 @@ export function App() {
               blueSlots={blueSlots}
               redSlots={redSlots}
               bannedHeroIds={bannedHeroIds}
+              enemyBanIds={(mySide === 'blue' ? redBans : blueBans)
+                .slice(0, activeBanCountPerSide)
+                .filter((x): x is string => Boolean(x))}
               userSide={mySide}
               userSlotIndex={myPickOrder - 1}
               onQuickFill={handleQuickFill}
