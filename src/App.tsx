@@ -570,11 +570,13 @@ export function App() {
 
     const currentLane = targetSlots[index]?.lane;
     const existingIdx = targetSlots.findIndex((s, i) => i !== index && s.lane === newLane);
-    const nextSlots = targetSlots.map((slot, i) => {
+    const swappedSlots = targetSlots.map((slot, i) => {
       if (i === index) return { ...slot, lane: newLane, laneAuto: false };
       if (i === existingIdx && currentLane) return { ...slot, lane: currentLane };
       return slot;
     });
+    // Re-run AI auto-lane solver for all remaining laneAuto slots so manual changes never scramble AI teammates/enemies!
+    const nextSlots = resolveAutoSlotLanes(swappedSlots, heroMap, oppSlots, bracket);
 
     if (side === 'blue') setBlueSlots(nextSlots);
     else setRedSlots(nextSlots);
@@ -1240,28 +1242,54 @@ export function App() {
     nextOrder: PickOrder,
     nextLane: Lane | 'ALL'
   ) => {
-    let nextBlue = blueSlots;
-    let nextRed = redSlots;
+    let nextBlue = blueSlots.map((s) => ({ ...s }));
+    let nextRed = redSlots.map((s) => ({ ...s }));
 
-    if (nextLane !== 'ALL') {
-      const targetSlots = nextSide === 'blue' ? blueSlots : redSlots;
-      const idx = nextOrder - 1;
-      const currentLane = targetSlots[idx]?.lane;
-      const existingIdx = targetSlots.findIndex((s, i) => i !== idx && s.lane === nextLane);
-      const updated = targetSlots.map((slot, i) => {
-        if (i === idx) return { ...slot, lane: nextLane, laneAuto: false };
-        if (i === existingIdx && currentLane) return { ...slot, lane: currentLane };
-        return slot;
-      });
-      if (nextSide === 'blue') {
-        nextBlue = updated;
-        setBlueSlots(updated);
+    const prevIdx = myPickOrder - 1;
+    const nextIdx = nextOrder - 1;
+    const positionChanged = nextSide !== mySide || nextOrder !== myPickOrder;
+
+    // 1. If the user switched pick position or side, release their OLD slot back to AI Auto-Lane!
+    if (positionChanged) {
+      if (mySide === 'blue') {
+        nextBlue = nextBlue.map((slot, i) =>
+          i === prevIdx ? { ...slot, laneAuto: true } : slot
+        );
       } else {
-        nextRed = updated;
-        setRedSlots(updated);
+        nextRed = nextRed.map((slot, i) =>
+          i === prevIdx ? { ...slot, laneAuto: true } : slot
+        );
       }
     }
 
+    // 2. Apply the user's new lane preference on their NEW slot (locked lane OR Flex AUTO)
+    const updateTargetTeam = (team: DraftSlot[]): DraftSlot[] => {
+      if (nextLane === 'ALL') {
+        return team.map((slot, i) =>
+          i === nextIdx ? { ...slot, laneAuto: true } : slot
+        );
+      }
+      const currentLane = team[nextIdx]?.lane;
+      const existingIdx = team.findIndex((s, i) => i !== nextIdx && s.lane === nextLane);
+      return team.map((slot, i) => {
+        if (i === nextIdx) return { ...slot, lane: nextLane, laneAuto: false };
+        if (i === existingIdx && currentLane) return { ...slot, lane: currentLane };
+        return slot;
+      });
+    };
+
+    if (nextSide === 'blue') {
+      nextBlue = updateTargetTeam(nextBlue);
+    } else {
+      nextRed = updateTargetTeam(nextRed);
+    }
+
+    // 3. Re-solve AI auto-lanes on BOTH teams so teammate & enemy AI lane predictions never get lost!
+    nextBlue = resolveAutoSlotLanes(nextBlue, heroMap, nextRed, bracket);
+    nextRed = resolveAutoSlotLanes(nextRed, heroMap, nextBlue, bracket);
+
+    setBlueSlots(nextBlue);
+    setRedSlots(nextRed);
     setMySide(nextSide);
     setMyPickOrder(nextOrder);
     setMyLane(nextLane);

@@ -1157,13 +1157,20 @@ export function resolveAutoSlotLanes(
     }))
     .filter((x): x is { slot: DraftSlot; hero: Hero } => x.hero !== null);
 
+  // Reserve lanes explicitly locked on EMPTY slots (e.g., player's chosen Solo-Q lane before picking!)
+  const lockedEmptyLanes = new Set<Lane>(
+    slots
+      .filter((s) => !s.heroId && s.laneAuto === false)
+      .map((s) => s.lane)
+  );
+
   const autoDrafted = drafted.filter((d) => d.slot.laneAuto !== false);
   if (autoDrafted.length === 0) return slots;
 
   const preds = predictTeamLaning(slots, heroMap, opposingSlots, bracket);
   const predByHero = new Map(preds.map((p) => [p.heroId, p]));
 
-  // Find the single highest-scoring collision-free joint permutation that obeys all locked slots!
+  // Find the single highest-scoring collision-free joint permutation that obeys ALL locked slots (drafted AND empty)!
   let bestPerm: Lane[] | null = null;
   let bestLogProb = -Infinity;
 
@@ -1173,7 +1180,13 @@ export function resolveAutoSlotLanes(
     for (let i = 0; i < drafted.length; i++) {
       const d = drafted[i];
       const lane = perm[i];
-      if (d.slot.laneAuto === false && lane !== d.slot.lane) {
+      if (d.slot.laneAuto === false) {
+        if (lane !== d.slot.lane) {
+          valid = false;
+          break;
+        }
+      } else if (lockedEmptyLanes.has(lane)) {
+        // Never allow an auto-predicted teammate to steal an empty slot's explicitly locked lane!
         valid = false;
         break;
       }
@@ -1191,7 +1204,7 @@ export function resolveAutoSlotLanes(
   }
 
   const assignedByIdx = new Map<number, Lane>();
-  const usedLanes = new Set<Lane>();
+  const usedLanes = new Set<Lane>(lockedEmptyLanes);
 
   if (bestPerm) {
     for (let i = 0; i < drafted.length; i++) {
@@ -1200,7 +1213,7 @@ export function resolveAutoSlotLanes(
       usedLanes.add(lane);
     }
   } else {
-    // Fallback if user manually locked two heroes into the exact same lane
+    // Fallback if user manually locked two slots into the exact same lane
     for (const d of drafted) {
       if (d.slot.laneAuto === false) {
         assignedByIdx.set(d.slot.slotIndex, d.slot.lane);
@@ -1218,12 +1231,12 @@ export function resolveAutoSlotLanes(
     }
   }
 
-  // Assign leftover lanes cleanly to empty slots
+  // Assign leftover lanes cleanly to unlocked empty slots (NEVER overwrite empty slots with laneAuto === false!)
   const remaining = LANES.filter((l) => !usedLanes.has(l));
   let remCursor = 0;
 
   return slots.map((s) => {
-    if (s.heroId && s.laneAuto === false) return s;
+    if (s.laneAuto === false) return s;
     if (s.heroId && assignedByIdx.has(s.slotIndex)) {
       return { ...s, lane: assignedByIdx.get(s.slotIndex)!, laneAuto: true };
     }

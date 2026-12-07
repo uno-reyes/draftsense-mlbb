@@ -481,10 +481,13 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                     {DAMAGE_BADGE[hero.damageType].short}
                   </span>
                   <span className="text-slate-400 truncate">
-                    {!isMyTeam &&
+                    {!isMine &&
                     slot.laneAuto !== false &&
-                    enemyFlexByHeroId.get(hero.id)?.altLane
-                      ? `AI: ${slot.lane} ${enemyFlexByHeroId.get(hero.id)!.confidence}% · or ${enemyFlexByHeroId.get(hero.id)!.altLane} ${enemyFlexByHeroId.get(hero.id)!.altConfidence}%`
+                    (isMyTeam ? allyFlexByHeroId : enemyFlexByHeroId).get(hero.id)?.altLane
+                      ? (() => {
+                          const fl = (isMyTeam ? allyFlexByHeroId : enemyFlexByHeroId).get(hero.id)!;
+                          return `AI: ${slot.lane} ${fl.confidence}% · or ${fl.altLane} ${fl.altConfidence}%`;
+                        })()
                       : hero.roles.join('/')}
                   </span>
                   <span
