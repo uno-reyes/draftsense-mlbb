@@ -1344,8 +1344,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
             </div>
             <span className="text-[11px] text-slate-400">
               {isYourPickTurn
-                ? 'AI Draft Partner + Live Moonton Glory+ Counters + Auto Best Lane + My Pool'
-                : 'AI Predicted Enemy Open-Role Picks — 1 click logs enemy hero & updates your counters'}
+                ? 'AI Draft Partner + Live Moonton Glory+ Counters · Press 1–5 to quick-lock · Ctrl+Z Undo'
+                : 'AI Predicted Enemy Open-Role Picks — 1 click (or keys 1–5) logs enemy hero & updates counters'}
             </span>
           </div>
 

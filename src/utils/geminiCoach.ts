@@ -317,6 +317,7 @@ export async function generateDeepCoachBreakdown(params: {
   redSlots: DraftSlot[];
   blueBans: (string | null)[];
   redBans: (string | null)[];
+  globalBannedIds?: Set<string>;
   heroes: Hero[];
   analysis: DraftAnalysisResult;
   report: TacticalReportData;
@@ -1188,6 +1189,7 @@ export async function generateAiLiveDraftPrediction(params: {
   redSlots: DraftSlot[];
   blueBans: (string | null)[];
   redBans: (string | null)[];
+  globalBannedIds?: Set<string>;
   heroes: Hero[];
   bracket: RankBracket;
   analysis: DraftAnalysisResult;
@@ -1205,6 +1207,7 @@ export async function generateAiLiveDraftPrediction(params: {
     redSlots,
     blueBans,
     redBans,
+    globalBannedIds,
     heroes,
     bracket,
     analysis,
@@ -1215,7 +1218,7 @@ export async function generateAiLiveDraftPrediction(params: {
 
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
   const activeBanCount = banMode / 2;
-  const takenIds = new Set<string>();
+  const takenIds = new Set<string>(globalBannedIds ?? []);
   for (const s of blueSlots) if (s.heroId) takenIds.add(s.heroId);
   for (const s of redSlots) if (s.heroId) takenIds.add(s.heroId);
   for (const id of blueBans.slice(0, activeBanCount)) if (id) takenIds.add(id);
@@ -1990,7 +1993,13 @@ LOBBY & PRO TOURNAMENT TELEMETRY:
 - TARGET 5-COMP & COUNTER MATRIX: ${pf ? COMP5_PRETTY_LABEL[pf.activeTargetComp] : 'Auto'} | ${compCounterTableLine || 'Balanced'}
 - LIVE 698-GAME MPL OPEN PRIORITY BOARD: ${proTournamentSignal}
 - YOUR LOCKED PICKS (${userSide.toUpperCase()}): ${yourLockedHeroes.map((x) => `${x.lane}: ${x.hero.name} [${formatHeroMplBrief(x.hero, x.lane)}, ${getHeroCombatProfile(x.hero).comboRoles.slice(0, 2).join('/')}]`).join('; ') || 'None yet'}
-- YOUR BANS: ${yourBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}
+- YOUR BANS: ${yourBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}${
+    globalBannedIds && globalBannedIds.size > 0
+      ? `\n- SERIES GLOBAL-BANNED (FEARLESS LOCKED — DO NOT RECOMMEND): ${[...globalBannedIds]
+          .map((id) => heroMap.get(id)?.name ?? id)
+          .join(', ')}`
+      : ''
+  }
 - ENEMY LOCKED PICKS (AI-predicted lanes): ${enemyLockedHeroes.map((x) => `${x.hero.name} (AI:${x.lane}, ${getHeroCombatProfile(x.hero).ccType}, ${getHeroCombatProfile(x.hero).comboRoles.slice(0, 2).join('/')})`).join('; ') || 'None yet'}
 - ENEMY UNFILLED OPEN LANES (for Phase-2 Pinch): ${enemyOpenLanesToPinch.join(', ') || 'All 5 filled'}
 - ENEMY BANS: ${enemyBans.map((id) => heroMap.get(id)?.name ?? id).join(', ') || 'None'}

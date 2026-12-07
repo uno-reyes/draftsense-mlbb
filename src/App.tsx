@@ -1389,6 +1389,22 @@ export function App() {
         e.key <= '5'
       ) {
         const idx = Number(e.key) - 1;
+        // Match the exact Top-5 cards displayed in HeroPool (AI-fused order first when fresh!)
+        const freshAiMatch =
+          aiDraftPrediction &&
+          !aiDraftStale &&
+          aiDraftPrediction.turnType === activeTarget.type
+            ? aiDraftPrediction.topActionRecommendations[idx]
+            : null;
+        if (freshAiMatch?.heroId && !pickedHeroIds.has(freshAiMatch.heroId) && !bannedHeroIds.has(freshAiMatch.heroId)) {
+          e.preventDefault();
+          const laneOverride =
+            freshAiMatch.lane !== 'BAN' && activeTarget.type === 'pick'
+              ? freshAiMatch.lane
+              : undefined;
+          handleSelectHero(freshAiMatch.heroId, laneOverride);
+          return;
+        }
         const heroId =
           activeTarget.type === 'ban'
             ? smartBanResult.bans[idx]?.hero.id
@@ -1410,6 +1426,10 @@ export function App() {
     appMode,
     arenaSubTab,
     activeTarget,
+    aiDraftPrediction,
+    aiDraftStale,
+    pickedHeroIds,
+    bannedHeroIds,
     smartBanResult.bans,
     recommendations,
   ]);
@@ -1506,6 +1526,7 @@ export function App() {
         redSlots,
         blueBans,
         redBans,
+        globalBannedIds: globalBannedHeroIds,
         heroes,
         bracket,
         analysis,
@@ -1546,6 +1567,7 @@ export function App() {
         redSlots.map((s) => s.heroId ?? '').join(','),
         blueBans.slice(0, activeBanCountPerSide).join(','),
         redBans.slice(0, activeBanCountPerSide).join(','),
+        [...globalBannedHeroIds].sort().join(','),
       ].join('|'),
     [
       mySide,
@@ -1559,6 +1581,7 @@ export function App() {
       blueBans,
       redBans,
       activeBanCountPerSide,
+      globalBannedHeroIds,
     ]
   );
 

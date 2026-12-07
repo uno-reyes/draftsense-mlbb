@@ -95,10 +95,13 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
     ? `${activeTarget.type}-${activeTarget.side}-${activeTarget.index}`
     : 'done';
 
-  // Auto-reset shot clock cleanly on each new turn or board reset
+  // Auto-reset shot clock cleanly on each new turn or board reset; pause automatically when draft completes
   useEffect(() => {
     setClockSeconds(effectiveDuration);
-  }, [activeTurnKey, completedSteps, effectiveDuration]);
+    if (!activeTarget) {
+      setClockRunning(false);
+    }
+  }, [activeTurnKey, completedSteps, effectiveDuration, activeTarget]);
 
   useEffect(() => {
     if (!clockRunning || !activeTarget) return;

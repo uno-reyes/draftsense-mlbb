@@ -1130,7 +1130,7 @@ export function predictTeamLaning(
       assignedLane: entry.slot.lane,
       predictedLane: best.lane,
       confidence: best.pct,
-      altLane: second && second.pct >= 10 ? second.lane : null,
+      altLane: second && second.pct >= 6 ? second.lane : null,
       altConfidence: second ? second.pct : 0,
       isAmbiguousFlex,
       allLaneProbs,

@@ -1169,7 +1169,7 @@ export function forecastEnemyPositions(
   for (const item of sorted) {
     const primary = item.probs.find((p) => !claimed.has(p.lane)) ?? item.probs[0];
     claimed.add(primary.lane);
-    const alt = item.probs.find((p) => p.lane !== primary.lane && p.pct >= 12) ?? null;
+    const alt = item.probs.find((p) => p.lane !== primary.lane && p.pct >= 8) ?? null;
     resolved.set(item.hero.id, {
       heroId: item.hero.id,
       heroName: item.hero.name,
