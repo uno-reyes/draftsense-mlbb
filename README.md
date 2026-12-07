@@ -1,24 +1,45 @@
 # DraftSense MLBB
 
-An interactive, dark-mode esports **Mobile Legends: Bang Bang (MLBB)** Meta Draft Simulator, Deterministic Predictive Win-Rate Calculator, and Tactical Coach.
+**Live App:** [draftsense-mlbb.vercel.app](https://draftsense-mlbb.vercel.app)
 
-## Features
+An esports-grade, dark-mode **Mobile Legends: Bang Bang (MLBB · Patch 2.2.23)** Meta Draft Simulator, Deterministic Predictive Win-Rate Engine, Solo-Q Live Ranked Copilot, Reactive Build/Emblem Optimizer, and AI Tactical Coach — backed by live **Moonton GMS Glory+** data and **698-game MPL ID/PH/MY/KH Pro Tournament telemetry**.
 
-- **Esports Broadcast HUD:** High-contrast dark aesthetic (`#0A0E17` / `#121826`) with Electric Cyan (`#00E5FF`) Allied Team, Crimson (`#FF2A5F`) Enemy Team, Gold (`#F5B700`) Meta/SS badges, and Emerald (`#10B981`) win-rate deltas. Zero broken images via crisp geometric hero crests, SVG lane icons, and automatic image error fallback.
-- **Interactive Ban & Pick Arena:** Supports **6-Ban** and **10-Ban** standard Ranked/MPL draft sequences, free slot editing, 5 lane-assignable slots (`EXP`, `Jungle`, `Mid`, `Gold`, `Roam`) with automatic lane swapping, and a one-click **Quick Test / Auto-Fill Meta** button cycling 4 realistic Mythical Glory & Pro scenarios.
-- **Rank Bracket Toggle:** Dynamically switches hero Win Rate, Pick Rate, Ban Rate, Tier (`SS`, `S`, `A`, `B`, `Trap`), and Trap Pick alerts (`<46% WR`) across **Mythical Glory+**, **Legend / Mythic**, and **Pro / Tournament Meta**.
-- **Deterministic Predictive Win-Rate Engine (`src/utils/draftCalculator.ts`):**
-  - **40% Base Meta Strength** (bracket win rate, tier score, draft presence, lane fit)
-  - **30% Counter-Matchup Matrix** (explicit direct counters + systemic anti-dash, cleanse, anti-heal, anti-projectile, tank-shred, and backline-dive rules)
-  - **30% Team Composition & Synergy** across 5 pillars scored 0–100 (*Frontline/Sustain*, *Hard CC*, *Burst vs Sustained DPS*, *Physical/Magic Damage Split*, *Early Tempo vs Late Scaling*)
-- **Smart Pick & Counter Suggestions:** Highlights the **Top 5 Recommended Picks** whenever an empty lane slot is selected, alongside live composition warnings (*Missing Frontline Tank*, *No Reliable Hard CC*, *4+ Single-Damage-Type*, *Trap Pick Alerts*).
-- **"Why They Are Winning" Tactical Coach (`src/utils/tacticalEngine.ts` & `src/utils/geminiCoach.ts`):**
-  - Automatic Lineup Archetype Detection for both teams
-  - Power Spike Timeline (**Early 0–6m**, **Mid 6–12m**, **Late 12+m**)
-  - 3 Actionable Winning Tactics (Win Condition, Key Threat & Target Priority + Counter Items, Execution/Counterplay)
-  - Optional **Deep AI Coach Breakdown** via `@google/genai` (configure via `.env` or in-app AI Coach settings modal) with a rich built-in rule-based tactical fallback.
-- **Complete 133-Hero MLBB Roster (`public/data/meta_heroes.json`):** Includes every official Mobile Legends: Bang Bang hero through Season 41 (#1 Miya → #133 Hirara, including Lukas, Kalea, Zetian, Obsidia, Sora, Marcel, and Hirara), with automated daily updates via `scripts/update_meta.py` + `.github/workflows/update_meta.yml`.
-- **Solo-Q Live Ranked Assistant (`Solo-Q Assistant` mode):** Pick your side (`Blue First Pick` or `Red Last Pick`), exact pick slot (`S1` 1st through `S5` 5th), and role (`EXP`, `Jungle`, `Mid`, `Gold`, `Roam`, or `Flex`), enter teammate & enemy picks/bans as they occur, and get **pick-order-aware** recommendations (Blind-Pick Safety + Flex value on early picks, Hard Counters + Comp Fixers on late/last picks, plus role-tailored ban suggestions and a one-click **Simulate Lobby Up To My Turn** button).
+---
+
+## Key Features
+
+### 1. 5v5 Draft Arena & On-Site Tournament Speed Draft
+- **Exact Patch 2.2.23 Lobby Sequences:** Supports **Tournament Lobby** (2-Phase 10-Ban with Red-first Phase-2 bans/picks) and **Custom Lobby** (6-Ban / 10-Ban upfront bans + 1-2-2-2-2-1 Snake Picks).
+- **On-Site Stage Shot Clock & Hotkeys:** Auto-resetting **30s Ban / 45s Pick** (`30B/45P`, `30s`, `45s`, `60s`) turn clock, **Quick Draft Omnibox** synced to the exact turn order, **`1–5` hotkeys** to instant-lock Top-5 picks/bans, and **`Ctrl+Z` Undo**.
+- **Optional BO3 / BO5 Series Tracker & Optional Global Ban (Fearless Draft):** Switch between `Single`, `BO3`, and `BO5`, optionally toggle **Global Ban (Fearless)** to automatically lock out heroes played in earlier games of the series, log game winners to track live prediction accuracy, and **Copy Discord Draft Cards** in 1 click.
+
+### 2. Enemy Ban-Tell Foresight & Phase-Partnered AI Drafter
+- **Enemy Ban-Tell Inference (`src/utils/predictionEngine.ts`):** Decodes what the enemy’s bans telegraph they plan to pick or protect (e.g., banning *Diggie* → AoE Setters *Atlas/Tigreal/Minotaur/Kalea*; banning *Khufra/Phoveus* → Dash Carries *Fanny/Ling/Joy/Harith*; banning *Baxia/Luo Yi* → UBE Sustain *Angela/Floryn/Estes/Masha/Fredrinn*), surfacing **`Deny Ban-Tell`** bans and **1-click Steal** targets.
+- **Auto-Refreshing AI Live Draft Partner (`src/utils/geminiCoach.ts`):** Switches context automatically for **Your Ban**, **Your Pick**, **Enemy Ban/Pick Watch**, and **5v5 Matchup Review**, backed by 1-step mathematical Win-Delta lookahead, 698-game MPL priority, and all 5 combat scenarios.
+- **Auto-Switch to Best Lane:** Automatically snaps your active pick slot to the highest-value lane (respecting manual lane overrides).
+
+### 3. Deterministic Win-Rate, Counter & Combat Engine
+- **4-Pillar Calibrated Win Probability (`src/utils/draftCalculator.ts`):**
+  - **34% Meta Strength** (Empirical Bayes shrunk WR + 698-game MPL contest authority + lane compatibility %)
+  - **28% Counter & Kit Matrix** (Live Moonton GMS empirical WR deltas + exact antisymmetric pairwise kit rules across all 8,778 matchups)
+  - **24% Team Composition Pillars** (Frontline/Sustain, Hard CC, Burst/DPS Balance, Physical/Magic Split, Tempo, Objective, Wave Clear, Mobility + 5-Comp Matrix *Poke / Engage / Split / Catch / Protect*)
+  - **14% Range, Speed & Skill Combos (`src/utils/combatMechanics.ts`):** Detects Patch 2.2.23 combos including **AoE Wombo-Combo**, **UBE Unkillable Sustain Core**, **Global Vision & Pick-Off Web**, **Unpurifiable Suppress Delete** (*Franco / Barats* only — *Revamped Kaja* updated to AoE lasso), **Artillery Siege**, and **Backline Dive**.
+- **0:00–18:00 Match Power Curve:** Live minute-by-minute win trajectory using Moonton GMS time-bucket win rates (`6m / 10m / 14m / 18m`).
+
+### 4. Solo-Q Live Ranked Copilot
+- Configure your side (**Blue First Pick** / **Red Last Pick**), exact pick slot (**S1–S5**), and lane (**EXP / Jungle / Mid / Gold / Roam / Flex**).
+- **120-Permutation AI Auto-Lane Predictor** for both teammates and enemies (while keeping your chosen lane locked and manually adjustable at any time).
+- Optional **Auto-Refresh AI Solo-Q Coach** + 1-click **"My Build & Emblem →"** handoff once your pick locks.
+
+### 5. Reactive Builds, Emblems & Battle Spells Studio
+- **Dynamic Flex Archetypes (`Full Tank` / `Semi-Tank` / `Full Damage`):** Automatically adapts builds for *Revamped Masha* and 35+ flex heroes based on lane, teammate frontline, and enemy threats, with a 1-click `Auto | Tank | Semi | Dmg` switcher.
+- **Patch 2.2.23 Items & Talents:** Includes *Chastise Pauldron*, reworked Hybrid-DEF *Dominance Ice*, *War Cry*, *Temporal Reign*, early minute 2:00–4:30 component rushes, and 1-click **AI Optimize My Team** powered by full hero skill scaling & 10-hero matchup dossiers.
+
+### 6. Complete 133-Hero Roster & Daily Meta Sync
+- Covers all **133 MLBB heroes** through Season 42 / Patch 2.2.23 (including *Hirara, Marcel, Obsidia, Sora, Zetian, Kalea, Lukas, Suyou, Zhuxin*, and Patch 2.1.x–2.2.23 revamps for *Kaja, Masha, Grock, Rafaela, Eudora, Aulus, Popol & Kupa, Freya, Alice*).
+- Automated daily meta updates via `scripts/update_meta.py` and `.github/workflows/update_meta.yml`.
+
+---
 
 ## Quick Start
 
@@ -35,7 +56,7 @@ npm run build
 
 ## Optional Gemini AI Coach Setup
 
-Copy `.env.example` to `.env` and set your Gemini API key (or configure it directly in the app's **AI Coach** settings button):
+Copy `.env.example` to `.env` and set your Gemini API key (or configure it directly in the in-app **AI Coach** settings modal):
 
 ```env
 VITE_GEMINI_API_KEY=your_api_key_here

@@ -1,0 +1,300 @@
+import React, { useState } from 'react';
+import {
+  ArrowRight,
+  Ban,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Layers,
+  RotateCcw,
+  Trophy,
+} from 'lucide-react';
+import type { DraftAnalysisResult, DraftSlot, Hero, TeamSide } from '../types/draft';
+
+export type SeriesFormat = 'single' | 'bo3' | 'bo5';
+
+export interface SeriesGameRecord {
+  gameNumber: number;
+  winner: TeamSide;
+  predictedWinner: TeamSide | 'even';
+  blueWinProb: number;
+  blueHeroIds: string[];
+  redHeroIds: string[];
+}
+
+interface SeriesTrackerBarProps {
+  seriesFormat: SeriesFormat;
+  onChangeSeriesFormat: (fmt: SeriesFormat) => void;
+  globalBanEnabled: boolean;
+  onToggleGlobalBan: () => void;
+  seriesGames: SeriesGameRecord[];
+  globalBannedHeroIds: Set<string>;
+  heroMap: Map<string, Hero>;
+  blueSlots: DraftSlot[];
+  redSlots: DraftSlot[];
+  blueBans: (string | null)[];
+  redBans: (string | null)[];
+  analysis: DraftAnalysisResult;
+  isDraftComplete: boolean;
+  onLogGameResult: (winner: TeamSide) => void;
+  onResetSeries: () => void;
+  onJumpToBuilds: () => void;
+}
+
+export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
+  seriesFormat,
+  onChangeSeriesFormat,
+  globalBanEnabled,
+  onToggleGlobalBan,
+  seriesGames,
+  globalBannedHeroIds,
+  heroMap,
+  blueSlots,
+  redSlots,
+  blueBans,
+  redBans,
+  analysis,
+  isDraftComplete,
+  onLogGameResult,
+  onResetSeries,
+  onJumpToBuilds,
+}) => {
+  const [copiedCard, setCopiedCard] = useState(false);
+  const [showGlobalPool, setShowGlobalPool] = useState(false);
+
+  const blueWins = seriesGames.filter((g) => g.winner === 'blue').length;
+  const redWins = seriesGames.filter((g) => g.winner === 'red').length;
+  const currentGameNum = seriesGames.length + 1;
+  const maxGames = seriesFormat === 'bo5' ? 5 : seriesFormat === 'bo3' ? 3 : 1;
+  const winsNeeded = Math.ceil(maxGames / 2);
+  const seriesDecided =
+    seriesFormat !== 'single' && (blueWins >= winsNeeded || redWins >= winsNeeded);
+
+  const scoredGames = seriesGames.filter((g) => g.predictedWinner !== 'even');
+  const accurateGames = scoredGames.filter((g) => g.predictedWinner === g.winner).length;
+
+  const hasAnyPicks = analysis.blueHeroCount + analysis.redHeroCount > 0;
+
+  const handleCopyDraftCard = async () => {
+    const fmtLine = (slots: DraftSlot[]) =>
+      slots
+        .map((s) => `${s.lane}: ${s.heroId ? heroMap.get(s.heroId)?.name ?? s.heroId : '—'}`)
+        .join(' | ');
+    const fmtBans = (bans: (string | null)[]) =>
+      bans
+        .filter((x): x is string => Boolean(x))
+        .map((id) => heroMap.get(id)?.name ?? id)
+        .join(', ') || 'None';
+
+    const header =
+      seriesFormat !== 'single'
+        ? `**DraftSense MLBB · ${seriesFormat.toUpperCase()} Game ${currentGameNum} (Blue ${blueWins}–${redWins} Red${globalBanEnabled ? ' · Global Ban ON' : ''})**`
+        : `**DraftSense MLBB · 5v5 Draft Card**`;
+
+    const lines = [
+      header,
+      `Predicted Win Rate: **Blue ${analysis.blueWinProb.toFixed(1)}%** vs **Red ${analysis.redWinProb.toFixed(1)}%**`,
+      `Blue Picks: ${fmtLine(blueSlots)}`,
+      `Blue Bans: ${fmtBans(blueBans)}`,
+      `Red Picks: ${fmtLine(redSlots)}`,
+      `Red Bans: ${fmtBans(redBans)}`,
+      ...(analysis.proFramework
+        ? [
+            `Comps: Blue (${analysis.proFramework.blue.comp5Label}) vs Red (${analysis.proFramework.red.comp5Label})`,
+          ]
+        : []),
+    ];
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedCard(true);
+      window.setTimeout(() => setCopiedCard(false), 1800);
+    } catch {
+      // ignore clipboard denial
+    }
+  };
+
+  const globalBannedNames = [...globalBannedHeroIds]
+    .map((id) => heroMap.get(id)?.name ?? id)
+    .sort();
+
+  return (
+    <div className="hud-panel rounded-xl px-3.5 py-2.5 border border-slate-700/75 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Left: Series Mode + Optional Global Ban (Fearless Draft) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
+            role="group"
+            aria-label="Series Format"
+          >
+            {(
+              [
+                { id: 'single', label: 'Single' },
+                { id: 'bo3', label: 'BO3' },
+                { id: 'bo5', label: 'BO5' },
+              ] as { id: SeriesFormat; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChangeSeriesFormat(opt.id)}
+                className={`px-2 py-1 rounded text-[10.5px] font-mono-num font-bold transition-colors cursor-pointer ${
+                  seriesFormat === opt.id
+                    ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {seriesFormat !== 'single' && (
+            <>
+              <button
+                type="button"
+                onClick={onToggleGlobalBan}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer ${
+                  globalBanEnabled
+                    ? 'bg-[#FF2A5F]/20 text-rose-200 border-[#FF2A5F]/60 shadow-[0_0_10px_rgba(255,42,95,0.18)]'
+                    : 'bg-[#0A0E17] text-slate-400 border-slate-700 hover:text-slate-200'
+                }`}
+                title="Optional Fearless / Global Ban: heroes picked in earlier games of this BO3/BO5 series are automatically locked out in subsequent games."
+              >
+                <Ban className="w-3 h-3" />
+                <span>Global Ban: {globalBanEnabled ? 'ON' : 'OFF'}</span>
+              </button>
+
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0A101E] border border-slate-700/80 text-[10.5px] font-mono-num font-bold">
+                <Trophy className="w-3 h-3 text-[#F5B700]" />
+                <span className="text-[#00E5FF]">Blue {blueWins}</span>
+                <span className="text-slate-500">–</span>
+                <span className="text-[#FF2A5F]">{redWins} Red</span>
+                <span className="text-slate-400">
+                  · {seriesDecided ? 'Series Done' : `Game ${currentGameNum}/${maxGames}`}
+                </span>
+              </span>
+
+              {globalBanEnabled && globalBannedHeroIds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowGlobalPool((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 text-[10px] font-mono-num font-bold text-rose-200 hover:bg-[#FF2A5F]/20 cursor-pointer"
+                >
+                  <span>{globalBannedHeroIds.size} Fearless Locked</span>
+                  {showGlobalPool ? (
+                    <ChevronUp className="w-3 h-3" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" />
+                  )}
+                </button>
+              )}
+
+              {scoredGames.length > 0 && (
+                <span className="text-[10px] font-mono-num text-emerald-300 bg-emerald-500/12 border border-emerald-500/35 px-2 py-1 rounded-lg font-bold">
+                  AI Accuracy: {accurateGames}/{scoredGames.length}
+                </span>
+              )}
+
+              {seriesGames.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onResetSeries}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-[#0A0E17] border border-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                  title="Reset BO3/BO5 series score and Global Ban pool"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset Series
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Right: Log Result (Win/Loss) + Copy Discord Draft Card + Jump to Builds & Emblems */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {seriesFormat !== 'single' && hasAnyPicks && !seriesDecided && (
+            <div className="inline-flex items-center gap-1 bg-[#0A0E17] border border-slate-700/80 rounded-lg p-0.5">
+              <span className="text-[9.5px] font-bold uppercase text-slate-400 px-1.5">
+                Log G{currentGameNum}:
+              </span>
+              <button
+                type="button"
+                onClick={() => onLogGameResult('blue')}
+                className="px-2 py-1 rounded text-[10px] font-bold bg-[#00E5FF]/18 text-[#00E5FF] hover:bg-[#00E5FF]/30 transition-colors cursor-pointer"
+                title="Log Blue Side win & advance to next game in series"
+              >
+                Blue Won →
+              </button>
+              <button
+                type="button"
+                onClick={() => onLogGameResult('red')}
+                className="px-2 py-1 rounded text-[10px] font-bold bg-[#FF2A5F]/18 text-rose-200 hover:bg-[#FF2A5F]/30 transition-colors cursor-pointer"
+                title="Log Red Side win & advance to next game in series"
+              >
+                Red Won →
+              </button>
+            </div>
+          )}
+
+          {hasAnyPicks && (
+            <button
+              type="button"
+              onClick={handleCopyDraftCard}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#0D1320] border border-slate-700 text-slate-200 hover:border-[#00E5FF]/50 hover:text-white transition-colors cursor-pointer"
+              title="Copy formatted 5v5 Draft Summary Card for Discord or team scrim notes"
+            >
+              {copiedCard ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-emerald-300">Copied Card!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Copy Draft Card</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {hasAnyPicks && (
+            <button
+              type="button"
+              onClick={onJumpToBuilds}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition-all cursor-pointer ${
+                isDraftComplete
+                  ? 'bg-gradient-to-r from-[#F5B700] to-amber-400 text-[#0A0E17] border-[#F5B700] shadow-[0_0_14px_rgba(245,183,0,0.35)] hover:brightness-110'
+                  : 'bg-[#F5B700]/15 text-[#F5B700] border-[#F5B700]/45 hover:bg-[#F5B700]/25'
+              }`}
+              title="Jump straight to Builds, Emblems & Spells for this draft"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>{isDraftComplete ? 'Draft Locked → My Build & Emblem' : 'Builds & Emblems'}</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Expandable Global-Banned (Fearless) Hero Chips */}
+      {seriesFormat !== 'single' && globalBanEnabled && showGlobalPool && globalBannedNames.length > 0 && (
+        <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[10px]">
+          <span className="font-mono-num font-bold uppercase text-rose-300">
+            Global-Banned Pool (Played Earlier in Series):
+          </span>
+          {globalBannedNames.map((name) => (
+            <span
+              key={`gb-${name}`}
+              className="px-2 py-0.5 rounded bg-[#FF2A5F]/12 border border-[#FF2A5F]/35 text-rose-200 font-semibold"
+            >
+              {name}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

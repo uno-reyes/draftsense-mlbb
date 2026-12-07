@@ -50,7 +50,8 @@ interface DraftPhaseBannerProps {
   onSelectStep: (target: ActiveTarget) => void;
 }
 
-const CLOCK_PRESETS = [30, 45, 60] as const;
+type ClockPreset = 'auto' | 30 | 45 | 60;
+const CLOCK_PRESETS: readonly ClockPreset[] = ['auto', 30, 45, 60];
 
 export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
   activeTarget,
@@ -79,9 +80,15 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
   lastActionNotice = null,
   onSelectStep,
 }) => {
-  // Built-in On-Site Stage Shot Clock (auto-resets every time the active draft turn advances!)
-  const [clockDuration, setClockDuration] = useState<number>(30);
-  const [clockSeconds, setClockSeconds] = useState<number>(30);
+  // Built-in On-Site Stage Shot Clock ('auto' = 30s Ban / 45s Pick, auto-resets every time the draft turn advances!)
+  const [clockPreset, setClockPreset] = useState<ClockPreset>('auto');
+  const effectiveDuration =
+    clockPreset === 'auto'
+      ? activeTarget?.type === 'ban'
+        ? 30
+        : 45
+      : clockPreset;
+  const [clockSeconds, setClockSeconds] = useState<number>(effectiveDuration);
   const [clockRunning, setClockRunning] = useState<boolean>(false);
 
   const activeTurnKey = activeTarget
@@ -90,8 +97,8 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
 
   // Auto-reset shot clock cleanly on each new turn or board reset
   useEffect(() => {
-    setClockSeconds(clockDuration);
-  }, [activeTurnKey, completedSteps, clockDuration]);
+    setClockSeconds(effectiveDuration);
+  }, [activeTurnKey, completedSteps, effectiveDuration]);
 
   useEffect(() => {
     if (!clockRunning || !activeTarget) return;
@@ -283,7 +290,7 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setClockSeconds(clockDuration)}
+              onClick={() => setClockSeconds(effectiveDuration)}
               className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
               title="Reset Shot Clock"
             >
@@ -292,15 +299,17 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
             <button
               type="button"
               onClick={() => {
-                const idx = CLOCK_PRESETS.indexOf(clockDuration as 30 | 45 | 60);
+                const idx = CLOCK_PRESETS.indexOf(clockPreset);
                 const next = CLOCK_PRESETS[(idx + 1) % CLOCK_PRESETS.length];
-                setClockDuration(next);
-                setClockSeconds(next);
+                setClockPreset(next);
+                setClockSeconds(
+                  next === 'auto' ? (activeTarget?.type === 'ban' ? 30 : 45) : next
+                );
               }}
               className="px-1.5 py-0.5 rounded bg-slate-800/90 text-[9.5px] font-mono-num font-bold text-slate-300 hover:text-white cursor-pointer"
-              title="Cycle turn timer length (30s Custom / 45s MPL / 60s Scrim)"
+              title="Cycle turn timer mode: Auto (30s Ban / 45s Pick), 30s, 45s, 60s"
             >
-              {clockDuration}s
+              {clockPreset === 'auto' ? '30B/45P' : `${clockPreset}s`}
             </button>
           </div>
         </div>

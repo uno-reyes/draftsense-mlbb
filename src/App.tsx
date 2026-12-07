@@ -60,17 +60,30 @@ import { COMP5_SHORT } from './utils/proDraftFrameworks';
 import type { QuickInputAction } from './utils/quickHeroParser';
 import { Header } from './components/Header';
 import { DraftPhaseBanner } from './components/DraftPhaseBanner';
+import {
+  SeriesTrackerBar,
+  type SeriesFormat,
+  type SeriesGameRecord,
+} from './components/SeriesTrackerBar';
 import { QuickDraftOmnibox } from './components/QuickDraftOmnibox';
 import { TeamColumn } from './components/TeamColumn';
 import { CenterAnalytics } from './components/CenterAnalytics';
 import { TacticalReport } from './components/TacticalReport';
-import { ProDraftWarRoom } from './components/ProDraftWarRoom';
 import { HeroPool } from './components/HeroPool';
-import { SoloQueueAssistant } from './components/SoloQueueAssistant';
 import { AISettingsModal } from './components/AISettingsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { TeamRosterModal } from './components/TeamRosterModal';
 
+const ProDraftWarRoom = lazy(() =>
+  import('./components/ProDraftWarRoom').then((m) => ({
+    default: m.ProDraftWarRoom,
+  }))
+);
+const SoloQueueAssistant = lazy(() =>
+  import('./components/SoloQueueAssistant').then((m) => ({
+    default: m.SoloQueueAssistant,
+  }))
+);
 const BuildsAndLaningHub = lazy(() =>
   import('./components/BuildsAndLaningHub').then((m) => ({
     default: m.BuildsAndLaningHub,
@@ -234,6 +247,12 @@ export function App() {
   const [autoSwitchLane, setAutoSwitchLane] = useState(true);
   const [manualLaneOverrideTurnKey, setManualLaneOverrideTurnKey] = useState<string | null>(null);
   const [lastActionNotice, setLastActionNotice] = useState<string | null>(null);
+  const [seriesFormat, setSeriesFormat] = useState<SeriesFormat>('single');
+  const [globalBanEnabled, setGlobalBanEnabled] = useState<boolean>(false);
+  const [seriesGames, setSeriesGames] = useState<SeriesGameRecord[]>([]);
+  const [buildsInitialFilter, setBuildsInitialFilter] = useState<'all' | 'user' | undefined>(
+    undefined
+  );
   const aiRequestIdRef = useRef(0);
   const [sharedSimState, setSharedSimState] =
     useState<InitialStrategySimState | null>(null);
@@ -409,12 +428,22 @@ export function App() {
     return set;
   }, [blueSlots, redSlots]);
 
-  const bannedHeroIds = useMemo(() => {
+  const globalBannedHeroIds = useMemo(() => {
     const set = new Set<string>();
+    if (seriesFormat === 'single' || !globalBanEnabled) return set;
+    for (const g of seriesGames) {
+      for (const id of g.blueHeroIds) set.add(id);
+      for (const id of g.redHeroIds) set.add(id);
+    }
+    return set;
+  }, [seriesFormat, globalBanEnabled, seriesGames]);
+
+  const bannedHeroIds = useMemo(() => {
+    const set = new Set<string>(globalBannedHeroIds);
     for (const id of blueBans.slice(0, activeBanCountPerSide)) if (id) set.add(id);
     for (const id of redBans.slice(0, activeBanCountPerSide)) if (id) set.add(id);
     return set;
-  }, [blueBans, redBans, activeBanCountPerSide]);
+  }, [blueBans, redBans, activeBanCountPerSide, globalBannedHeroIds]);
 
   // Deterministic Predictive Win-Rate Engine + MPL Tournament Pro Draft War Room
   const analysis = useMemo(
@@ -1301,6 +1330,90 @@ export function App() {
     invalidateDeepCoach();
   };
 
+  const handleJumpToMyBuild = () => {
+    const ownSlots = mySide === 'blue' ? blueSlots : redSlots;
+    const hasOwnHero = Boolean(ownSlots[myPickOrder - 1]?.heroId);
+    setBuildsInitialFilter(hasOwnHero ? 'user' : 'all');
+    setAppMode('builds');
+  };
+
+  const handleLogSeriesGame = (winner: TeamSide) => {
+    const blueHeroIds = blueSlots.map((s) => s.heroId).filter((x): x is string => Boolean(x));
+    const redHeroIds = redSlots.map((s) => s.heroId).filter((x): x is string => Boolean(x));
+    const record: SeriesGameRecord = {
+      gameNumber: seriesGames.length + 1,
+      winner,
+      predictedWinner: analysis.favoredSide,
+      blueWinProb: analysis.blueWinProb,
+      blueHeroIds,
+      redHeroIds,
+    };
+    setSeriesGames((prev) => [...prev, record]);
+    handleReset();
+    setLastActionNotice(
+      `✓ Logged Game ${record.gameNumber} (${winner.toUpperCase()} won) — Ready for Game ${record.gameNumber + 1}${
+        globalBanEnabled ? ` (${blueHeroIds.length + redHeroIds.length} heroes added to Global Ban)` : ''
+      }!`
+    );
+  };
+
+  const handleResetSeries = () => {
+    setSeriesGames([]);
+    handleReset();
+  };
+
+  // Global On-Site Keyboard Hotkeys: Ctrl+Z Undo & 1–5 Quick-Lock Top-5 Pick/Ban!
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (profileModalOpen || aiModalOpen || teamRosterModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        if (draftHistory.length > 0) {
+          e.preventDefault();
+          handleUndoDraft();
+        }
+        return;
+      }
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        appMode === 'arena' &&
+        arenaSubTab === 'draft' &&
+        activeTarget &&
+        e.key >= '1' &&
+        e.key <= '5'
+      ) {
+        const idx = Number(e.key) - 1;
+        const heroId =
+          activeTarget.type === 'ban'
+            ? smartBanResult.bans[idx]?.hero.id
+            : recommendations[idx]?.hero.id;
+        if (heroId) {
+          e.preventDefault();
+          handleSelectHero(heroId);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    profileModalOpen,
+    aiModalOpen,
+    teamRosterModalOpen,
+    draftHistory.length,
+    appMode,
+    arenaSubTab,
+    activeTarget,
+    smartBanResult.bans,
+    recommendations,
+  ]);
+
   const handleSwapSides = () => {
     if (appMode === 'soloq') {
       const nextSide: TeamSide = mySide === 'blue' ? 'red' : 'blue';
@@ -1712,6 +1825,7 @@ export function App() {
                 .filter((x): x is string => Boolean(x))}
               userSide={mySide}
               userSlotIndex={myPickOrder - 1}
+              initialBuildFilter={buildsInitialFilter}
               onQuickFill={handleQuickFill}
               onApplyPredictedLanes={handleApplyPredictedLanes}
               onChangeSlotLane={handleChangeSlotLane}
@@ -1790,47 +1904,57 @@ export function App() {
             </div>
 
             {soloSubTab === 'lobby' ? (
-              <SoloQueueAssistant
-                heroes={heroes}
-                heroMap={heroMap}
-                bracket={bracket}
-                banMode={banMode}
-                onBanModeChange={handleBanModeChange}
-                blueSlots={blueSlots}
-                redSlots={redSlots}
-                blueBans={blueBans}
-                redBans={redBans}
-                analysis={analysis}
-                mySide={mySide}
-                myPickOrder={myPickOrder}
-                myLane={myLane}
-                soloTarget={soloTarget}
-                playerProfile={playerProfile}
-                onChangeMySide={(side) =>
-                  handleChangeSoloConfig(side, myPickOrder, myLane)
+              <Suspense
+                fallback={
+                  <div className="hud-panel rounded-xl p-10 flex items-center justify-center gap-2 text-sm text-slate-300">
+                    <Loader2 className="w-5 h-5 text-[#F5B700] animate-spin" />
+                    Loading Solo-Q Ranked Copilot...
+                  </div>
                 }
-                onChangeMyPickOrder={(order) =>
-                  handleChangeSoloConfig(mySide, order, myLane)
-                }
-                onChangeMyLane={(lane) =>
-                  handleChangeSoloConfig(mySide, myPickOrder, lane)
-                }
-                onQuickSetRedLastPick={() =>
-                  handleChangeSoloConfig('red', 5, myLane)
-                }
-                onSelectSoloTarget={setSoloTarget}
-                onAssignHeroToTarget={handleSoloAssignHero}
-                onClearPick={handleClearPick}
-                onClearBan={handleClearBan}
-                onChangeSlotLane={handleChangeSlotLane}
-                onAutoSolveAllyLanes={handleAutoSolveAllyLanes}
-                onAutoSolveEnemyLanes={handleAutoSolveEnemyLanes}
-                onQuickCommit={handleQuickCommit}
-                canUndo={draftHistory.length > 0}
-                onUndo={handleUndoDraft}
-                onSimulateLobby={handleSimulateSoloLobby}
-                onResetLobby={handleReset}
-              />
+              >
+                <SoloQueueAssistant
+                  heroes={heroes}
+                  heroMap={heroMap}
+                  bracket={bracket}
+                  banMode={banMode}
+                  onBanModeChange={handleBanModeChange}
+                  blueSlots={blueSlots}
+                  redSlots={redSlots}
+                  blueBans={blueBans}
+                  redBans={redBans}
+                  analysis={analysis}
+                  mySide={mySide}
+                  myPickOrder={myPickOrder}
+                  myLane={myLane}
+                  soloTarget={soloTarget}
+                  playerProfile={playerProfile}
+                  onChangeMySide={(side) =>
+                    handleChangeSoloConfig(side, myPickOrder, myLane)
+                  }
+                  onChangeMyPickOrder={(order) =>
+                    handleChangeSoloConfig(mySide, order, myLane)
+                  }
+                  onChangeMyLane={(lane) =>
+                    handleChangeSoloConfig(mySide, myPickOrder, lane)
+                  }
+                  onQuickSetRedLastPick={() =>
+                    handleChangeSoloConfig('red', 5, myLane)
+                  }
+                  onSelectSoloTarget={setSoloTarget}
+                  onAssignHeroToTarget={handleSoloAssignHero}
+                  onClearPick={handleClearPick}
+                  onClearBan={handleClearBan}
+                  onChangeSlotLane={handleChangeSlotLane}
+                  onAutoSolveAllyLanes={handleAutoSolveAllyLanes}
+                  onAutoSolveEnemyLanes={handleAutoSolveEnemyLanes}
+                  onQuickCommit={handleQuickCommit}
+                  canUndo={draftHistory.length > 0}
+                  onUndo={handleUndoDraft}
+                  onSimulateLobby={handleSimulateSoloLobby}
+                  onResetLobby={handleReset}
+                  onJumpToMyBuild={handleJumpToMyBuild}
+                />
+              </Suspense>
             ) : (
               /* Full Tactical & Win-Rate Analytics synced with Solo-Q Lobby */
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -1900,6 +2024,26 @@ export function App() {
               onUndo={handleUndoDraft}
               lastActionNotice={lastActionNotice}
               onSelectStep={handleSelectSlot}
+            />
+
+            {/* Optional BO3 / BO5 Series Tracker + Optional Global Ban (Fearless Draft) + Draft Card & Build Handoff */}
+            <SeriesTrackerBar
+              seriesFormat={seriesFormat}
+              onChangeSeriesFormat={setSeriesFormat}
+              globalBanEnabled={globalBanEnabled}
+              onToggleGlobalBan={() => setGlobalBanEnabled((v) => !v)}
+              seriesGames={seriesGames}
+              globalBannedHeroIds={globalBannedHeroIds}
+              heroMap={heroMap}
+              blueSlots={blueSlots}
+              redSlots={redSlots}
+              blueBans={blueBans.slice(0, activeBanCountPerSide)}
+              redBans={redBans.slice(0, activeBanCountPerSide)}
+              analysis={analysis}
+              isDraftComplete={completedSteps >= draftSequence.length && !activeTarget}
+              onLogGameResult={handleLogSeriesGame}
+              onResetSeries={handleResetSeries}
+              onJumpToBuilds={handleJumpToMyBuild}
             />
 
             {/* 5v5 Arena Logical 3-Tab Workspace Switcher + Always-Visible Live Comp Decider Strip */}
@@ -2119,15 +2263,24 @@ export function App() {
             ) : arenaSubTab === 'comp_studio' ? (
               /* Dedicated Comp Decider, Enemy Comp Predictor & Hero Contribution Studio Tab */
               analysis.proFramework && (
-                <ProDraftWarRoom
-                  framework={analysis.proFramework}
-                  heroes={heroes}
-                  onChangeDesiredComp={setDesiredComp}
-                  onSelectRecommendedLane={(lane) => {
-                    handleChooseRecommendedLane(lane);
-                    setArenaSubTab('draft');
-                  }}
-                />
+                <Suspense
+                  fallback={
+                    <div className="hud-panel rounded-xl p-10 flex items-center justify-center gap-2 text-sm text-slate-300">
+                      <Loader2 className="w-5 h-5 text-violet-400 animate-spin" />
+                      Loading MPL Pro Comp Studio...
+                    </div>
+                  }
+                >
+                  <ProDraftWarRoom
+                    framework={analysis.proFramework}
+                    heroes={heroes}
+                    onChangeDesiredComp={setDesiredComp}
+                    onSelectRecommendedLane={(lane) => {
+                      handleChooseRecommendedLane(lane);
+                      setArenaSubTab('draft');
+                    }}
+                  />
+                </Suspense>
               )
             ) : (
               /* Dedicated AI Coach & Full Tactical Breakdown Tab (Zero clutter on Live Draft Board!) */

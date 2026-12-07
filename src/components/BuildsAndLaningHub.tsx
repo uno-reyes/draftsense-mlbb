@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -52,6 +52,7 @@ interface BuildsAndLaningHubProps {
   enemyBanIds?: string[];
   userSide: TeamSide;
   userSlotIndex: number | null;
+  initialBuildFilter?: BuildFilter;
   onQuickFill: () => void;
   onApplyPredictedLanes?: (
     side: TeamSide,
@@ -103,12 +104,20 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
   enemyBanIds = [],
   userSide,
   userSlotIndex,
+  initialBuildFilter,
   onQuickFill,
   onApplyPredictedLanes,
   onChangeSlotLane,
 }) => {
   const [subTab, setSubTab] = useState<BuildsSubTab>('builds');
-  const [buildFilter, setBuildFilter] = useState<BuildFilter>('all');
+  const [buildFilter, setBuildFilter] = useState<BuildFilter>(initialBuildFilter ?? 'all');
+
+  useEffect(() => {
+    if (initialBuildFilter) {
+      setBuildFilter(initialBuildFilter);
+      setSubTab('builds');
+    }
+  }, [initialBuildFilter]);
   const [scenarioFocus, setScenarioFocus] = useState<AiBuildScenarioFocus>('balanced');
   const [archetypeOverrides, setArchetypeOverrides] = useState<Record<string, BuildArchetypeOverride>>({});
   const [viabilityHeroKey, setViabilityHeroKey] = useState<string | null>(null);

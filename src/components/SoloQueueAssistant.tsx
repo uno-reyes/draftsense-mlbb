@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -85,6 +85,7 @@ interface SoloQueueAssistantProps {
   onUndo: () => void;
   onSimulateLobby: () => void;
   onResetLobby: () => void;
+  onJumpToMyBuild?: () => void;
 }
 
 const PICK_ORDERS: PickOrder[] = [1, 2, 3, 4, 5];
@@ -130,6 +131,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   onUndo,
   onSimulateLobby,
   onResetLobby,
+  onJumpToMyBuild,
 }) => {
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerLane, setPickerLane] = useState<Lane | 'ALL'>('ALL');
@@ -138,6 +140,8 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
     notice?: string;
   } | null>(null);
   const [aiPickLoading, setAiPickLoading] = useState(false);
+  const [autoAiSoloQ, setAutoAiSoloQ] = useState(false);
+  const aiSoloReqRef = useRef(0);
 
   const activeBanPerSide = banMode / 2;
   const enemySide: TeamSide = mySide === 'blue' ? 'red' : 'blue';
@@ -219,6 +223,58 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
     const preds = predictTeamLaning(allySlots, heroMap, enemySlots, bracket);
     return new Map(preds.map((p) => [p.heroId, p]));
   }, [allySlots, heroMap, enemySlots, bracket]);
+
+  const runAiSoloQCoach = async () => {
+    const reqId = ++aiSoloReqRef.current;
+    setAiPickLoading(true);
+    try {
+      const lockedAllies = allySlots
+        .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+        .filter((h): h is Hero => h !== null);
+      const lockedEnemies = enemySlots
+        .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+        .filter((h): h is Hero => h !== null);
+      const banNames = Array.from(bannedHeroIds).map(
+        (id) => heroMap.get(id)?.name ?? id
+      );
+      const res = await generateAiSoloQPickAdvice({
+        mySide,
+        myPickOrder,
+        myLane,
+        allyHeroes: lockedAllies,
+        enemyHeroes: lockedEnemies,
+        bannedNames: banNames,
+        topRecs: recommendations,
+        bracket,
+      });
+      if (reqId !== aiSoloReqRef.current) return;
+      setAiPickAdvice(res);
+    } finally {
+      if (reqId === aiSoloReqRef.current) {
+        setAiPickLoading(false);
+      }
+    }
+  };
+
+  const soloAiFingerprint = [
+    mySide,
+    myPickOrder,
+    myLane,
+    bracket,
+    blueSlots.map((s) => s.heroId ?? '').join(','),
+    redSlots.map((s) => s.heroId ?? '').join(','),
+    blueBans.slice(0, activeBanPerSide).join(','),
+    redBans.slice(0, activeBanPerSide).join(','),
+  ].join('|');
+
+  useEffect(() => {
+    if (!autoAiSoloQ || heroes.length === 0) return;
+    const timer = window.setTimeout(() => {
+      void runAiSoloQCoach();
+    }, 320);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAiSoloQ, soloAiFingerprint, heroes.length]);
 
   const unavailableHeroIds = useMemo(() => {
     const set = new Set<string>(bannedHeroIds);
@@ -896,34 +952,20 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
+                  onClick={() => setAutoAiSoloQ((v) => !v)}
+                  className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer ${
+                    autoAiSoloQ
+                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/55'
+                      : 'bg-[#0D1320] text-slate-400 border-slate-700 hover:text-white'
+                  }`}
+                  title="Automatically refresh Gemini Solo-Q Pick Coach whenever picks or bans update"
+                >
+                  Auto AI: {autoAiSoloQ ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
                   disabled={aiPickLoading}
-                  onClick={async () => {
-                    setAiPickLoading(true);
-                    try {
-                      const lockedAllies = allySlots
-                        .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
-                        .filter((h): h is Hero => h !== null);
-                      const lockedEnemies = enemySlots
-                        .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
-                        .filter((h): h is Hero => h !== null);
-                      const banNames = Array.from(bannedHeroIds).map(
-                        (id) => heroMap.get(id)?.name ?? id
-                      );
-                      const res = await generateAiSoloQPickAdvice({
-                        mySide,
-                        myPickOrder,
-                        myLane,
-                        allyHeroes: lockedAllies,
-                        enemyHeroes: lockedEnemies,
-                        bannedNames: banNames,
-                        topRecs: recommendations,
-                        bracket,
-                      });
-                      setAiPickAdvice(res);
-                    } finally {
-                      setAiPickLoading(false);
-                    }
-                  }}
+                  onClick={runAiSoloQCoach}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gradient-to-r from-violet-500/25 to-[#00E5FF]/20 text-cyan-100 border border-violet-400/55 hover:brightness-125 transition-all cursor-pointer disabled:opacity-50"
                   title="Optional live Gemini AI Solo-Q verdict covering best pick, Battle Spell, Emblem & enemy skills to respect"
                 >
@@ -944,6 +986,16 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Locked: {myCurrentHero.name}
                   </span>
+                )}
+                {myCurrentHero && onJumpToMyBuild && (
+                  <button
+                    type="button"
+                    onClick={onJumpToMyBuild}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#F5B700] to-amber-400 text-[#0A0E17] text-xs font-extrabold shadow-[0_0_12px_rgba(245,183,0,0.3)] hover:brightness-110 transition-all cursor-pointer"
+                    title="Jump straight to Builds, Emblems & Spells filtered to your locked hero"
+                  >
+                    <span>My Build &amp; Emblem →</span>
+                  </button>
                 )}
               </div>
             </div>
