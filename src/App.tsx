@@ -23,6 +23,7 @@ import type {
   PickOrder,
   PlayerProfile,
   RankBracket,
+  SeriesGameAdaptation,
   TeamSide,
   TournamentTeamRoster,
 } from './types/draft';
@@ -113,6 +114,11 @@ const PickCompareModal = lazy(() =>
 const DraftBroadcastCardModal = lazy(() =>
   import('./components/DraftBroadcastCardModal').then((m) => ({
     default: m.DraftBroadcastCardModal,
+  }))
+);
+const PostGameScoutModal = lazy(() =>
+  import('./components/PostGameScoutModal').then((m) => ({
+    default: m.PostGameScoutModal,
   }))
 );
 
@@ -277,6 +283,7 @@ export function App() {
   const [enemyScout, setEnemyScout] = useState<EnemyScoutProfile>(() => loadEnemyScout());
   const [enemyScoutModalOpen, setEnemyScoutModalOpen] = useState(false);
   const [broadcastCardOpen, setBroadcastCardOpen] = useState(false);
+  const [postGameModalOpen, setPostGameModalOpen] = useState(false);
   const [pickCompareState, setPickCompareState] = useState<{
     open: boolean;
     heroAId: string | null;
@@ -467,6 +474,24 @@ export function App() {
     return set;
   }, [seriesFormat, globalBanEnabled, seriesGames]);
 
+  const seriesAdaptations = useMemo(
+    () =>
+      seriesFormat === 'single'
+        ? []
+        : seriesGames
+            .map((g) => g.adaptation)
+            .filter((a): a is SeriesGameAdaptation => Boolean(a)),
+    [seriesFormat, seriesGames]
+  );
+
+  const seriesRespectBanIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const ad of seriesAdaptations.slice(-2)) {
+      for (const id of ad.mustBanNextGameHeroIds) set.add(id);
+    }
+    return set;
+  }, [seriesAdaptations]);
+
   const bannedHeroIds = useMemo(() => {
     const set = new Set<string>(globalBannedHeroIds);
     for (const id of blueBans.slice(0, activeBanCountPerSide)) if (id) set.add(id);
@@ -594,9 +619,10 @@ export function App() {
       telegraphedEnemyTargets: tellIntel.telegraphedTargets,
       scoutedHeroLanes: scoutMap,
       scoutSquadName: enemyScout.squadName,
+      seriesRespectBanIds: activeTarget.side === mySide ? seriesRespectBanIds : undefined,
       limit: 5,
     });
-  }, [activeTarget, bannedHeroIds, blueBans, redBans, activeBanCountPerSide, blueSlots, redSlots, heroes, bracket, playerProfile, mySide, enemyScout]);
+  }, [activeTarget, bannedHeroIds, blueBans, redBans, activeBanCountPerSide, blueSlots, redSlots, heroes, bracket, playerProfile, mySide, enemyScout, seriesRespectBanIds]);
 
   const banRecommendations = useMemo(
     () => smartBanResult.bans.map((b) => b.hero),
@@ -1371,7 +1397,7 @@ export function App() {
     setAppMode('builds');
   };
 
-  const handleLogSeriesGame = (winner: TeamSide) => {
+  const handleLogSeriesGame = (winner: TeamSide, adaptation?: SeriesGameAdaptation) => {
     const blueHeroIds = blueSlots.map((s) => s.heroId).filter((x): x is string => Boolean(x));
     const redHeroIds = redSlots.map((s) => s.heroId).filter((x): x is string => Boolean(x));
     const record: SeriesGameRecord = {
@@ -1381,11 +1407,14 @@ export function App() {
       blueWinProb: analysis.blueWinProb,
       blueHeroIds,
       redHeroIds,
+      adaptation,
     };
     setSeriesGames((prev) => [...prev, record]);
     handleReset();
     setLastActionNotice(
-      `✓ Logged Game ${record.gameNumber} (${winner.toUpperCase()} won) — Ready for Game ${record.gameNumber + 1}${
+      `✓ Logged Game ${record.gameNumber} (${winner.toUpperCase()} won)${
+        adaptation ? ' with AI Screenshot Adaptation' : ''
+      } — Ready for Game ${record.gameNumber + 1}${
         globalBanEnabled ? ` (${blueHeroIds.length + redHeroIds.length} heroes added to Global Ban)` : ''
       }!`
     );
@@ -1405,6 +1434,7 @@ export function App() {
         teamRosterModalOpen ||
         enemyScoutModalOpen ||
         broadcastCardOpen ||
+        postGameModalOpen ||
         pickCompareState.open
       ) {
         return;
@@ -1467,6 +1497,7 @@ export function App() {
     teamRosterModalOpen,
     enemyScoutModalOpen,
     broadcastCardOpen,
+    postGameModalOpen,
     pickCompareState.open,
     draftHistory.length,
     appMode,
@@ -1579,6 +1610,7 @@ export function App() {
         recommendations,
         smartBans: smartBanResult.bans,
         teamRoster,
+        seriesAdaptations,
       });
       // Ignore stale responses if the user already locked another pick while Gemini was responding
       if (reqId !== aiRequestIdRef.current) return;
@@ -1614,6 +1646,7 @@ export function App() {
         blueBans.slice(0, activeBanCountPerSide).join(','),
         redBans.slice(0, activeBanCountPerSide).join(','),
         [...globalBannedHeroIds].sort().join(','),
+        String(seriesAdaptations.length),
       ].join('|'),
     [
       mySide,
@@ -1628,6 +1661,7 @@ export function App() {
       redBans,
       activeBanCountPerSide,
       globalBannedHeroIds,
+      seriesAdaptations.length,
     ]
   );
 
@@ -2116,6 +2150,7 @@ export function App() {
               onResetSeries={handleResetSeries}
               onJumpToBuilds={handleJumpToMyBuild}
               onOpenBroadcastCard={() => setBroadcastCardOpen(true)}
+              onOpenPostGameScout={() => setPostGameModalOpen(true)}
             />
 
             {/* 5v5 Arena Logical 3-Tab Workspace Switcher + Always-Visible Live Comp Decider Strip */}
@@ -2333,6 +2368,7 @@ export function App() {
                       teamRosterModalOpen ||
                       enemyScoutModalOpen ||
                       broadcastCardOpen ||
+                      postGameModalOpen ||
                       pickCompareState.open
                     }
                     onSelectHero={handleSelectHero}
@@ -2550,6 +2586,24 @@ export function App() {
                 : null
             }
             onClose={() => setBroadcastCardOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {postGameModalOpen && (
+        <Suspense fallback={null}>
+          <PostGameScoutModal
+            open={postGameModalOpen}
+            gameNumber={seriesGames.length + 1}
+            seriesFormatLabel={seriesFormat.toUpperCase()}
+            userSide={mySide}
+            blueSlots={blueSlots}
+            redSlots={redSlots}
+            heroes={heroes}
+            onSaveGameWithAdaptation={(winner, adaptation) =>
+              handleLogSeriesGame(winner, adaptation)
+            }
+            onClose={() => setPostGameModalOpen(false)}
           />
         </Suspense>
       )}

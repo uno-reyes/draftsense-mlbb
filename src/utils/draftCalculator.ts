@@ -1334,6 +1334,7 @@ export function getSmartBanRecommendations(params: {
   telegraphedEnemyTargets?: TelegraphedEnemyTarget[];
   scoutedHeroLanes?: Map<string, Lane>;
   scoutSquadName?: string;
+  seriesRespectBanIds?: Set<string>;
   limit?: number;
 }): {
   bans: SmartBanRecommendation[];
@@ -1350,6 +1351,7 @@ export function getSmartBanRecommendations(params: {
     telegraphedEnemyTargets = [],
     scoutedHeroLanes,
     scoutSquadName = 'Enemy Squad',
+    seriesRespectBanIds,
     limit = 5,
   } = params;
 
@@ -1456,6 +1458,10 @@ export function getSmartBanRecommendations(params: {
     const scoutedLane = scoutedHeroLanes?.get(candidate.id) ?? null;
     const scoutBonus = scoutedLane ? 22 : 0;
 
+    // Series Post-Game Respect-Ban Bonus: hero dominated previous game's Equipment/Data screenshot!
+    const isSeriesRespectBan = Boolean(seriesRespectBanIds?.has(candidate.id));
+    const seriesRespectBonus = isSeriesRespectBan ? 24 : 0;
+
     // Don't recommend banning a hero the user explicitly marked as their own Main!
     const isUserOwnMain = userMains.some((m) => m.id === candidate.id);
     const selfMainPenalty = isUserOwnMain ? 38 : 0;
@@ -1469,14 +1475,16 @@ export function getSmartBanRecommendations(params: {
       allyThreatBonus === 0 &&
       poolCounterBonus === 0 &&
       banTellDenyBonus === 0 &&
-      scoutBonus === 0;
+      scoutBonus === 0 &&
+      seriesRespectBonus === 0;
 
     const priorityScore = Math.round(
       basePriority +
         allyThreatBonus +
         poolCounterBonus +
         banTellDenyBonus +
-        scoutBonus -
+        scoutBonus +
+        seriesRespectBonus -
         selfMainPenalty -
         (isBlueLeaveOpen ? 8 : 0)
     );
@@ -1485,7 +1493,11 @@ export function getSmartBanRecommendations(params: {
     let strategyTag = `${st.tier}-Tier Priority`;
     let reason = `${st.banRate.toFixed(0)}% ban · ${st.winRate.toFixed(1)}% WR in ${bracket.replace('_', ' ')}`;
 
-    if (scoutedLane) {
+    if (isSeriesRespectBan) {
+      category = 'series_respect';
+      strategyTag = 'Series Respect-Ban';
+      reason = 'Dominated previous game scoreboard — high-priority respect ban for next game';
+    } else if (scoutedLane) {
       category = 'scout_target';
       strategyTag = 'Scout Target-Ban';
       reason = `${scoutSquadName} ${scoutedLane} comfort main — respect/target ban`;

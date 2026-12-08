@@ -24,6 +24,7 @@ import type {
   PickOrder,
   PickRecommendation,
   RankBracket,
+  SeriesGameAdaptation,
   SmartBanRecommendation,
   SoloQRecommendation,
   TacticalReportData,
@@ -143,27 +144,44 @@ interface DirectGeminiResponse {
   };
 }
 
+interface InlineImagePayload {
+  mimeType: string;
+  data: string;
+}
+
 async function callGeminiDirect(params: {
   apiKey: string;
   model: string;
   prompt: string;
+  images?: InlineImagePayload[];
   temperature: number;
 }): Promise<{ ok: true; text: string; modelUsed: string; latencyMs: number } | { ok: false; error: string }> {
   const startedAt = performance.now();
   const candidates = Array.from(new Set([normalizeModel(params.model), ...CLIENT_FALLBACK_MODELS]));
   let lastError = 'Gemini API request failed.';
+  const cleanKey = params.apiKey.trim();
+  const isVertexKey = cleanKey.startsWith('AQ.');
+
+  const parts: Array<{ text: string } | { inlineData: InlineImagePayload }> = [
+    { text: params.prompt },
+    ...(params.images ?? []).map((img) => ({ inlineData: img })),
+  ];
 
   for (const candidateModel of candidates) {
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        candidateModel
-      )}:generateContent?key=${encodeURIComponent(params.apiKey.trim())}`;
+      const endpoint = isVertexKey
+        ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(
+            candidateModel
+          )}:generateContent?key=${encodeURIComponent(cleanKey)}`
+        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            candidateModel
+          )}:generateContent?key=${encodeURIComponent(cleanKey)}`;
 
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
+          contents: [{ role: 'user', parts }],
           generationConfig: {
             temperature: params.temperature,
             responseMimeType: 'application/json',
@@ -211,6 +229,7 @@ async function invokeCoachBackendOrDirect(params: {
   prompt: string;
   model: string;
   customApiKey: string;
+  images?: InlineImagePayload[];
   testOnly?: boolean;
 }): Promise<
   | { ok: true; text: string; modelUsed: string; usedServerKey: boolean; latencyMs: number }
@@ -227,6 +246,7 @@ async function invokeCoachBackendOrDirect(params: {
       prompt: params.testOnly
         ? 'Return ONLY a compact JSON object with {"ok":true,"status":"connected"}'
         : params.prompt,
+      images: params.images,
       temperature: params.testOnly ? 0 : 0.4,
     });
     if (direct.ok) {
@@ -243,6 +263,7 @@ async function invokeCoachBackendOrDirect(params: {
       body: JSON.stringify({
         prompt: params.prompt,
         model: safeModel,
+        images: params.images && params.images.length > 0 ? params.images : undefined,
         testOnly: Boolean(params.testOnly),
       }),
     });
@@ -1196,6 +1217,7 @@ export async function generateAiLiveDraftPrediction(params: {
   recommendations: PickRecommendation[];
   smartBans: SmartBanRecommendation[];
   teamRoster?: TournamentTeamRoster | null;
+  seriesAdaptations?: SeriesGameAdaptation[];
 }): Promise<{ data: AiLiveDraftPrediction; notice?: string }> {
   const {
     userSide,
@@ -1214,6 +1236,7 @@ export async function generateAiLiveDraftPrediction(params: {
     recommendations,
     smartBans,
     teamRoster,
+    seriesAdaptations = [],
   } = params;
 
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
@@ -2020,7 +2043,17 @@ LOBBY & PRO TOURNAMENT TELEMETRY:
 - MOBILITY, ROTATION & RANGE: ${mobilityAndRotationEdge}
 - BATTLE SPELL & COUNTER DISCIPLINE: ${spellAndCounterCheck}
 - ACTIVE PAIRWISE COUNTERS: ${keyCountersPromptLine}
-- YOUR 5-PLAYER TEAM ROSTER: ${rosterSummary}
+- YOUR 5-PLAYER TEAM ROSTER: ${rosterSummary}${
+    seriesAdaptations.length > 0
+      ? `\n- SERIES POST-GAME SCREENSHOT ADAPTATION MEMORY (REAL PREVIOUS GAMES IN THIS SERIES — ADAPT TO BEAT THIS OPPONENT!):\n  ${seriesAdaptations
+          .slice(-3)
+          .map(
+            (ad) =>
+              `Game ${ad.gameNumber} (${ad.winner.toUpperCase()} won ${ad.scoreline} · ${ad.matchDuration}): Enemy Carry=${ad.enemyCarryThreat} | Autopsy=${ad.whyOutcomeHappened} | Respect-Ban Next=${ad.mustBanNextGameNames.join(', ') || 'None'} | Draft Pivot=${ad.draftPivotNextGame} | Item Lesson=${ad.itemBuildLesson}`
+          )
+          .join('\n  ')}`
+      : ''
+  }
 - MATHEMATICAL ENGINE LANE TIMING:
 ${openCandidatesByLane || 'All 5 lanes locked'}
 - TOP VERIFIED OPEN CANDIDATES WITH 1-STEP WIN-DELTA & MPL DOSSIER:
@@ -2324,6 +2357,164 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     return {
       data: fallback,
       notice: `AI unavailable (${msg}) — showing Built-In MPL Draft Predictor.`,
+    };
+  }
+}
+
+/**
+ * MULTIMODAL POST-GAME SCREENSHOT ANALYZER (BO3 / BO5 / BO7 Series Coach):
+ * Reads 1-2 MLBB end-of-match screenshots (Equipment/KDA + Data/Damage %) via Gemini Vision
+ * to extract next-game Respect-Bans, Draft Pivots, and Equipment Lessons!
+ */
+export async function analyzePostGameScreenshots(params: {
+  gameNumber: number;
+  userSide: TeamSide;
+  blueSlots: DraftSlot[];
+  redSlots: DraftSlot[];
+  heroes: Hero[];
+  images: InlineImagePayload[];
+  notes?: string;
+}): Promise<{ data: SeriesGameAdaptation; notice?: string }> {
+  const { gameNumber, userSide, blueSlots, redSlots, heroes, images, notes } = params;
+  const heroMap = new Map(heroes.map((h) => [h.id, h]));
+
+  const blueNames = blueSlots
+    .map((s) => (s.heroId ? `${s.lane}: ${heroMap.get(s.heroId)?.name ?? s.heroId}` : null))
+    .filter(Boolean)
+    .join(', ');
+  const redNames = redSlots
+    .map((s) => (s.heroId ? `${s.lane}: ${heroMap.get(s.heroId)?.name ?? s.heroId}` : null))
+    .filter(Boolean)
+    .join(', ');
+
+  const enemySlots = userSide === 'blue' ? redSlots : blueSlots;
+  const defaultEnemyHero = enemySlots
+    .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
+    .find((h): h is Hero => Boolean(h));
+
+  const fallback: SeriesGameAdaptation = {
+    gameNumber,
+    winner: userSide,
+    matchDuration: 'N/A',
+    scoreline: 'Logged',
+    enemyCarryThreat: defaultEnemyHero
+      ? `${defaultEnemyHero.name} — track their early snowball & comfort priority.`
+      : 'Review enemy MVP & top hero damage dealer from the scoreboard.',
+    whyOutcomeHappened:
+      notes?.trim() ||
+      'Saved game result for series tracking. Upload Equipment + Data screenshots with Gemini Vision active for full automated scoreboard autopsy.',
+    mustBanNextGameHeroIds: defaultEnemyHero ? [defaultEnemyHero.id] : [],
+    mustBanNextGameNames: defaultEnemyHero ? [defaultEnemyHero.name] : [],
+    draftPivotNextGame:
+      'Prioritize early wave-clear, anti-heal/penetration coverage, and counter-pick the enemy’s highest-damage carry.',
+    itemBuildLesson:
+      'Verify Anti-Heal (Dominance Ice / Sea Halberd / Glowing Wand) & Penetration (Malefic Roar / Divine Glaive) timing before 10:00.',
+    modelUsed: 'Built-In Series Logger',
+    analyzedAt: new Date().toISOString(),
+  };
+
+  if (images.length === 0) {
+    return {
+      data: fallback,
+      notice: 'No screenshots attached — logged with built-in series notes.',
+    };
+  }
+
+  const config = getSavedGeminiConfig();
+  let hasServerKey = false;
+  if (!config.apiKey) {
+    const status = await checkServerCoachStatus();
+    hasServerKey = status.serverKeyConfigured;
+  }
+  if (!config.apiKey && !hasServerKey) {
+    return {
+      data: fallback,
+      notice: 'Configure Gemini API key to run live Vision screenshot analysis.',
+    };
+  }
+
+  const prompt = `You are an MPL Championship Head Coach analyzing MLBB (Patch 2.2.23) post-match screenshot(s) after Game ${gameNumber} of a BO3/BO5/BO7 series.
+Inspect EVERY detail visible in the attached Equipment/KDA and/or Data/Damage% screenshot(s): K/D/A, MVP/Gold medals, Hero Damage %, Turret Damage %, Damage Taken %, Teamfight Participation %, Match Duration, Kill Score, and exact Equipment/Items built by all 10 heroes!
+
+CONTEXT:
+- YOUR TEAM SIDE IN GAME ${gameNumber}: ${userSide.toUpperCase()}
+- BLUE ROSTER: ${blueNames || 'Read directly from screenshot'}
+- RED ROSTER: ${redNames || 'Read directly from screenshot'}
+${notes?.trim() ? `- COACH NOTES: ${notes.trim()}` : ''}
+
+Return ONLY valid JSON matching this exact schema (no markdown fences):
+{
+  "winner": "blue|red",
+  "matchDuration": "e.g. 14:32",
+  "scoreline": "e.g. 18-11",
+  "enemyCarryThreat": "1 crisp sentence naming the enemy hero/player who carried or dealt top damage/impact (with exact KDA/Dmg% if visible).",
+  "whyOutcomeHappened": "1-2 sharp sentences diagnosing WHY Game ${gameNumber} was won or lost based on the actual damage stats, tanking, deaths, and items in the screenshot.",
+  "mustBanNextGame": ["Exact MLBB Hero Name 1", "Exact MLBB Hero Name 2"],
+  "draftPivotNextGame": "1-2 sharp sentences on exact hero counters, lane priority, or comp adjustments to win Game ${gameNumber + 1}.",
+  "itemBuildLesson": "1 crisp sentence on itemization mistakes or counter-items spotted on the equipment screen (e.g., late Anti-Heal, missing Athena/Radiant/Malefic Roar)."
+}`;
+
+  try {
+    const res = await invokeCoachBackendOrDirect({
+      prompt,
+      model: config.model,
+      customApiKey: config.apiKey,
+      images,
+    });
+    if (!res.ok) throw new Error(res.error);
+
+    const parsed = JSON.parse(stripJsonFence(res.text)) as Partial<{
+      winner?: string;
+      matchDuration?: string;
+      scoreline?: string;
+      enemyCarryThreat?: string;
+      whyOutcomeHappened?: string;
+      mustBanNextGame?: string[];
+      draftPivotNextGame?: string;
+      itemBuildLesson?: string;
+    }>;
+
+    // Resolve returned hero names cleanly against canonical 133 MLBB heroes
+    const resolvedIds: string[] = [];
+    const resolvedNames: string[] = [];
+    const emptyTaken = new Set<string>();
+    for (const rawName of Array.isArray(parsed.mustBanNextGame) ? parsed.mustBanNextGame : []) {
+      const matched = resolveOpenHeroByName(String(rawName), heroes, emptyTaken);
+      if (matched && !resolvedIds.includes(matched.id)) {
+        resolvedIds.push(matched.id);
+        resolvedNames.push(matched.name);
+      }
+      if (resolvedIds.length >= 3) break;
+    }
+
+    const winner: TeamSide =
+      parsed.winner?.toLowerCase() === 'red'
+        ? 'red'
+        : parsed.winner?.toLowerCase() === 'blue'
+          ? 'blue'
+          : fallback.winner;
+
+    return {
+      data: {
+        gameNumber,
+        winner,
+        matchDuration: String(parsed.matchDuration || 'N/A'),
+        scoreline: String(parsed.scoreline || 'Analyzed'),
+        enemyCarryThreat: String(parsed.enemyCarryThreat || fallback.enemyCarryThreat),
+        whyOutcomeHappened: String(parsed.whyOutcomeHappened || fallback.whyOutcomeHappened),
+        mustBanNextGameHeroIds: resolvedIds,
+        mustBanNextGameNames: resolvedNames,
+        draftPivotNextGame: String(parsed.draftPivotNextGame || fallback.draftPivotNextGame),
+        itemBuildLesson: String(parsed.itemBuildLesson || fallback.itemBuildLesson),
+        modelUsed: res.modelUsed,
+        analyzedAt: new Date().toISOString(),
+      },
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Vision analysis failed';
+    return {
+      data: fallback,
+      notice: `Vision AI unavailable (${msg}) — saved built-in series record.`,
     };
   }
 }

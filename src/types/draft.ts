@@ -1234,7 +1234,14 @@ export interface PlayerProfile {
 export interface SmartBanRecommendation {
   hero: Hero;
   priorityScore: number;
-  category: 'must_ban' | 'pool_counter' | 'draft_threat' | 'leave_open_bait' | 'deny_ban_tell' | 'scout_target';
+  category:
+    | 'must_ban'
+    | 'pool_counter'
+    | 'draft_threat'
+    | 'leave_open_bait'
+    | 'deny_ban_tell'
+    | 'scout_target'
+    | 'series_respect';
   strategyTag: string;
   reason: string;
   banRate: number;
@@ -1494,6 +1501,21 @@ export interface AiLiveDraftPrediction {
     reason: string;
   };
   topActionRecommendations: AiLiveDraftActionPick[];
+}
+
+export interface SeriesGameAdaptation {
+  gameNumber: number;
+  winner: TeamSide;
+  matchDuration: string;
+  scoreline: string;
+  enemyCarryThreat: string;
+  whyOutcomeHappened: string;
+  mustBanNextGameHeroIds: string[];
+  mustBanNextGameNames: string[];
+  draftPivotNextGame: string;
+  itemBuildLesson: string;
+  modelUsed: string;
+  analyzedAt: string;
 }
 
 export interface DeepCoachResponse {

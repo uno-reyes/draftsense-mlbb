@@ -56,18 +56,34 @@ function getServerApiKeys(): string[] {
   return keys;
 }
 
+interface InlineImagePart {
+  mimeType: string;
+  data: string;
+}
+
 async function callSingleEndpoint(params: {
   endpoint: string;
   model: string;
   prompt: string;
+  images?: InlineImagePart[];
   temperature: number;
   jsonMode: boolean;
 }): Promise<{ ok: true; text: string; modelUsed: string } | { ok: false; status: number; message: string }> {
+  const parts: Array<{ text: string } | { inlineData: InlineImagePart }> = [
+    { text: params.prompt },
+    ...(params.images ?? []).map((img) => ({
+      inlineData: {
+        mimeType: img.mimeType,
+        data: img.data,
+      },
+    })),
+  ];
+
   const res = await fetch(params.endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
+      contents: [{ role: 'user', parts }],
       generationConfig: {
         temperature: params.temperature,
         ...(params.jsonMode ? { responseMimeType: 'application/json' } : {}),
@@ -104,6 +120,7 @@ async function callGeminiModel(params: {
   apiKey: string;
   model: string;
   prompt: string;
+  images?: InlineImagePart[];
   temperature: number;
   jsonMode: boolean;
 }): Promise<{ ok: true; text: string; modelUsed: string } | { ok: false; status: number; message: string }> {
@@ -119,6 +136,7 @@ async function callGeminiModel(params: {
     endpoint: primaryEndpoint,
     model: params.model,
     prompt: params.prompt,
+    images: params.images,
     temperature: params.temperature,
     jsonMode: params.jsonMode,
   });
@@ -133,6 +151,7 @@ async function callGeminiModel(params: {
     endpoint: altEndpoint,
     model: params.model,
     prompt: params.prompt,
+    images: params.images,
     temperature: params.temperature,
     jsonMode: params.jsonMode,
   });
@@ -169,11 +188,30 @@ export async function POST(request: Request): Promise<Response> {
       model?: string;
       apiKey?: string;
       testOnly?: boolean;
+      images?: InlineImagePart[];
     } | null;
 
     if (!body) {
       outcome = 'bad_request';
       return Response.json({ ok: false, error: 'Invalid JSON request body.' }, { status: 400 });
+    }
+
+    // Validate optional multimodal screenshots (up to 2 compressed images for Post-Game Equipment/Data analysis)
+    const sanitizedImages: InlineImagePart[] = [];
+    if (Array.isArray(body.images)) {
+      const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+      for (const img of body.images.slice(0, 2)) {
+        if (
+          img &&
+          typeof img.mimeType === 'string' &&
+          ALLOWED_MIMES.has(img.mimeType) &&
+          typeof img.data === 'string' &&
+          img.data.length > 0 &&
+          img.data.length <= 2_500_000
+        ) {
+          sanitizedImages.push({ mimeType: img.mimeType, data: img.data });
+        }
+      }
     }
 
     mode = body.testOnly ? 'test' : 'coach';
@@ -218,6 +256,7 @@ export async function POST(request: Request): Promise<Response> {
           apiKey: activeKey,
           model: candidateModel,
           prompt,
+          images: sanitizedImages.length > 0 ? sanitizedImages : undefined,
           temperature: body.testOnly ? 0 : 0.4,
           jsonMode: true,
         });

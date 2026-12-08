@@ -3,17 +3,25 @@ import {
   ArrowRight,
   Award,
   Ban,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
   Copy,
   Layers,
   RotateCcw,
+  Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { DraftAnalysisResult, DraftSlot, Hero, TeamSide } from '../types/draft';
+import type {
+  DraftAnalysisResult,
+  DraftSlot,
+  Hero,
+  SeriesGameAdaptation,
+  TeamSide,
+} from '../types/draft';
 
-export type SeriesFormat = 'single' | 'bo3' | 'bo5';
+export type SeriesFormat = 'single' | 'bo3' | 'bo5' | 'bo7';
 
 export interface SeriesGameRecord {
   gameNumber: number;
@@ -22,6 +30,7 @@ export interface SeriesGameRecord {
   blueWinProb: number;
   blueHeroIds: string[];
   redHeroIds: string[];
+  adaptation?: SeriesGameAdaptation;
 }
 
 interface SeriesTrackerBarProps {
@@ -42,6 +51,7 @@ interface SeriesTrackerBarProps {
   onResetSeries: () => void;
   onJumpToBuilds: () => void;
   onOpenBroadcastCard?: () => void;
+  onOpenPostGameScout?: () => void;
 }
 
 export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
@@ -62,6 +72,7 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
   onResetSeries,
   onJumpToBuilds,
   onOpenBroadcastCard,
+  onOpenPostGameScout,
 }) => {
   const [copiedCard, setCopiedCard] = useState(false);
   const [showGlobalPool, setShowGlobalPool] = useState(false);
@@ -69,10 +80,13 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
   const blueWins = seriesGames.filter((g) => g.winner === 'blue').length;
   const redWins = seriesGames.filter((g) => g.winner === 'red').length;
   const currentGameNum = seriesGames.length + 1;
-  const maxGames = seriesFormat === 'bo5' ? 5 : seriesFormat === 'bo3' ? 3 : 1;
+  const maxGames =
+    seriesFormat === 'bo7' ? 7 : seriesFormat === 'bo5' ? 5 : seriesFormat === 'bo3' ? 3 : 1;
   const winsNeeded = Math.ceil(maxGames / 2);
   const seriesDecided =
     seriesFormat !== 'single' && (blueWins >= winsNeeded || redWins >= winsNeeded);
+  const latestAdaptation =
+    [...seriesGames].reverse().find((g) => Boolean(g.adaptation))?.adaptation ?? null;
 
   const scoredGames = seriesGames.filter((g) => g.predictedWinner !== 'even');
   const accurateGames = scoredGames.filter((g) => g.predictedWinner === g.winner).length;
@@ -137,6 +151,7 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
                 { id: 'single', label: 'Single' },
                 { id: 'bo3', label: 'BO3' },
                 { id: 'bo5', label: 'BO5' },
+                { id: 'bo7', label: 'BO7' },
               ] as { id: SeriesFormat; label: string }[]
             ).map((opt) => (
               <button
@@ -216,8 +231,20 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
           )}
         </div>
 
-        {/* Right: Log Result (Win/Loss) + Copy Discord Draft Card + Jump to Builds & Emblems */}
+        {/* Right: Post-Game Screenshot AI + Log Result + Broadcast Grade + Copy Card + Builds */}
         <div className="flex flex-wrap items-center gap-1.5">
+          {seriesFormat !== 'single' && !seriesDecided && onOpenPostGameScout && (
+            <button
+              type="button"
+              onClick={onOpenPostGameScout}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-gradient-to-r from-violet-500/25 to-[#00E5FF]/20 text-cyan-100 border border-violet-400/60 hover:brightness-125 transition-all cursor-pointer"
+              title="Upload or paste (Ctrl+V) Game Equipment & Data screenshots so Gemini Vision adapts your next-game bans & picks"
+            >
+              <Camera className="w-3.5 h-3.5 text-[#00E5FF]" />
+              <span>Post-Game AI (G{currentGameNum})</span>
+            </button>
+          )}
+
           {seriesFormat !== 'single' && hasAnyPicks && !seriesDecided && (
             <div className="inline-flex items-center gap-1 bg-[#0A0E17] border border-slate-700/80 rounded-lg p-0.5">
               <span className="text-[9.5px] font-bold uppercase text-slate-400 px-1.5">
@@ -297,6 +324,36 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Previous Game Post-Match AI Adaptation Briefing (Auto-Fed Into Current Game AI & Smart Bans!) */}
+      {seriesFormat !== 'single' && latestAdaptation && (
+        <div className="pt-2 border-t border-slate-800/80 rounded-lg bg-violet-500/[0.07] border border-violet-400/30 px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/25 text-violet-200 border border-violet-400/45 font-mono-num font-bold text-[9.5px] uppercase shrink-0">
+              <Sparkles className="w-3 h-3 text-[#F5B700]" />
+              G{latestAdaptation.gameNumber} AI Intel ({latestAdaptation.scoreline})
+            </span>
+            <span className="text-slate-200 leading-snug">
+              <strong className="text-emerald-300">Pivot:</strong> {latestAdaptation.draftPivotNextGame}
+            </span>
+          </div>
+          {latestAdaptation.mustBanNextGameNames.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 shrink-0">
+              <span className="text-[9.5px] font-mono-num font-bold uppercase text-rose-300">
+                Respect-Ban:
+              </span>
+              {latestAdaptation.mustBanNextGameNames.map((n) => (
+                <span
+                  key={`adapt-ban-${n}`}
+                  className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/20 border border-[#FF2A5F]/50 text-[10px] font-bold text-rose-100"
+                >
+                  {n}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Expandable Global-Banned (Fearless) Hero Chips */}
       {seriesFormat !== 'single' && globalBanEnabled && showGlobalPool && globalBannedNames.length > 0 && (
