@@ -44,6 +44,12 @@ import {
 } from './utils/draftCalculator';
 import { loadPlayerProfile } from './utils/playerProfile';
 import { countRosterHeroes, loadTeamRoster } from './utils/teamRoster';
+import {
+  countScoutedHeroes,
+  getScoutedHeroLaneMap,
+  loadEnemyScout,
+  type EnemyScoutProfile,
+} from './utils/enemyScout';
 import { generateTacticalReport } from './utils/tacticalEngine';
 import {
   checkServerCoachStatus,
@@ -92,6 +98,21 @@ const BuildsAndLaningHub = lazy(() =>
 const StrategyPlaybookHub = lazy(() =>
   import('./components/StrategyPlaybookHub').then((m) => ({
     default: m.StrategyPlaybookHub,
+  }))
+);
+const EnemyScoutModal = lazy(() =>
+  import('./components/EnemyScoutModal').then((m) => ({
+    default: m.EnemyScoutModal,
+  }))
+);
+const PickCompareModal = lazy(() =>
+  import('./components/PickCompareModal').then((m) => ({
+    default: m.PickCompareModal,
+  }))
+);
+const DraftBroadcastCardModal = lazy(() =>
+  import('./components/DraftBroadcastCardModal').then((m) => ({
+    default: m.DraftBroadcastCardModal,
   }))
 );
 
@@ -253,6 +274,14 @@ export function App() {
   const [buildsInitialFilter, setBuildsInitialFilter] = useState<'all' | 'user' | undefined>(
     undefined
   );
+  const [enemyScout, setEnemyScout] = useState<EnemyScoutProfile>(() => loadEnemyScout());
+  const [enemyScoutModalOpen, setEnemyScoutModalOpen] = useState(false);
+  const [broadcastCardOpen, setBroadcastCardOpen] = useState(false);
+  const [pickCompareState, setPickCompareState] = useState<{
+    open: boolean;
+    heroAId: string | null;
+    heroBId: string | null;
+  }>({ open: false, heroAId: null, heroBId: null });
   const aiRequestIdRef = useRef(0);
   const [sharedSimState, setSharedSimState] =
     useState<InitialStrategySimState | null>(null);
@@ -551,6 +580,9 @@ export function App() {
       turnType: 'ban',
     });
 
+    const scoutMap =
+      activeTarget.side === mySide ? getScoutedHeroLaneMap(enemyScout) : undefined;
+
     return getSmartBanRecommendations({
       banningSide: activeTarget.side,
       bannedIds: bannedHeroIds,
@@ -560,9 +592,11 @@ export function App() {
       bracket,
       playerProfile,
       telegraphedEnemyTargets: tellIntel.telegraphedTargets,
+      scoutedHeroLanes: scoutMap,
+      scoutSquadName: enemyScout.squadName,
       limit: 5,
     });
-  }, [activeTarget, bannedHeroIds, blueBans, redBans, activeBanCountPerSide, blueSlots, redSlots, heroes, bracket, playerProfile]);
+  }, [activeTarget, bannedHeroIds, blueBans, redBans, activeBanCountPerSide, blueSlots, redSlots, heroes, bracket, playerProfile, mySide, enemyScout]);
 
   const banRecommendations = useMemo(
     () => smartBanResult.bans.map((b) => b.hero),
@@ -1365,7 +1399,16 @@ export function App() {
   // Global On-Site Keyboard Hotkeys: Ctrl+Z Undo & 1–5 Quick-Lock Top-5 Pick/Ban!
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (profileModalOpen || aiModalOpen || teamRosterModalOpen) return;
+      if (
+        profileModalOpen ||
+        aiModalOpen ||
+        teamRosterModalOpen ||
+        enemyScoutModalOpen ||
+        broadcastCardOpen ||
+        pickCompareState.open
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName ?? '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
@@ -1422,6 +1465,9 @@ export function App() {
     profileModalOpen,
     aiModalOpen,
     teamRosterModalOpen,
+    enemyScoutModalOpen,
+    broadcastCardOpen,
+    pickCompareState.open,
     draftHistory.length,
     appMode,
     arenaSubTab,
@@ -2034,6 +2080,8 @@ export function App() {
               onChangeUserSide={setMySide}
               teamRosterHeroCount={teamRosterHeroCount}
               onOpenTeamRoster={() => setTeamRosterModalOpen(true)}
+              enemyScoutHeroCount={countScoutedHeroes(enemyScout)}
+              onOpenEnemyScout={() => setEnemyScoutModalOpen(true)}
               completedSteps={completedSteps}
               totalSteps={draftSequence.length}
               blueSlots={blueSlots}
@@ -2067,6 +2115,7 @@ export function App() {
               onLogGameResult={handleLogSeriesGame}
               onResetSeries={handleResetSeries}
               onJumpToBuilds={handleJumpToMyBuild}
+              onOpenBroadcastCard={() => setBroadcastCardOpen(true)}
             />
 
             {/* 5v5 Arena Logical 3-Tab Workspace Switcher + Always-Visible Live Comp Decider Strip */}
@@ -2278,8 +2327,18 @@ export function App() {
                     }}
                     onRunAiDraftPrediction={handleRunAiDraftPrediction}
                     onCloseAiDraftPrediction={() => setAiDraftPrediction(null)}
-                    disableSpeedDraft={profileModalOpen || aiModalOpen || teamRosterModalOpen}
+                    disableSpeedDraft={
+                      profileModalOpen ||
+                      aiModalOpen ||
+                      teamRosterModalOpen ||
+                      enemyScoutModalOpen ||
+                      broadcastCardOpen ||
+                      pickCompareState.open
+                    }
                     onSelectHero={handleSelectHero}
+                    onOpenPickCompare={(heroAId, heroBId) =>
+                      setPickCompareState({ open: true, heroAId, heroBId })
+                    }
                   />
                 </div>
               </>
@@ -2429,6 +2488,71 @@ export function App() {
         roster={teamRoster}
         onChangeRoster={setTeamRoster}
       />
+
+      {/* Lazy-Loaded Enemy Squad Scout, What-If Pick Comparator & Broadcast PNG Card Modals */}
+      {enemyScoutModalOpen && (
+        <Suspense fallback={null}>
+          <EnemyScoutModal
+            open={enemyScoutModalOpen}
+            profile={enemyScout}
+            heroes={heroes}
+            heroMap={heroMap}
+            bracket={bracket}
+            onSave={(next) => {
+              setEnemyScout(next);
+              invalidateDeepCoach();
+            }}
+            onClose={() => setEnemyScoutModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {pickCompareState.open && (
+        <Suspense fallback={null}>
+          <PickCompareModal
+            open={pickCompareState.open}
+            initialHeroAId={pickCompareState.heroAId}
+            initialHeroBId={pickCompareState.heroBId}
+            lane={activeLane ?? 'Gold'}
+            pickingSide={activeTarget?.type === 'pick' ? activeTarget.side : mySide}
+            slotIndex={
+              activeTarget?.type === 'pick'
+                ? activeTarget.index
+                : Math.max(0, (mySide === 'blue' ? blueSlots : redSlots).findIndex((s) => !s.heroId))
+            }
+            blueSlots={blueSlots}
+            redSlots={redSlots}
+            heroes={heroes}
+            heroMap={heroMap}
+            unavailableIds={new Set([...pickedHeroIds, ...bannedHeroIds])}
+            bracket={bracket}
+            currentAnalysis={analysis}
+            onLockHero={(heroId, laneChoice) => handleSelectHero(heroId, laneChoice)}
+            onClose={() => setPickCompareState({ open: false, heroAId: null, heroBId: null })}
+          />
+        </Suspense>
+      )}
+
+      {broadcastCardOpen && (
+        <Suspense fallback={null}>
+          <DraftBroadcastCardModal
+            open={broadcastCardOpen}
+            blueSlots={blueSlots}
+            redSlots={redSlots}
+            blueBans={blueBans.slice(0, activeBanCountPerSide)}
+            redBans={redBans.slice(0, activeBanCountPerSide)}
+            heroMap={heroMap}
+            analysis={analysis}
+            report={tacticalReport}
+            seriesLabel={
+              seriesFormat !== 'single'
+                ? `${seriesFormat.toUpperCase()} · Game ${seriesGames.length + 1}`
+                : null
+            }
+            onClose={() => setBroadcastCardOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

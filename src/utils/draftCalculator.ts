@@ -1332,6 +1332,8 @@ export function getSmartBanRecommendations(params: {
   bracket: RankBracket;
   playerProfile?: PlayerProfile | null;
   telegraphedEnemyTargets?: TelegraphedEnemyTarget[];
+  scoutedHeroLanes?: Map<string, Lane>;
+  scoutSquadName?: string;
   limit?: number;
 }): {
   bans: SmartBanRecommendation[];
@@ -1346,6 +1348,8 @@ export function getSmartBanRecommendations(params: {
     bracket,
     playerProfile,
     telegraphedEnemyTargets = [],
+    scoutedHeroLanes,
+    scoutSquadName = 'Enemy Squad',
     limit = 5,
   } = params;
 
@@ -1448,6 +1452,10 @@ export function getSmartBanRecommendations(params: {
       ? Math.round(clamp((banTellTarget.signalScore - 55) * 0.55, 9, 22))
       : 0;
 
+    // Enemy Squad Scout Target-Ban Bonus: enemy comfort mains logged in Opponent Scout!
+    const scoutedLane = scoutedHeroLanes?.get(candidate.id) ?? null;
+    const scoutBonus = scoutedLane ? 22 : 0;
+
     // Don't recommend banning a hero the user explicitly marked as their own Main!
     const isUserOwnMain = userMains.some((m) => m.id === candidate.id);
     const selfMainPenalty = isUserOwnMain ? 38 : 0;
@@ -1460,13 +1468,15 @@ export function getSmartBanRecommendations(params: {
       st.banRate >= 50 &&
       allyThreatBonus === 0 &&
       poolCounterBonus === 0 &&
-      banTellDenyBonus === 0;
+      banTellDenyBonus === 0 &&
+      scoutBonus === 0;
 
     const priorityScore = Math.round(
       basePriority +
         allyThreatBonus +
         poolCounterBonus +
-        banTellDenyBonus -
+        banTellDenyBonus +
+        scoutBonus -
         selfMainPenalty -
         (isBlueLeaveOpen ? 8 : 0)
     );
@@ -1475,7 +1485,11 @@ export function getSmartBanRecommendations(params: {
     let strategyTag = `${st.tier}-Tier Priority`;
     let reason = `${st.banRate.toFixed(0)}% ban · ${st.winRate.toFixed(1)}% WR in ${bracket.replace('_', ' ')}`;
 
-    if (counteredAllyName) {
+    if (scoutedLane) {
+      category = 'scout_target';
+      strategyTag = 'Scout Target-Ban';
+      reason = `${scoutSquadName} ${scoutedLane} comfort main — respect/target ban`;
+    } else if (counteredAllyName) {
       category = 'draft_threat';
       strategyTag = 'Protects Locked Ally';
       reason = `Hard-counters your ${counteredAllyName}`;

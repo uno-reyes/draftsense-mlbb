@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Crosshair,
   Pause,
   Play,
   Radio,
@@ -35,6 +36,8 @@ interface DraftPhaseBannerProps {
   onChangeUserSide: (side: TeamSide) => void;
   teamRosterHeroCount?: number;
   onOpenTeamRoster?: () => void;
+  enemyScoutHeroCount?: number;
+  onOpenEnemyScout?: () => void;
   completedSteps: number;
   totalSteps: number;
   blueSlots: DraftSlot[];
@@ -66,6 +69,8 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
   onChangeUserSide,
   teamRosterHeroCount = 0,
   onOpenTeamRoster,
+  enemyScoutHeroCount = 0,
+  onOpenEnemyScout,
   completedSteps,
   totalSteps,
   blueSlots,
@@ -428,6 +433,30 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
                   {teamRosterHeroCount > 0 && (
                     <span className="px-1 rounded bg-[#F5B700]/25 font-mono-num text-[10px]">
                       {teamRosterHeroCount}
+                    </span>
+                  )}
+                </button>
+              </>
+            )}
+
+            {onOpenEnemyScout && (
+              <>
+                <span className="h-4 w-px bg-slate-700/80 mx-0.5" />
+                <button
+                  type="button"
+                  onClick={onOpenEnemyScout}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${
+                    enemyScoutHeroCount > 0
+                      ? 'bg-[#FF2A5F]/20 text-rose-200'
+                      : 'text-slate-300 hover:text-rose-200'
+                  }`}
+                  title="Log opponent comfort picks per lane to automatically surface Scout Target-Bans"
+                >
+                  <Crosshair className="w-3.5 h-3.5" />
+                  <span>Scout</span>
+                  {enemyScoutHeroCount > 0 && (
+                    <span className="px-1 rounded bg-[#FF2A5F]/25 font-mono-num text-[10px]">
+                      {enemyScoutHeroCount}
                     </span>
                   )}
                 </button>

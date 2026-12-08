@@ -68,6 +68,7 @@ interface HeroPoolProps {
   onCloseAiDraftPrediction?: () => void;
   disableSpeedDraft?: boolean;
   onSelectHero: (heroId: string, preferredLane?: Lane) => void;
+  onOpenPickCompare?: (heroAId: string | null, heroBId: string | null) => void;
 }
 
 const ROLES: HeroRole[] = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
@@ -109,6 +110,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   onCloseAiDraftPrediction,
   disableSpeedDraft = false,
   onSelectHero,
+  onOpenPickCompare,
 }) => {
   const [search, setSearch] = useState('');
   const [laneFilter, setLaneFilter] = useState<Lane | 'ALL'>('ALL');
@@ -1340,6 +1342,21 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
                 <span className="px-2 py-0.5 rounded-md bg-[#F5B700]/15 border border-[#F5B700]/45 text-[10px] font-bold uppercase tracking-wider text-[#F5B700]">
                   {activeStageLabel}
                 </span>
+              )}
+              {onOpenPickCompare && unifiedTop5Picks.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenPickCompare(
+                      unifiedTop5Picks[0]?.hero.id ?? null,
+                      unifiedTop5Picks[1]?.hero.id ?? null
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#00E5FF]/15 border border-[#00E5FF]/50 text-[10px] font-bold text-[#00E5FF] hover:bg-[#00E5FF]/25 transition-colors cursor-pointer"
+                  title="Open side-by-side What-If Pick Comparator to compare 2 candidate heroes head-to-head"
+                >
+                  <span>⚖ Compare 2 Picks</span>
+                </button>
               )}
             </div>
             <span className="text-[11px] text-slate-400">

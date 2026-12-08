@@ -1234,7 +1234,7 @@ export interface PlayerProfile {
 export interface SmartBanRecommendation {
   hero: Hero;
   priorityScore: number;
-  category: 'must_ban' | 'pool_counter' | 'draft_threat' | 'leave_open_bait' | 'deny_ban_tell';
+  category: 'must_ban' | 'pool_counter' | 'draft_threat' | 'leave_open_bait' | 'deny_ban_tell' | 'scout_target';
   strategyTag: string;
   reason: string;
   banRate: number;

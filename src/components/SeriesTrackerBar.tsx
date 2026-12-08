@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Award,
   Ban,
   Check,
   ChevronDown,
@@ -40,6 +41,7 @@ interface SeriesTrackerBarProps {
   onLogGameResult: (winner: TeamSide) => void;
   onResetSeries: () => void;
   onJumpToBuilds: () => void;
+  onOpenBroadcastCard?: () => void;
 }
 
 export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
@@ -59,6 +61,7 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
   onLogGameResult,
   onResetSeries,
   onJumpToBuilds,
+  onOpenBroadcastCard,
 }) => {
   const [copiedCard, setCopiedCard] = useState(false);
   const [showGlobalPool, setShowGlobalPool] = useState(false);
@@ -237,6 +240,22 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
                 Red Won →
               </button>
             </div>
+          )}
+
+          {hasAnyPicks && onOpenBroadcastCard && (
+            <button
+              type="button"
+              onClick={onOpenBroadcastCard}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition-all cursor-pointer ${
+                isDraftComplete
+                  ? 'bg-violet-500/25 text-violet-100 border-violet-400/70 shadow-[0_0_12px_rgba(139,92,246,0.3)] hover:bg-violet-500/35'
+                  : 'bg-[#0D1320] border-slate-700 text-violet-200 hover:border-violet-400/60'
+              }`}
+              title="Open Broadcast Draft Grade (S+–C), Autopsy & 1-Click HD PNG Card Download"
+            >
+              <Award className="w-3.5 h-3.5 text-[#F5B700]" />
+              <span>Grade &amp; PNG Card</span>
+            </button>
           )}
 
           {hasAnyPicks && (
