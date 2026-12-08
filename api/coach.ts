@@ -39,18 +39,31 @@ interface GeminiApiResponse {
   };
 }
 
-async function callGeminiModel(params: {
-  apiKey: string;
+function getServerApiKeys(): string[] {
+  const keys: string[] = [];
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3,
+    ...(process.env.GEMINI_API_KEYS ? process.env.GEMINI_API_KEYS.split(',') : []),
+  ];
+  for (const raw of candidates) {
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    if (trimmed && !keys.includes(trimmed)) {
+      keys.push(trimmed);
+    }
+  }
+  return keys;
+}
+
+async function callSingleEndpoint(params: {
+  endpoint: string;
   model: string;
   prompt: string;
   temperature: number;
   jsonMode: boolean;
 }): Promise<{ ok: true; text: string; modelUsed: string } | { ok: false; status: number; message: string }> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    params.model
-  )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
-
-  const res = await fetch(endpoint, {
+  const res = await fetch(params.endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -87,12 +100,53 @@ async function callGeminiModel(params: {
   return { ok: true, text, modelUsed: params.model };
 }
 
+async function callGeminiModel(params: {
+  apiKey: string;
+  model: string;
+  prompt: string;
+  temperature: number;
+  jsonMode: boolean;
+}): Promise<{ ok: true; text: string; modelUsed: string } | { ok: false; status: number; message: string }> {
+  const encodedModel = encodeURIComponent(params.model);
+  const encodedKey = encodeURIComponent(params.apiKey);
+  const isVertexExpressKey = params.apiKey.startsWith('AQ.');
+
+  const primaryEndpoint = isVertexExpressKey
+    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent?key=${encodedKey}`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent?key=${encodedKey}`;
+
+  const primaryRes = await callSingleEndpoint({
+    endpoint: primaryEndpoint,
+    model: params.model,
+    prompt: params.prompt,
+    temperature: params.temperature,
+    jsonMode: params.jsonMode,
+  });
+
+  if (primaryRes.ok || !isVertexExpressKey) {
+    return primaryRes;
+  }
+
+  // Fallback for AQ.* keys in case a model alias is served via the standard Gemini endpoint
+  const altEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent?key=${encodedKey}`;
+  const altRes = await callSingleEndpoint({
+    endpoint: altEndpoint,
+    model: params.model,
+    prompt: params.prompt,
+    temperature: params.temperature,
+    jsonMode: params.jsonMode,
+  });
+  return altRes.ok ? altRes : primaryRes;
+}
+
 export async function GET(): Promise<Response> {
-  const serverKeyConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const serverKeys = getServerApiKeys();
+  const serverKeyConfigured = serverKeys.length > 0;
   return Response.json(
     {
       ok: true,
       serverKeyConfigured,
+      serverKeyCount: serverKeys.length,
       defaultModel: DEFAULT_MODEL,
       availableModels: Array.from(ALLOWED_MODELS),
     },
@@ -124,10 +178,10 @@ export async function POST(request: Request): Promise<Response> {
 
     mode = body.testOnly ? 'test' : 'coach';
     const customKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
-    const serverKey = process.env.GEMINI_API_KEY?.trim() || '';
-    const activeKey = customKey || serverKey;
+    const serverKeys = getServerApiKeys();
+    const keysToTry = customKey ? [customKey] : serverKeys;
 
-    if (!activeKey) {
+    if (keysToTry.length === 0) {
       outcome = 'no_key';
       return Response.json(
         {
@@ -157,40 +211,45 @@ export async function POST(request: Request): Promise<Response> {
     let lastError = 'Gemini API request failed.';
     let lastStatus = 502;
 
-    for (const candidateModel of candidates) {
-      const result = await callGeminiModel({
-        apiKey: activeKey,
-        model: candidateModel,
-        prompt,
-        temperature: body.testOnly ? 0 : 0.4,
-        jsonMode: true,
-      });
+    for (let keyIdx = 0; keyIdx < keysToTry.length; keyIdx++) {
+      const activeKey = keysToTry[keyIdx];
+      for (const candidateModel of candidates) {
+        const result = await callGeminiModel({
+          apiKey: activeKey,
+          model: candidateModel,
+          prompt,
+          temperature: body.testOnly ? 0 : 0.4,
+          jsonMode: true,
+        });
 
-      if (result.ok) {
-        outcome = 'success';
-        const durationMs = Math.round(performance.now() - startedAt);
-        return Response.json(
-          {
-            ok: true,
-            text: result.text,
-            modelUsed: result.modelUsed,
-            usedServerKey: !customKey && Boolean(serverKey),
-            latencyMs: durationMs,
-          },
-          { headers: { 'Cache-Control': 'no-store' } }
-        );
-      }
+        if (result.ok) {
+          outcome = 'success';
+          const durationMs = Math.round(performance.now() - startedAt);
+          return Response.json(
+            {
+              ok: true,
+              text: result.text,
+              modelUsed: result.modelUsed,
+              usedServerKey: !customKey && serverKeys.length > 0,
+              serverKeySlot: !customKey ? keyIdx + 1 : undefined,
+              latencyMs: durationMs,
+            },
+            { headers: { 'Cache-Control': 'no-store' } }
+          );
+        }
 
-      lastError = result.message;
-      lastStatus = result.status;
+        lastError = result.message;
+        lastStatus = result.status;
 
-      // Immediately stop on invalid API key (400/401/403) instead of burning fallback calls
-      if (
-        result.status === 401 ||
-        result.status === 403 ||
-        (result.status === 400 && /api key|invalid/i.test(result.message))
-      ) {
-        break;
+        // If this key is invalid or rate-limited (401/403/429), immediately fail over to the next configured key!
+        if (
+          result.status === 401 ||
+          result.status === 403 ||
+          result.status === 429 ||
+          (result.status === 400 && /api key|invalid/i.test(result.message))
+        ) {
+          break;
+        }
       }
     }
 
