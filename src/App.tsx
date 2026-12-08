@@ -2600,6 +2600,8 @@ export function App() {
             blueSlots={blueSlots}
             redSlots={redSlots}
             heroes={heroes}
+            globalBanEnabled={globalBanEnabled}
+            globalBannedHeroIds={globalBannedHeroIds}
             onSaveGameWithAdaptation={(winner, adaptation) =>
               handleLogSeriesGame(winner, adaptation)
             }

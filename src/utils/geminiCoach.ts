@@ -2374,9 +2374,28 @@ export async function analyzePostGameScreenshots(params: {
   heroes: Hero[];
   images: InlineImagePayload[];
   notes?: string;
+  globalBanEnabled?: boolean;
+  globalBannedHeroIds?: Set<string>;
 }): Promise<{ data: SeriesGameAdaptation; notice?: string }> {
-  const { gameNumber, userSide, blueSlots, redSlots, heroes, images, notes } = params;
+  const {
+    gameNumber,
+    userSide,
+    blueSlots,
+    redSlots,
+    heroes,
+    images,
+    notes,
+    globalBanEnabled = false,
+    globalBannedHeroIds,
+  } = params;
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
+
+  // When Global Ban (Fearless) is ON, all heroes from earlier games + this game are LOCKED OUT in Game N+1!
+  const lockedOutNextGame = new Set<string>(globalBanEnabled ? globalBannedHeroIds ?? [] : []);
+  if (globalBanEnabled) {
+    for (const s of blueSlots) if (s.heroId) lockedOutNextGame.add(s.heroId);
+    for (const s of redSlots) if (s.heroId) lockedOutNextGame.add(s.heroId);
+  }
 
   const blueNames = blueSlots
     .map((s) => (s.heroId ? `${s.lane}: ${heroMap.get(s.heroId)?.name ?? s.heroId}` : null))
@@ -2391,6 +2410,14 @@ export async function analyzePostGameScreenshots(params: {
   const defaultEnemyHero = enemySlots
     .map((s) => (s.heroId ? heroMap.get(s.heroId) ?? null : null))
     .find((h): h is Hero => Boolean(h));
+  const fallbackBanHero = globalBanEnabled
+    ? heroes.find(
+        (h) =>
+          !lockedOutNextGame.has(h.id) &&
+          defaultEnemyHero &&
+          h.lanes[0] === defaultEnemyHero.lanes[0]
+      ) ?? null
+    : defaultEnemyHero ?? null;
 
   const fallback: SeriesGameAdaptation = {
     gameNumber,
@@ -2403,10 +2430,13 @@ export async function analyzePostGameScreenshots(params: {
     whyOutcomeHappened:
       notes?.trim() ||
       'Saved game result for series tracking. Upload Equipment + Data screenshots with Gemini Vision active for full automated scoreboard autopsy.',
-    mustBanNextGameHeroIds: defaultEnemyHero ? [defaultEnemyHero.id] : [],
-    mustBanNextGameNames: defaultEnemyHero ? [defaultEnemyHero.name] : [],
-    draftPivotNextGame:
-      'Prioritize early wave-clear, anti-heal/penetration coverage, and counter-pick the enemy’s highest-damage carry.',
+    mustBanNextGameHeroIds: fallbackBanHero ? [fallbackBanHero.id] : [],
+    mustBanNextGameNames: fallbackBanHero ? [fallbackBanHero.name] : [],
+    draftPivotNextGame: globalBanEnabled
+      ? 'Global Ban ON: Pinch the remaining open S-tier heroes in the enemy MVP’s role and exploit the weakest enemy lane from Game ' +
+        gameNumber +
+        '.'
+      : 'Prioritize early wave-clear, anti-heal/penetration coverage, and counter-pick the enemy’s highest-damage carry.',
     itemBuildLesson:
       'Verify Anti-Heal (Dominance Ice / Sea Halberd / Glowing Wand) & Penetration (Malefic Roar / Divine Glaive) timing before 10:00.',
     modelUsed: 'Built-In Series Logger',
@@ -2440,6 +2470,13 @@ CONTEXT:
 - YOUR TEAM SIDE IN GAME ${gameNumber}: ${userSide.toUpperCase()}
 - BLUE ROSTER: ${blueNames || 'Read directly from screenshot'}
 - RED ROSTER: ${redNames || 'Read directly from screenshot'}
+- GLOBAL BAN (FEARLESS DRAFT) MODE: ${
+    globalBanEnabled
+      ? `ON — ALL heroes played in Game 1..${gameNumber} (${[...lockedOutNextGame]
+          .map((id) => heroMap.get(id)?.name ?? id)
+          .join(', ')}) are ALREADY LOCKED OUT for Game ${gameNumber + 1}! DO NOT put any locked-out hero in "mustBanNextGame"! Instead, read the enemy MVP's PLAYSTYLE/ROLE from the screenshot and put their top 2-3 STILL-OPEN replacement comfort heroes in "mustBanNextGame" to pinch their remaining pool, plus diagnose player weaknesses & item/macro lessons!`
+      : `OFF — Heroes from Game ${gameNumber} CAN be picked again in Game ${gameNumber + 1}, so put the enemy carry/enabler who dominated Game ${gameNumber} in "mustBanNextGame" as Respect-Bans!`
+  }
 ${notes?.trim() ? `- COACH NOTES: ${notes.trim()}` : ''}
 
 Return ONLY valid JSON matching this exact schema (no markdown fences):
@@ -2475,11 +2512,11 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     }>;
 
     // Resolve returned hero names cleanly against canonical 133 MLBB heroes
+    // (When Global Ban is ON, strictly exclude heroes already locked out for Game N+1!)
     const resolvedIds: string[] = [];
     const resolvedNames: string[] = [];
-    const emptyTaken = new Set<string>();
     for (const rawName of Array.isArray(parsed.mustBanNextGame) ? parsed.mustBanNextGame : []) {
-      const matched = resolveOpenHeroByName(String(rawName), heroes, emptyTaken);
+      const matched = resolveOpenHeroByName(String(rawName), heroes, lockedOutNextGame);
       if (matched && !resolvedIds.includes(matched.id)) {
         resolvedIds.push(matched.id);
         resolvedNames.push(matched.name);

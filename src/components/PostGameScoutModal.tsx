@@ -33,6 +33,8 @@ interface PostGameScoutModalProps {
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
   heroes: Hero[];
+  globalBanEnabled?: boolean;
+  globalBannedHeroIds?: Set<string>;
   onSaveGameWithAdaptation: (winner: TeamSide, adaptation: SeriesGameAdaptation) => void;
   onClose: () => void;
 }
@@ -82,6 +84,8 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
   blueSlots,
   redSlots,
   heroes,
+  globalBanEnabled = false,
+  globalBannedHeroIds,
   onSaveGameWithAdaptation,
   onClose,
 }) => {
@@ -168,6 +172,8 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
         heroes,
         images: images.map((im) => ({ mimeType: im.mimeType, data: im.data })),
         notes,
+        globalBanEnabled,
+        globalBannedHeroIds,
       });
       setResult(res.data);
       setSelectedWinner(res.data.winner);
@@ -207,10 +213,13 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
                 </h2>
                 <span className="px-2 py-0.5 rounded bg-[#F5B700]/20 border border-[#F5B700]/50 text-[10px] font-mono-num font-bold text-[#F5B700]">
                   {seriesFormatLabel} · Game {gameNumber}
+                  {globalBanEnabled ? ' · Global Ban ON' : ''}
                 </span>
               </div>
               <p className="text-[11px] text-slate-300">
-                Upload or paste (<strong className="text-cyan-200">Ctrl+V</strong>) up to 2 MLBB post-match screenshots (<strong>Equipment/KDA</strong> + <strong>Data/Damage %</strong>) to adapt Game {gameNumber + 1} bans &amp; picks!
+                {globalBanEnabled
+                  ? `Global Ban ON: AI reads Game ${gameNumber} player tendencies, weak lanes & items to pinch STILL-OPEN Game ${gameNumber + 1} replacement picks!`
+                  : `Upload or paste (Ctrl+V) up to 2 MLBB post-match screenshots (Equipment/KDA + Data/Damage %) to adapt Game ${gameNumber + 1} bans & picks!`}
               </p>
             </div>
           </div>
@@ -375,7 +384,9 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
                 <div className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/45 p-2.5 flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 text-[10px] font-mono-num font-bold uppercase text-rose-200">
                     <ShieldAlert className="w-3.5 h-3.5 text-[#FF2A5F]" />
-                    Auto-Added Game {gameNumber + 1} Respect-Bans:
+                    {globalBanEnabled
+                      ? `Auto-Added Game ${gameNumber + 1} Pinch-Bans (Open Replacements):`
+                      : `Auto-Added Game ${gameNumber + 1} Respect-Bans:`}
                   </span>
                   {result.mustBanNextGameNames.map((name) => (
                     <span
