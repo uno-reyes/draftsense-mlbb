@@ -1728,6 +1728,100 @@ function resolveDynamicBuildArchetype(params: {
   };
 }
 
+const EASY_THUNDER_BELT_STACKERS = new Set([
+  'edith', 'badang', 'khaleed', 'chou', 'kalea', 'hilda', 'marcel', 'chip', 'arlott', 'masha',
+]);
+
+const PURE_PHYSICAL_ONLY_ITEMS = new Set([
+  'Blade of Despair', 'Malefic Roar', 'Malefic Gun', 'Hunter Strike',
+  'Blade of the Heptaseas', 'War Axe', 'Sea Halberd', 'Corrosion Scythe',
+  'Demon Hunter Sword', 'Golden Staff', "Berserker's Fury", "Haas's Claws",
+  'Great Dragon Spear', 'Wind of Nature', 'Endless Battle',
+]);
+
+const PURE_MAGIC_ONLY_ITEMS = new Set([
+  'Holy Crystal', 'Divine Glaive', 'Lightning Truncheon', 'Genius Wand',
+  'Glowing Wand', 'Wishing Lantern', 'Enchanted Talisman', 'Clock of Destiny',
+  'Concentrated Energy', 'Feather of Heaven', 'Starlium Scythe', 'Blood Wings',
+  'Flask of the Oasis', 'Ice Queen Wand',
+]);
+
+const MAGIC_ITEM_ALLOWED_NON_MAGES = new Set([
+  'bane', 'hylos', 'minotaur', 'kaja', 'edith', 'gatotkaca', 'kimmy', 'natan',
+  'esmeralda', 'julian', 'guinevere', 'silvanna', 'angela', 'mathilda',
+  'floryn', 'estes', 'rafaela', 'diggie', 'carmilla', 'alice', 'joy', 'karina',
+  'gusion', 'aamon', 'harley', 'harith', 'gloo', 'belerick', 'uranus',
+]);
+
+function isRangedOrKiteHero(h: Hero): boolean {
+  return (
+    h.roles.includes('Marksman') ||
+    h.roles.includes('Mage') ||
+    (h.roles.includes('Support') && !['kaja', 'carmilla', 'lolita', 'minotaur'].includes(h.id)) ||
+    ['fanny', 'ling', 'joy', 'hayabusa', 'nolan', 'wanwan', 'harith', 'kimmy'].includes(h.id)
+  );
+}
+
+/**
+ * Practicality Formula for Thunder Belt:
+ * Thunder Belt requires landing a basic attack on an enemy hero every 4s to stack Hybrid DEF.
+ * Returns viable=false whenever stacking is unreliable (Jungle farming, Behind/Defending high-ground,
+ * or facing 3–4+ ranged/kite enemies with a melee hero that cannot trade freely).
+ */
+export function evaluateThunderBeltViability(params: {
+  hero: Hero;
+  lane: Lane;
+  enemyHeroes: Hero[];
+  directEnemyHero?: Hero | null;
+  scenarioFocus: AiBuildScenarioFocus;
+}): { viable: boolean; reason: string } {
+  const { hero, lane, enemyHeroes, directEnemyHero = null, scenarioFocus } = params;
+
+  if (lane === 'Jungle') {
+    return {
+      viable: false,
+      reason: 'Skipped Thunder Belt in Jungle (you farm camps, not 4s lane trades) — instant flat EHP is stronger.',
+    };
+  }
+  if (scenarioFocus === 'behind_defend') {
+    return {
+      viable: false,
+      reason: 'Skipped Thunder Belt while Behind/Defending (too risky to walk up for 4s basic-attack stacks) — instant flat DEF/HP is safer.',
+    };
+  }
+
+  if (enemyHeroes.length >= 3) {
+    const rangedKiteCount = enemyHeroes.filter(isRangedOrKiteHero).length;
+    const meleeEnemyCount = enemyHeroes.length - rangedKiteCount;
+
+    // 4+ ranged/kite enemies (0-1 melee targets on the whole enemy team) -> almost impossible to stack unless ranged Edith
+    if (rangedKiteCount >= 4 && meleeEnemyCount <= 1 && hero.id !== 'edith') {
+      return {
+        viable: false,
+        reason: `Skipped Thunder Belt (hard to stack vs ${rangedKiteCount} ranged/kite enemies) — instant Dominance Ice / flat EHP gives immediate value.`,
+      };
+    }
+
+    // 3+ ranged/kite enemies and hero is a slower melee tank/fighter without a melee lane opponent
+    const directIsRanged = directEnemyHero ? isRangedOrKiteHero(directEnemyHero) : true;
+    if (
+      rangedKiteCount >= 3 &&
+      !EASY_THUNDER_BELT_STACKERS.has(hero.id) &&
+      directIsRanged
+    ) {
+      return {
+        viable: false,
+        reason: `Skipped Thunder Belt (low-mobility melee vs ${rangedKiteCount} ranged/kite enemies) — instant flat EHP beats slow stacking.`,
+      };
+    }
+  }
+
+  return {
+    viable: true,
+    reason: 'Enemy lineup gives reliable melee/skirmish uptime to stack Thunder Belt Hybrid DEF.',
+  };
+}
+
 /**
  * Generates a complete, reactive 6-item build for a single hero based on
  * their dynamic build archetype (Full Tank / Semi-Tank / Full Damage), lane, allies & enemies.
@@ -1799,42 +1893,144 @@ export function buildHeroPlan(params: {
   const boots = chooseBoots(hero, lane, threats, directLaneInfo.preferredLaneBoot);
   const { spell, spellReason } = chooseBattleSpellAndEmblem(hero, lane, threats, allyHeroes);
   const heroProfile = getHeroBuildProfile(hero, lane);
-  const penMath = computeMlbbPenetrationMath(
+  const thunderBeltCheck = evaluateThunderBeltViability({
+    hero,
+    lane,
     enemyHeroes,
-    hero.damageType === 'Magic' ? 'Magic' : 'Physical'
-  );
+    directEnemyHero,
+    scenarioFocus,
+  });
+
+  // Auto-bake Hybrid Magic Bane directly into the 1 Sure Build when team has 3+ Physical heroes!
+  const allyPhysCount = allyHeroes.filter((h) => h.damageType === 'Physical').length;
+  const useMagicBanePivot =
+    hero.id === 'bane' && allyPhysCount >= 3 && archInfo.archetype !== 'tank';
+
+  const effectiveDamageType: 'Physical' | 'Magic' =
+    useMagicBanePivot || hero.damageType === 'Magic' ? 'Magic' : 'Physical';
+  const penMath = computeMlbbPenetrationMath(enemyHeroes, effectiveDamageType);
+
+  const enemyMagicCount = enemyHeroes.filter(
+    (e) => e.damageType === 'Magic' || e.damageType === 'Hybrid'
+  ).length;
+  const enemyPhysCount = enemyHeroes.filter(
+    (e) => e.damageType === 'Physical' || e.damageType === 'Hybrid'
+  ).length;
 
   const CRIT_CONFLICT_ITEMS = new Set(["Berserker's Fury", "Haas's Claws", 'Great Dragon Spear']);
   const items: BuildItemRecommendation[] = [boots];
   const pushUnique = (item: BuildItemRecommendation) => {
     if (items.length >= 6) return;
     if (items.some((x) => x.name === item.name)) return;
-    // Hard Anti-Synergy Guard #1: Never recommend mana-only Enchanted Talisman on no-mana/energy heroes
-    if (item.name === 'Enchanted Talisman' && (NO_MANA_HERO_IDS.has(hero.id) || heroProfile?.noMana)) {
+    const baseName = getBaseItemName(item.name);
+
+    // Practicality Guard #1: Never recommend Thunder Belt when hard to stack (Jungle / Behind / 4+ ranged kite)
+    if (baseName === 'Thunder Belt' && !thunderBeltCheck.viable) {
       return;
     }
-    // Hard Anti-Synergy Guard #2: Never mix Golden Staff with Crit items (Golden Staff converts Crit to 0%)
-    if (item.name === 'Golden Staff' && items.some((x) => CRIT_CONFLICT_ITEMS.has(x.name))) {
+    // Hard Anti-Synergy Guard #2: Never recommend mana-only Enchanted Talisman on no-mana/energy heroes
+    if (baseName === 'Enchanted Talisman' && (NO_MANA_HERO_IDS.has(hero.id) || heroProfile?.noMana)) {
+      return;
+    }
+    // Hard Anti-Synergy Guard #3: Never mix Golden Staff with Crit items (Golden Staff converts Crit to 0%)
+    if (baseName === 'Golden Staff' && items.some((x) => CRIT_CONFLICT_ITEMS.has(x.name))) {
       return;
     }
     if (
-      item.name === "Berserker's Fury" &&
+      baseName === "Berserker's Fury" &&
       (items.some((x) => x.name === 'Golden Staff') || heroProfile?.usesTrinity)
     ) {
       return;
     }
-    // Tempo Guard #3: When Behind / Defending, drop Sky Piercer (0-stack Sky Piercer is terrible gold efficiency)
-    if (item.name === 'Sky Piercer' && scenarioFocus === 'behind_defend') {
+    // Practicality Guard #4: Drop Sky Piercer when Behind/Defending OR vs 3+ ultra-tanky enemies
+    if (
+      baseName === 'Sky Piercer' &&
+      (scenarioFocus === 'behind_defend' || threats.tankyHeroes.length >= 3)
+    ) {
       return;
     }
+    // Practicality Guard #5: Wind of Nature is Marksman-only (2s) AND requires Physical enemy threats
+    if (
+      baseName === 'Wind of Nature' &&
+      (!hero.roles.includes('Marksman') || (enemyHeroes.length > 0 && enemyPhysCount === 0))
+    ) {
+      return;
+    }
+    // Practicality Guard #6: Never build pure Magic DEF (Athena's / Radiant) into a 0-Magic enemy team
+    if (
+      (baseName === "Athena's Shield" || baseName === 'Radiant Armor') &&
+      enemyHeroes.length >= 3 &&
+      enemyMagicCount === 0
+    ) {
+      return;
+    }
+    // Practicality Guard #7: Never build Blade Armor if enemy has 0 Marksman/ASpd threats
+    if (
+      baseName === 'Blade Armor' &&
+      enemyHeroes.length >= 2 &&
+      threats.attackSpeedCritHeroes.length === 0
+    ) {
+      return;
+    }
+    // Hero-Kit Compatibility Guard #8: Never put Physical-only items on pure Magic heroes, or Magic-only on pure Physical heroes
+    if (
+      PURE_PHYSICAL_ONLY_ITEMS.has(baseName) &&
+      (useMagicBanePivot || (hero.damageType === 'Magic' && !hero.roles.includes('Marksman') && !hero.roles.includes('Fighter')))
+    ) {
+      return;
+    }
+    if (
+      PURE_MAGIC_ONLY_ITEMS.has(baseName) &&
+      !useMagicBanePivot &&
+      hero.damageType === 'Physical' &&
+      !MAGIC_ITEM_ALLOWED_NON_MAGES.has(hero.id)
+    ) {
+      return;
+    }
+
     items.push(item);
   };
 
+  // If Magic Bane pivot is active, seed the 1 Sure Magic Bane build immediately!
+  if (useMagicBanePivot) {
+    pushUnique({
+      name: 'Clock of Destiny',
+      slotType: 'core',
+      category: 'Magic',
+      reason: `Auto-pivoted Magic Bane (team has ${allyPhysCount} Physical heroes): HP, Mana & Hybrid DEF scaling`,
+    });
+    pushUnique({
+      name: 'Lightning Truncheon',
+      slotType: 'core',
+      category: 'Magic',
+      reason: 'Massive AoE Magic burst on S2 Venom & Ult turret siege',
+    });
+    pushUnique({
+      name: 'Holy Crystal',
+      slotType: 'core',
+      category: 'Magic',
+      reason: 'Supercharges Bane S2 self-heal & Shark Ult magic scaling',
+    });
+    pushUnique({
+      name: 'Divine Glaive',
+      slotType: 'counter',
+      category: 'Magic',
+      reason: `MLBB DEF Math (${penMath.formulaNote}) — melts enemy Magic DEF`,
+    });
+    pushUnique({
+      name: 'Winter Crown',
+      slotType: 'defense',
+      category: 'Defense',
+      reason: '2s freeze invulnerability while S2 heal & Ult zone enemies',
+    });
+  }
+
   // Seed Curated Hero-Signature Core Items (slots 2-4) before reactive counter slots,
-  // preserving Masha's dedicated Tank/Semi/Damage paths and manual Full-Tank overrides.
+  // preserving Masha's dedicated Tank/Semi/Damage paths, Magic Bane pivot, and manual Full-Tank overrides.
   const allowCuratedCoreSeed =
     Boolean(heroProfile) &&
     hero.id !== 'masha' &&
+    !useMagicBanePivot &&
     !(
       archInfo.archetype === 'tank' &&
       heroProfile!.subArchetype !== 'tank_setter' &&
@@ -2762,27 +2958,88 @@ export function buildHeroPlan(params: {
     });
   }
 
-  // Ensure exactly 6 clean slots
-  const fallbackFillers: BuildItemRecommendation[] = [
-    {
-      name: 'Blade of Despair',
-      slotType: 'core',
-      category: 'Attack',
-      reason: 'High late-game damage closer',
-    },
-    {
-      name: 'Immortality',
-      slotType: 'defense',
-      category: 'Defense',
-      reason: 'Late-game revive safety net',
-    },
-    {
-      name: 'Winter Crown',
-      slotType: 'defense',
-      category: 'Defense',
-      reason: 'Active freeze invulnerability vs burst combos',
-    },
-  ];
+  // Ensure exactly 6 clean, 100%-compatible slots (role-aware fillers!)
+  const fallbackFillers: BuildItemRecommendation[] =
+    isTankOrSupport
+      ? [
+          {
+            name: 'Guardian Helmet',
+            slotType: 'core',
+            category: 'Defense',
+            reason: 'Massive raw Max HP & out-of-combat sustain for continuous frontline presence',
+          },
+          {
+            name: 'Brute Force Breastplate',
+            slotType: 'defense',
+            category: 'Defense',
+            reason: 'Stacking Hybrid DEF, movement speed & CC reduction',
+          },
+          {
+            name: 'Immortality',
+            slotType: 'defense',
+            category: 'Defense',
+            reason: 'Late-game revive safety net',
+          },
+          {
+            name: 'Winter Crown',
+            slotType: 'defense',
+            category: 'Defense',
+            reason: 'Active freeze invulnerability to bait enemy combos',
+          },
+        ]
+      : isMageStyle || useMagicBanePivot
+        ? [
+            {
+              name: 'Blood Wings',
+              slotType: 'defense',
+              category: 'Magic',
+              reason: 'High Magic Power + regenerating protective shield',
+            },
+            {
+              name: 'Holy Crystal',
+              slotType: 'core',
+              category: 'Magic',
+              reason: 'Late-game Magic Power amplifier',
+            },
+            {
+              name: 'Winter Crown',
+              slotType: 'defense',
+              category: 'Defense',
+              reason: 'Active freeze invulnerability vs dive burst',
+            },
+            {
+              name: 'Immortality',
+              slotType: 'defense',
+              category: 'Defense',
+              reason: 'Late-game revive safety net',
+            },
+          ]
+        : [
+            {
+              name: 'Blade of Despair',
+              slotType: 'core',
+              category: 'Attack',
+              reason: 'High late-game Physical damage closer',
+            },
+            {
+              name: 'Rose Gold Meteor',
+              slotType: 'defense',
+              category: 'Attack',
+              reason: 'Hybrid DEF + Lifeline shield + 50% MS vs counter-burst',
+            },
+            {
+              name: 'Immortality',
+              slotType: 'defense',
+              category: 'Defense',
+              reason: 'Late-game revive safety net',
+            },
+            {
+              name: 'Winter Crown',
+              slotType: 'defense',
+              category: 'Defense',
+              reason: 'Active freeze invulnerability vs burst combos',
+            },
+          ];
   for (const f of fallbackFillers) {
     if (items.length < 6) pushUnique(f);
   }
@@ -2797,7 +3054,17 @@ export function buildHeroPlan(params: {
       : `Spike around ${items[1]?.name} + ${items[2]?.name} (approx. 6–8 mins) to control Turtle/Mid pressure.`;
 
   const rawFinalItems = items.slice(0, 6);
-  const baseEmblemSet = buildEmblemTalentSet(hero, lane, threats, heroProfile, archInfo.archetype);
+  const baseEmblemSet = useMagicBanePivot
+    ? {
+        emblemName: 'Mage Emblem',
+        tier1Talent: 'Rupture (+5 Adaptive Pen)',
+        tier2Talent: 'Bargain Hunter (-5% Item Cost)',
+        tier3Talent: 'Lethal Ignition (3-Hit Burst Burn)',
+        reason: `Auto-pivoted Magic Bane (team has ${allyPhysCount} Physical allies): maximizes Magic burst, S2 heal & turret Ult.`,
+        riverMsBonus: 0,
+        clashPowerBonus: 10,
+      }
+    : buildEmblemTalentSet(hero, lane, threats, heroProfile, archInfo.archetype);
   let emblemSet: EmblemTalentSet =
     archInfo.archetype === 'tank' && lane !== 'Roam'
       ? {
@@ -2813,7 +3080,7 @@ export function buildHeroPlan(params: {
           riverMsBonus: 0,
           clashPowerBonus: 11,
         }
-      : archInfo.archetype === 'damage' && lane === 'EXP'
+      : archInfo.archetype === 'damage' && lane === 'EXP' && !useMagicBanePivot
         ? {
             emblemName: 'Assassin Emblem',
             tier1Talent: 'Rupture (+5 Adaptive Pen)',
@@ -2897,11 +3164,17 @@ export function buildHeroPlan(params: {
   const finalBattleSpell = retributionBlessing ? retributionBlessing.name : spell;
   const finalBattleSpellReason = retributionBlessing ? retributionBlessing.reason : spellReason;
 
-  const enhancedPlaystyleNote = allyHasArmorShred && hero.damageType === 'Physical'
-    ? `${playstyleNote} Ally armor shred active — raw Physical ATK/Crit spikes even harder.`
+  const thunderBeltSkipNote =
+    !thunderBeltCheck.viable &&
+    (THUNDER_BELT_HEROES.has(hero.id) || heroProfile?.coreItems.includes('Thunder Belt'))
+      ? ` ${thunderBeltCheck.reason}`
+      : '';
+
+  const enhancedPlaystyleNote = useMagicBanePivot
+    ? `Locked Magic Bane build (your team has ${allyPhysCount} Physical heroes) — forces mixed damage so enemies cannot stack pure armor.`
     : scenarioFocus === 'behind_defend'
-      ? `Behind-state pivot: dropped snowball traps (Sky Piercer) — stall waves & protect carries until 3-item spike.`
-      : playstyleNote;
+      ? `Locked Behind/Defend build: dropped snowball/stacking traps (Sky Piercer / Thunder Belt) for instant survival.${thunderBeltSkipNote}`
+      : `${playstyleNote}${allyHasArmorShred && hero.damageType === 'Physical' ? ' Ally armor shred active — raw Physical ATK/Crit spikes harder.' : ''}${thunderBeltSkipNote}`;
 
   return {
     hero,

@@ -120,6 +120,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
   }, [initialBuildFilter]);
   const [scenarioFocus, setScenarioFocus] = useState<AiBuildScenarioFocus>('balanced');
   const [archetypeOverrides, setArchetypeOverrides] = useState<Record<string, BuildArchetypeOverride>>({});
+  const [expandedDetailsKeys, setExpandedDetailsKeys] = useState<Record<string, boolean>>({});
   const [viabilityHeroKey, setViabilityHeroKey] = useState<string | null>(null);
 
   // Optional Per-Hero AI Precision Build, Emblem & Battle Spell state
@@ -932,74 +933,17 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                       </div>
                     )}
 
-                    {/* Minute 2:00 - 4:30 Early Sub-Item Component Rushes */}
-                    {plan.earlyComponentRushes && plan.earlyComponentRushes.length > 0 && (
-                      <div className="rounded-lg bg-[#F5B700]/[0.06] border border-[#F5B700]/35 px-2.5 py-2 space-y-1.5">
-                        <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#F5B700]">
-                          Early Component Rush (Min 2:00 – 4:30)
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                          {plan.earlyComponentRushes.map((rush) => (
-                            <div
-                              key={`${plan.hero.id}-rush-${rush.itemName}`}
-                              className="rounded-md bg-[#0B101D] border border-slate-800 px-2 py-1.5"
-                            >
-                              <div className="flex items-center justify-between gap-1 text-[10.5px]">
-                                <span className="font-bold text-amber-200">{rush.itemName}</span>
-                                <span className="font-mono-num text-[9.5px] text-emerald-300 font-bold">
-                                  {rush.costGold}g · {rush.buyMinute}
-                                </span>
-                              </div>
-                              <div className="text-[9.5px] text-slate-400 leading-snug mt-0.5">
-                                {rush.reason}{' '}
-                                <span className="text-slate-500">(→ {rush.buildsInto})</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 6-Item Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {plan.items.map((item, idx) => (
-                        <div
-                          key={`${plan.hero.id}-${item.name}`}
-                          className={`rounded-lg p-2 border flex flex-col justify-between ${
-                            item.slotType === 'counter'
-                              ? 'bg-[#F5B700]/[0.07] border-[#F5B700]/45'
-                              : 'bg-[#121826] border-slate-800'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-1">
-                            <span className="text-[11.5px] font-bold text-white leading-tight">
-                              {idx + 1}. {item.name}
-                            </span>
-                            <span
-                              className={`shrink-0 text-[8.5px] font-bold uppercase px-1 py-0.5 rounded border ${SLOT_BADGE[item.slotType].className}`}
-                            >
-                              {SLOT_BADGE[item.slotType].label}
-                            </span>
-                          </div>
-                          <p className="text-[9.5px] text-slate-400 mt-1 leading-snug">
-                            {item.reason}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Telemetry Strip: Scaling Tempo + CDR Cap Guard + Direct 1v1 Lane + Rotation Tempo */}
-                    {(plan.scalingTempoTag || plan.cdrSummary || plan.directLaneMatchup || plan.rotationTempo) && (
-                      <div className="rounded-lg bg-[#080D18] border border-slate-800/90 px-2.5 py-2 space-y-1.5 text-[10px]">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {plan.scalingTempoTag && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-500/35 font-semibold">
-                              {plan.scalingTempoTag}
-                            </span>
-                          )}
+                    {/* ONE SURE 6-ITEM BUILD (Locked for active scenario & verified compatible) */}
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                        <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wider text-emerald-300">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          One Sure Build · {SCENARIO_FOCUS_OPTIONS.find((s) => s.id === scenarioFocus)?.label}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
                           {plan.cdrSummary && (
                             <span
-                              className={`px-1.5 py-0.5 rounded font-mono-num font-bold border ${
+                              className={`px-1.5 py-0.5 rounded font-mono-num text-[9px] font-bold border ${
                                 plan.cdrSummary.autoSwappedBoots
                                   ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/45'
                                   : 'bg-slate-800/80 text-slate-300 border-slate-700'
@@ -1007,12 +951,11 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                               title={plan.cdrSummary.note}
                             >
                               CDR {plan.cdrSummary.totalCdrPct}/{plan.cdrSummary.capPct}%
-                              {plan.cdrSummary.autoSwappedBoots ? ' ✓ Boot-Swapped' : ''}
                             </span>
                           )}
                           {plan.rotationTempo && (
                             <span
-                              className={`px-1.5 py-0.5 rounded font-mono-num font-semibold border ${
+                              className={`px-1.5 py-0.5 rounded font-mono-num text-[9px] font-semibold border ${
                                 plan.rotationTempo.status === 'faster'
                                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                                   : plan.rotationTempo.status === 'slower'
@@ -1021,129 +964,150 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                               }`}
                               title={plan.rotationTempo.recommendation}
                             >
-                              River Tempo: {plan.rotationTempo.deltaMs >= 0 ? '+' : ''}
+                              Tempo {plan.rotationTempo.deltaMs >= 0 ? '+' : ''}
                               {plan.rotationTempo.deltaMs} MS
                             </span>
                           )}
                         </div>
-                        {plan.directLaneMatchup && (
-                          <div className="text-slate-300 leading-snug">
-                            <span
-                              className={`font-bold ${
-                                plan.directLaneMatchup.pressureLevel === 'high'
-                                  ? 'text-[#FF2A5F]'
-                                  : 'text-[#00E5FF]'
-                              }`}
-                            >
-                              1v1 vs {plan.directLaneMatchup.enemyHeroName}:{' '}
-                            </span>
-                            {plan.directLaneMatchup.laneTip}
-                          </div>
-                        )}
-                        {plan.rotationTempo && plan.rotationTempo.status !== 'even' && (
-                          <div className="text-slate-400 leading-snug">
-                            <span className="font-semibold text-cyan-300">Rotation: </span>
-                            {plan.rotationTempo.recommendation}
-                          </div>
-                        )}
                       </div>
-                    )}
 
-                    {/* Creative Pro Tech Callout + Damage-Mix Balance Adaptation */}
-                    {(plan.proTechTip || plan.damageMixAdaptation) && (
-                      <div className="space-y-1.5">
-                        {plan.proTechTip && (
-                          <div className="rounded-lg bg-gradient-to-r from-violet-500/12 via-cyan-500/8 to-transparent border border-violet-400/40 px-2.5 py-2 text-[10px]">
-                            <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                              <span className="px-1.5 py-0.5 rounded bg-violet-500/25 text-violet-200 border border-violet-400/50 font-mono-num text-[8.5px] font-extrabold uppercase tracking-wider">
-                                {plan.proTechTip.badge}
-                              </span>
-                              <span className="font-bold text-white text-[10.5px]">
-                                {plan.proTechTip.title}
-                              </span>
-                            </div>
-                            <p className="text-slate-300 leading-snug">{plan.proTechTip.detail}</p>
-                          </div>
-                        )}
-                        {plan.damageMixAdaptation && (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {plan.items.map((item, idx) => (
                           <div
-                            className={`rounded-lg px-2.5 py-1.5 text-[10px] border leading-snug ${
-                              plan.damageMixAdaptation.severity === 'pivot'
-                                ? 'bg-amber-500/12 border-amber-400/45 text-amber-100'
-                                : 'bg-[#FF2A5F]/10 border-[#FF2A5F]/40 text-rose-100'
+                            key={`${plan.hero.id}-${item.name}`}
+                            className={`rounded-lg p-2 border flex flex-col justify-between ${
+                              item.slotType === 'counter'
+                                ? 'bg-[#F5B700]/[0.07] border-[#F5B700]/45'
+                                : 'bg-[#121826] border-slate-800'
                             }`}
                           >
-                            <strong className="uppercase text-[9px] tracking-wider mr-1">
-                              {plan.damageMixAdaptation.severity === 'pivot'
-                                ? 'Hybrid Pivot:'
-                                : 'Damage-Split Alert:'}
-                            </strong>
-                            {plan.damageMixAdaptation.note}
+                            <div className="flex items-start justify-between gap-1">
+                              <span className="text-[11.5px] font-bold text-white leading-tight">
+                                {idx + 1}. {item.name}
+                              </span>
+                              <span
+                                className={`shrink-0 text-[8.5px] font-bold uppercase px-1 py-0.5 rounded border ${SLOT_BADGE[item.slotType].className}`}
+                              >
+                                {SLOT_BADGE[item.slotType].label}
+                              </span>
+                            </div>
+                            <p className="text-[9.5px] text-slate-400 mt-1 leading-snug">
+                              {item.reason}
+                            </p>
                           </div>
-                        )}
+                        ))}
                       </div>
-                    )}
+                    </div>
 
-                    {/* 4-Stage Power-Spike Buy Timeline (2:00 -> 5:30 -> 9:00 -> 14:00+) */}
-                    {plan.spikeTimeline && plan.spikeTimeline.length > 0 && (
-                      <div className="rounded-lg bg-[#080D18] border border-slate-800/90 px-2.5 py-2 space-y-1.5">
-                        <div className="text-[9px] font-bold uppercase tracking-wider text-cyan-300">
-                          Power-Spike Buy Timeline
+                    {/* Concise 1-Line Build Reason + Optional Expandable Deep Details */}
+                    <div className="pt-2 border-t border-slate-800/80 space-y-2 text-[10.5px] text-slate-300">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="leading-snug flex-1 min-w-[200px]">
+                          <span className="text-[#00E5FF] font-semibold">Why This Build: </span>
+                          {plan.playstyleNote}
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                          {plan.spikeTimeline.map((st) => (
-                            <div
-                              key={`${plan.hero.id}-spike-${st.minute}`}
-                              className="rounded-md bg-[#0E1525] border border-slate-800 px-2 py-1.5"
-                              title={st.gameplan}
-                            >
-                              <div className="flex items-center justify-between text-[9.5px] font-mono-num">
-                                <span className="font-bold text-[#00E5FF]">{st.minute}</span>
-                                <span className="text-emerald-300/90">{st.goldApprox}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedDetailsKeys((prev) => ({
+                              ...prev,
+                              [overrideKey]: !prev[overrideKey],
+                            }))
+                          }
+                          className="shrink-0 px-2 py-0.5 rounded-md text-[9.5px] font-semibold bg-[#0A101E] text-slate-300 border border-slate-700 hover:border-[#00E5FF]/50 hover:text-white transition-colors cursor-pointer"
+                        >
+                          {expandedDetailsKeys[overrideKey]
+                            ? '▾ Hide Buy Timing & 18m+ Swap'
+                            : '▸ Buy Timing, 1v1 Lane & 18m+ Swap'}
+                        </button>
+                      </div>
+
+                      {expandedDetailsKeys[overrideKey] && (
+                        <div className="space-y-2 pt-1">
+                          {plan.directLaneMatchup && (
+                            <div className="rounded-lg bg-[#080D18] border border-slate-800 px-2.5 py-1.5 text-[10px] leading-snug">
+                              <span
+                                className={`font-bold ${
+                                  plan.directLaneMatchup.pressureLevel === 'high'
+                                    ? 'text-[#FF2A5F]'
+                                    : 'text-[#00E5FF]'
+                                }`}
+                              >
+                                1v1 vs {plan.directLaneMatchup.enemyHeroName}:{' '}
+                              </span>
+                              {plan.directLaneMatchup.laneTip}
+                            </div>
+                          )}
+
+                          {plan.earlyComponentRushes && plan.earlyComponentRushes.length > 0 && (
+                            <div className="rounded-lg bg-[#F5B700]/[0.06] border border-[#F5B700]/35 px-2.5 py-2 space-y-1.5">
+                              <div className="text-[9px] font-bold uppercase tracking-wider text-[#F5B700]">
+                                Early Component Rush (Min 2:00 – 4:30)
                               </div>
-                              <div className="text-[10px] font-semibold text-white leading-tight mt-0.5 truncate" title={st.milestone}>
-                                {st.milestone}
-                              </div>
-                              <div className="text-[8.5px] text-slate-400 leading-snug mt-0.5 line-clamp-2">
-                                {st.gameplan}
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                {plan.earlyComponentRushes.map((rush) => (
+                                  <div
+                                    key={`${plan.hero.id}-rush-${rush.itemName}`}
+                                    className="rounded-md bg-[#0B101D] border border-slate-800 px-2 py-1.5"
+                                  >
+                                    <div className="flex items-center justify-between gap-1 text-[10px]">
+                                      <span className="font-bold text-amber-200">{rush.itemName}</span>
+                                      <span className="font-mono-num text-[9px] text-emerald-300 font-bold">
+                                        {rush.costGold}g · {rush.buyMinute}
+                                      </span>
+                                    </div>
+                                    <div className="text-[9px] text-slate-400 leading-snug mt-0.5">
+                                      {rush.reason}{' '}
+                                      <span className="text-slate-500">(→ {rush.buildsInto})</span>
+                                    </div>
+                                  </div>
+                                ))}
                               </div>
                             </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                          )}
 
-                    {/* Build Timing / Situational Contingency Swap / 18+ Min Active Swap Chain */}
-                    <div className="pt-2 border-t border-slate-800/80 space-y-1.5 text-[10.5px] text-slate-300">
-                      <div>
-                        <span className="text-[#00E5FF] font-semibold">Build Timing: </span>
-                        {plan.playstyleNote}
-                      </div>
-                      {plan.situationalSwap && (
-                        <div className="rounded-md bg-amber-500/[0.07] border border-amber-500/30 px-2 py-1 text-[9.5px] text-amber-100 leading-snug">
-                          <span className="font-bold text-[#F5B700]">
-                            If {plan.situationalSwap.ifThreat}:{' '}
-                          </span>
-                          Swap <span className="line-through text-slate-400">{plan.situationalSwap.swapOut}</span> →{' '}
-                          <span className="font-bold text-emerald-300">{plan.situationalSwap.swapIn}</span>{' '}
-                          <span className="text-slate-300">({plan.situationalSwap.reason})</span>
-                        </div>
-                      )}
-                      {plan.lateGameSwapChain && plan.lateGameSwapChain.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1 text-[9.5px] text-slate-400">
-                          <span className="font-bold text-violet-300 uppercase tracking-wider mr-0.5">
-                            18m+ Swap:
-                          </span>
-                          {plan.lateGameSwapChain.map((step, si) => (
-                            <React.Fragment key={`${plan.hero.id}-swap-${si}`}>
-                              <span className="px-1.5 py-0.5 rounded bg-violet-500/12 text-violet-200 border border-violet-500/30">
-                                {step}
+                          {plan.spikeTimeline && plan.spikeTimeline.length > 0 && (
+                            <div className="rounded-lg bg-[#080D18] border border-slate-800/90 px-2.5 py-2 space-y-1.5">
+                              <div className="text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                                Power-Spike Buy Timeline
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                {plan.spikeTimeline.map((st) => (
+                                  <div
+                                    key={`${plan.hero.id}-spike-${st.minute}`}
+                                    className="rounded-md bg-[#0E1525] border border-slate-800 px-2 py-1.5"
+                                    title={st.gameplan}
+                                  >
+                                    <div className="flex items-center justify-between text-[9px] font-mono-num">
+                                      <span className="font-bold text-[#00E5FF]">{st.minute}</span>
+                                      <span className="text-emerald-300/90">{st.goldApprox}</span>
+                                    </div>
+                                    <div className="text-[9.5px] font-semibold text-white leading-tight mt-0.5 truncate" title={st.milestone}>
+                                      {st.milestone}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {plan.lateGameSwapChain && plan.lateGameSwapChain.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 text-[9.5px] text-slate-400">
+                              <span className="font-bold text-violet-300 uppercase tracking-wider mr-0.5">
+                                18m+ Active Swap:
                               </span>
-                              {si < plan.lateGameSwapChain!.length - 1 && (
-                                <span className="text-slate-600">→</span>
-                              )}
-                            </React.Fragment>
-                          ))}
+                              {plan.lateGameSwapChain.map((step, si) => (
+                                <React.Fragment key={`${plan.hero.id}-swap-${si}`}>
+                                  <span className="px-1.5 py-0.5 rounded bg-violet-500/12 text-violet-200 border border-violet-500/30">
+                                    {step}
+                                  </span>
+                                  {si < plan.lateGameSwapChain!.length - 1 && (
+                                    <span className="text-slate-600">→</span>
+                                  )}
+                                </React.Fragment>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
