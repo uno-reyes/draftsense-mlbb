@@ -985,11 +985,21 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                               <span className="text-[11.5px] font-bold text-white leading-tight">
                                 {idx + 1}. {item.name}
                               </span>
-                              <span
-                                className={`shrink-0 text-[8.5px] font-bold uppercase px-1 py-0.5 rounded border ${SLOT_BADGE[item.slotType].className}`}
-                              >
-                                {SLOT_BADGE[item.slotType].label}
-                              </span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {item.estMinuteLabel && (
+                                  <span
+                                    className="font-mono-num text-[8.5px] font-bold px-1 py-0.5 rounded bg-cyan-500/12 text-cyan-300 border border-cyan-500/30"
+                                    title={item.costGold ? `Item cost: ${item.costGold}g` : undefined}
+                                  >
+                                    {item.estMinuteLabel}
+                                  </span>
+                                )}
+                                <span
+                                  className={`text-[8.5px] font-bold uppercase px-1 py-0.5 rounded border ${SLOT_BADGE[item.slotType].className}`}
+                                >
+                                  {SLOT_BADGE[item.slotType].label}
+                                </span>
+                              </div>
                             </div>
                             <p className="text-[9.5px] text-slate-400 mt-1 leading-snug">
                               {item.reason}

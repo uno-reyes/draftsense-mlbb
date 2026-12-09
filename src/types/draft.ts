@@ -370,6 +370,9 @@ export interface BuildItemRecommendation {
   category: 'Attack' | 'Magic' | 'Defense' | 'Movement' | 'Jungle/Roam';
   reason: string;
   triggeredBy?: string[]; // Enemy hero names that triggered this counter item
+  costGold?: number;
+  estMinuteLabel?: string; // e.g. "~4:15" computed from Lane GPM + Scenario pace
+  estMinute?: number; // numeric minutes for timing-viability validation
 }
 
 export interface EmblemTalentSet {

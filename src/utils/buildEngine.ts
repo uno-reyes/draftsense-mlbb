@@ -182,6 +182,151 @@ const ROSE_GOLD_FIGHTERS = new Set([
   'alucard', 'alpha', 'freya', 'sun', 'argus', 'ruby', 'sora', 'masha', 'lukas',
 ]);
 
+const ITEM_GOLD_COST: Record<string, number> = {
+  'Tough Boots': 700,
+  'Warrior Boots': 720,
+  'Magic Shoes': 710,
+  'Arcane Boots': 690,
+  'Swift Boots': 710,
+  'Rapid Boots': 750,
+  'Sky Piercer': 1500,
+  'Thunder Belt': 1820,
+  'Clock of Destiny': 1950,
+  'Dominance Ice': 2010,
+  'Flask of the Oasis': 1850,
+  'Fleeting Time': 2050,
+  'War Axe': 2100,
+  'Hunter Strike': 2010,
+  'Sea Halberd': 2050,
+  'Glowing Wand': 2150,
+  'Genius Wand': 2000,
+  'Enchanted Talisman': 1870,
+  'Wishing Lantern': 2250,
+  'Blade of the Heptaseas': 1950,
+  'Corrosion Scythe': 2050,
+  'Demon Hunter Sword': 2180,
+  'Golden Staff': 2000,
+  "Haas's Claws": 2020,
+  "Berserker's Fury": 2390,
+  'Great Dragon Spear': 2140,
+  'Malefic Roar': 2060,
+  'Malefic Gun': 2060,
+  'Wind of Nature': 1910,
+  'Rose Gold Meteor': 1820,
+  'Endless Battle': 2470,
+  'Blade of Despair': 3010,
+  'Holy Crystal': 3000,
+  'Divine Glaive': 1970,
+  'Lightning Truncheon': 2250,
+  'Feather of Heaven': 2030,
+  'Starlium Scythe': 2220,
+  'Concentrated Energy': 2020,
+  'Blood Wings': 2100,
+  'Winter Crown': 1910,
+  'Immortality': 2120,
+  'Antique Cuirass': 2170,
+  "Athena's Shield": 2150,
+  'Radiant Armor': 1880,
+  'Chastise Pauldron': 2100,
+  'Cursed Helmet': 1910,
+  'Guardian Helmet': 2200,
+  'Oracle': 1850,
+  'Brute Force Breastplate': 1870,
+  "Queen's Wings": 2250,
+  'Blade Armor': 1910,
+  'Ice Queen Wand': 2240,
+};
+
+const LANE_BASE_GPM: Record<Lane, number> = {
+  Gold: 760,
+  Jungle: 740,
+  Mid: 640,
+  EXP: 620,
+  Roam: 440,
+};
+
+export function getEffectiveLaneGpm(
+  lane: Lane,
+  scenarioFocus: AiBuildScenarioFocus = 'balanced'
+): number {
+  const base = LANE_BASE_GPM[lane] ?? 620;
+  const mult =
+    scenarioFocus === 'ahead_snowball'
+      ? 1.14
+      : scenarioFocus === 'behind_defend'
+        ? 0.84
+        : 1.0;
+  return Math.round(base * mult);
+}
+
+export function getItemGoldCost(name: string): number {
+  return ITEM_GOLD_COST[getBaseItemName(name)] ?? 2050;
+}
+
+function formatEstMinute(minFloat: number): string {
+  const totalSec = Math.max(55, Math.round(minFloat * 60));
+  const mins = Math.floor(totalSec / 60);
+  const secs = Math.floor((totalSec % 60) / 15) * 15; // clean 15s steps
+  return `~${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Checks whether an item is still useful/stackable at the estimated game minute it would finish.
+ * E.g. Sky Piercer after 6:30 or Thunder Belt after 7:45 is too late to stack effectively!
+ */
+export function isItemUsefulAtMinute(
+  itemName: string,
+  slotIndex: number,
+  estMinute: number
+): { useful: boolean; reason?: string } {
+  const base = getBaseItemName(itemName);
+  if (base === 'Sky Piercer' && (slotIndex >= 2 || estMinute > 6.5)) {
+    return {
+      useful: false,
+      reason: `Skipped Sky Piercer at ${formatEstMinute(estMinute)} (too late to stack — instant Pen/ATK is stronger).`,
+    };
+  }
+  if (base === 'Thunder Belt' && (slotIndex >= 3 || estMinute > 7.8)) {
+    return {
+      useful: false,
+      reason: `Skipped Thunder Belt at ${formatEstMinute(estMinute)} (too late to build Hybrid DEF stacks — instant flat EHP is stronger).`,
+    };
+  }
+  if (base === 'Clock of Destiny' && (slotIndex >= 3 || estMinute > 8.5)) {
+    return {
+      useful: false,
+      reason: `Skipped Clock of Destiny at ${formatEstMinute(estMinute)} (past early scaling window — immediate Magic Power is stronger).`,
+    };
+  }
+  if (base === 'Cursed Helmet' && (slotIndex >= 3 || estMinute > 7.8)) {
+    return {
+      useful: false,
+      reason: `Skipped Cursed Helmet at ${formatEstMinute(estMinute)} (early clear window passed — Guardian Helmet / Dominance Ice scales better).`,
+    };
+  }
+  return { useful: true };
+}
+
+export function annotateItemBuildTimings(
+  items: BuildItemRecommendation[],
+  lane: Lane,
+  scenarioFocus: AiBuildScenarioFocus = 'balanced'
+): BuildItemRecommendation[] {
+  const gpm = getEffectiveLaneGpm(lane, scenarioFocus);
+  let cumGold = 0;
+  return items.map((item) => {
+    const cost = getItemGoldCost(item.name);
+    cumGold += cost;
+    const estMinute = Math.round((cumGold / gpm) * 10) / 10;
+    return {
+      ...item,
+      costGold: cost,
+      estMinute,
+      estMinuteLabel: formatEstMinute(estMinute),
+    };
+  });
+}
+
 const ITEM_CDR_PCT: Record<string, number> = {
   'Magic Shoes': 10,
   'Enchanted Talisman': 20,
@@ -753,10 +898,16 @@ function buildSpikeTimeline(
   const counterOrCore3 = items[3]?.name ?? 'Counter Slot';
   const closer = items[5]?.name ?? 'Defense Closer';
 
+  const fmtGoldK = (g: number) => `~${(g / 1000).toFixed(1)}k g`;
+  const g0 = (items[0]?.costGold ?? 700) + (rushes[0]?.costGold ?? 700);
+  const g1 = (items[0]?.costGold ?? 700) + (items[1]?.costGold ?? 2000);
+  const g3 = g1 + (items[2]?.costGold ?? 2050) + (items[3]?.costGold ?? 2050);
+  const g5 = items.reduce((s, it) => s + (it.costGold ?? 2000), 0);
+
   return [
     {
-      minute: '2:00',
-      goldApprox: '~1.5k g',
+      minute: items[0]?.estMinuteLabel ?? '~1:30',
+      goldApprox: fmtGoldK(g0),
       milestone: rushLabel,
       gameplan:
         lane === 'Jungle'
@@ -766,20 +917,20 @@ function buildSpikeTimeline(
             : 'Secure lane wave priority & survive Lv.4 ganks.',
     },
     {
-      minute: '5:30',
-      goldApprox: '~3.6k g',
+      minute: items[1]?.estMinuteLabel ?? '~4:15',
+      goldApprox: fmtGoldK(g1),
       milestone: core1,
       gameplan: `1st-item spike online — ${hero.name} wins short trades & forces outer turret plates.`,
     },
     {
-      minute: '9:00',
-      goldApprox: '~6.5k g',
+      minute: items[3]?.estMinuteLabel ?? '~10:30',
+      goldApprox: fmtGoldK(g3),
       milestone: `${core2} + ${counterOrCore3}`,
-      gameplan: '2-core + counter online — prime window to force 8:00/10:00 Lord fights.',
+      gameplan: '2-core + counter online — prime window to force Lord & mid-game teamfights.',
     },
     {
-      minute: '14:00+',
-      goldApprox: '~11.5k g',
+      minute: items[5]?.estMinuteLabel ?? '~16:30',
+      goldApprox: fmtGoldK(g5),
       milestone: `Full 6-Slot (${closer})`,
       gameplan: 'Save active/revive cooldown for decisive Enhanced Lord teamfight & instant 6th-slot swap.',
     },
@@ -1917,12 +2068,26 @@ export function buildHeroPlan(params: {
     (e) => e.damageType === 'Physical' || e.damageType === 'Hybrid'
   ).length;
 
+  const effectiveGpm = getEffectiveLaneGpm(lane, scenarioFocus);
+  const timingSkipNotes: string[] = [];
+
   const CRIT_CONFLICT_ITEMS = new Set(["Berserker's Fury", "Haas's Claws", 'Great Dragon Spear']);
   const items: BuildItemRecommendation[] = [boots];
   const pushUnique = (item: BuildItemRecommendation) => {
     if (items.length >= 6) return;
     if (items.some((x) => x.name === item.name)) return;
     const baseName = getBaseItemName(item.name);
+
+    // Time-Window Usefulness Cutoff: check exact estimated build minute before allowing stacking/early items!
+    const currentCumGold = items.reduce((sum, x) => sum + getItemGoldCost(x.name), 0);
+    const projectedMin = (currentCumGold + getItemGoldCost(baseName)) / effectiveGpm;
+    const timingCheck = isItemUsefulAtMinute(baseName, items.length, projectedMin);
+    if (!timingCheck.useful) {
+      if (timingCheck.reason && !timingSkipNotes.includes(timingCheck.reason)) {
+        timingSkipNotes.push(timingCheck.reason);
+      }
+      return;
+    }
 
     // Practicality Guard #1: Never recommend Thunder Belt when hard to stack (Jungle / Behind / 4+ ranged kite)
     if (baseName === 'Thunder Belt' && !thunderBeltCheck.viable) {
@@ -3130,8 +3295,9 @@ export function buildHeroPlan(params: {
     };
   }
 
-  // Enforce MLBB 40% (45% w/ Enchanted Talisman) CDR Cap Guard!
-  const { items: finalItems, cdrSummary } = enforceCdrCap(rawFinalItems, emblemSet.emblemName, hero);
+  // Enforce MLBB 40% (45% w/ Enchanted Talisman) CDR Cap Guard + Annotate Exact Estimated Build Minutes!
+  const { items: cdrSafeItems, cdrSummary } = enforceCdrCap(rawFinalItems, emblemSet.emblemName, hero);
+  const finalItems = annotateItemBuildTimings(cdrSafeItems, lane, scenarioFocus);
 
   const baseRushes = chooseEarlyComponentRushes(hero, lane, threats, finalItems);
   const earlyComponentRushes =
@@ -3170,11 +3336,12 @@ export function buildHeroPlan(params: {
       ? ` ${thunderBeltCheck.reason}`
       : '';
 
+  const timingSkipSummary = timingSkipNotes.length > 0 ? ` ${timingSkipNotes[0]}` : '';
   const enhancedPlaystyleNote = useMagicBanePivot
     ? `Locked Magic Bane build (your team has ${allyPhysCount} Physical heroes) — forces mixed damage so enemies cannot stack pure armor.`
     : scenarioFocus === 'behind_defend'
-      ? `Locked Behind/Defend build: dropped snowball/stacking traps (Sky Piercer / Thunder Belt) for instant survival.${thunderBeltSkipNote}`
-      : `${playstyleNote}${allyHasArmorShred && hero.damageType === 'Physical' ? ' Ally armor shred active — raw Physical ATK/Crit spikes harder.' : ''}${thunderBeltSkipNote}`;
+      ? `Locked Behind/Defend build: dropped snowball/stacking traps (Sky Piercer / Thunder Belt) for instant survival.${thunderBeltSkipNote}${timingSkipSummary}`
+      : `${playstyleNote}${allyHasArmorShred && hero.damageType === 'Physical' ? ' Ally armor shred active — raw Physical ATK/Crit spikes harder.' : ''}${thunderBeltSkipNote}${timingSkipSummary}`;
 
   return {
     hero,
