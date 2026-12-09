@@ -210,8 +210,9 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
         userSide,
         userSlotIndex,
         archetypeOverrides,
+        scenarioFocus,
       }),
-    [blueSlots, redSlots, heroMap, userSide, userSlotIndex, archetypeOverrides]
+    [blueSlots, redSlots, heroMap, userSide, userSlotIndex, archetypeOverrides, scenarioFocus]
   );
 
   const allyBuilds =
@@ -665,9 +666,27 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                           </span>
                         </button>
 
-                        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold">
-                          <Shield className="w-3 h-3 shrink-0" />
-                          <span>{plan.battleSpell}</span>
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                          <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold">
+                            <Shield className="w-3 h-3 shrink-0" />
+                            <span>{plan.battleSpell}</span>
+                          </div>
+                          {plan.roamBlessing && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 text-[10px] font-bold"
+                              title={plan.roamBlessing.reason}
+                            >
+                              Roam: {plan.roamBlessing.name}
+                            </span>
+                          )}
+                          {plan.retributionBlessing && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/45 text-sky-200 text-[10px] font-bold"
+                              title={plan.retributionBlessing.reason}
+                            >
+                              {plan.retributionBlessing.name}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -969,10 +988,90 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                       ))}
                     </div>
 
-                    {/* Build Timing / Synergy Footer */}
-                    <div className="pt-2 border-t border-slate-800/80 text-[10.5px] text-slate-300">
-                      <span className="text-[#00E5FF] font-semibold">Build Timing: </span>
-                      {plan.playstyleNote}
+                    {/* Telemetry Strip: Scaling Tempo + CDR Cap Guard + Direct 1v1 Lane + Rotation Tempo */}
+                    {(plan.scalingTempoTag || plan.cdrSummary || plan.directLaneMatchup || plan.rotationTempo) && (
+                      <div className="rounded-lg bg-[#080D18] border border-slate-800/90 px-2.5 py-2 space-y-1.5 text-[10px]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {plan.scalingTempoTag && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-500/35 font-semibold">
+                              {plan.scalingTempoTag}
+                            </span>
+                          )}
+                          {plan.cdrSummary && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded font-mono-num font-bold border ${
+                                plan.cdrSummary.autoSwappedBoots
+                                  ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/45'
+                                  : 'bg-slate-800/80 text-slate-300 border-slate-700'
+                              }`}
+                              title={plan.cdrSummary.note}
+                            >
+                              CDR {plan.cdrSummary.totalCdrPct}/{plan.cdrSummary.capPct}%
+                              {plan.cdrSummary.autoSwappedBoots ? ' ✓ Boot-Swapped' : ''}
+                            </span>
+                          )}
+                          {plan.rotationTempo && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded font-mono-num font-semibold border ${
+                                plan.rotationTempo.status === 'faster'
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                                  : plan.rotationTempo.status === 'slower'
+                                    ? 'bg-[#FF2A5F]/15 text-rose-200 border-[#FF2A5F]/40'
+                                    : 'bg-slate-800/80 text-slate-300 border-slate-700'
+                              }`}
+                              title={plan.rotationTempo.recommendation}
+                            >
+                              River Tempo: {plan.rotationTempo.deltaMs >= 0 ? '+' : ''}
+                              {plan.rotationTempo.deltaMs} MS
+                            </span>
+                          )}
+                        </div>
+                        {plan.directLaneMatchup && (
+                          <div className="text-slate-300 leading-snug">
+                            <span
+                              className={`font-bold ${
+                                plan.directLaneMatchup.pressureLevel === 'high'
+                                  ? 'text-[#FF2A5F]'
+                                  : 'text-[#00E5FF]'
+                              }`}
+                            >
+                              1v1 vs {plan.directLaneMatchup.enemyHeroName}:{' '}
+                            </span>
+                            {plan.directLaneMatchup.laneTip}
+                          </div>
+                        )}
+                        {plan.rotationTempo && plan.rotationTempo.status !== 'even' && (
+                          <div className="text-slate-400 leading-snug">
+                            <span className="font-semibold text-cyan-300">Rotation: </span>
+                            {plan.rotationTempo.recommendation}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Build Timing / Synergy Footer + 18+ Min Active Swap Chain */}
+                    <div className="pt-2 border-t border-slate-800/80 space-y-1.5 text-[10.5px] text-slate-300">
+                      <div>
+                        <span className="text-[#00E5FF] font-semibold">Build Timing: </span>
+                        {plan.playstyleNote}
+                      </div>
+                      {plan.lateGameSwapChain && plan.lateGameSwapChain.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 text-[9.5px] text-slate-400">
+                          <span className="font-bold text-violet-300 uppercase tracking-wider mr-0.5">
+                            18m+ Swap:
+                          </span>
+                          {plan.lateGameSwapChain.map((step, si) => (
+                            <React.Fragment key={`${plan.hero.id}-swap-${si}`}>
+                              <span className="px-1.5 py-0.5 rounded bg-violet-500/12 text-violet-200 border border-violet-500/30">
+                                {step}
+                              </span>
+                              {si < plan.lateGameSwapChain!.length - 1 && (
+                                <span className="text-slate-600">→</span>
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

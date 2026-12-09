@@ -1,4 +1,5 @@
 import type {
+  AiBuildScenarioFocus,
   BuildArchetypeOverride,
   BuildArchetypeStyle,
   BuildItemRecommendation,
@@ -16,6 +17,7 @@ import {
   NO_MANA_HERO_IDS,
   type CuratedHeroBuildProfile,
 } from '../data/heroBuildProfiles';
+import { estimateHeroMovementProfile } from './movementSpeed';
 
 export interface MlbbPenetrationMathResult {
   avgEnemyDef: number;
@@ -136,8 +138,8 @@ function analyzeEnemyThreats(enemyHeroes: Hero[]): ThreatProfile {
   );
   const trueBurstHeroes = enemyHeroes.filter(
     (h) =>
-      (h.damageType === 'True' && h.attributes.burst >= 80) ||
-      ['lesley', 'aldous', 'brody'].includes(h.id)
+      h.damageType === 'True' ||
+      ['lesley', 'karrie', 'alpha', 'x_borg', 'martis', 'gord', 'balmond', 'aldous', 'brody'].includes(h.id)
   );
   const heavyCCHeroes = enemyHeroes.filter((h) => h.attributes.cc >= 82);
   const diveAssassins = enemyHeroes.filter(
@@ -180,10 +182,409 @@ const ROSE_GOLD_FIGHTERS = new Set([
   'alucard', 'alpha', 'freya', 'sun', 'argus', 'ruby', 'sora', 'masha', 'lukas',
 ]);
 
+const ITEM_CDR_PCT: Record<string, number> = {
+  'Magic Shoes': 10,
+  'Enchanted Talisman': 20,
+  'Fleeting Time': 15,
+  'Oracle': 10,
+  'War Axe': 10,
+  'Hunter Strike': 10,
+  'Endless Battle': 10,
+  'Thunder Belt': 10,
+  'Brute Force Breastplate': 10,
+  "Queen's Wings": 10,
+  'Wishing Lantern': 10,
+  'Great Dragon Spear': 10,
+  'Flask of the Oasis': 10,
+  'Starlium Scythe': 10,
+  'Lightning Truncheon': 10,
+};
+
+function getBaseItemName(name: string): string {
+  return name.replace(/\s*\((Conceal|Favor|Encourage|Dire Hit)\)$/i, '').trim();
+}
+
+function getRoamBlessingSuffix(name: string): string {
+  const m = name.match(/\s*\((Conceal|Favor|Encourage|Dire Hit)\)$/i);
+  return m ? m[0] : '';
+}
+
+/**
+ * Enforces MLBB's strict 40% CDR Cap (45% with Enchanted Talisman).
+ * If a build exceeds the cap while wearing Magic Shoes, automatically swaps
+ * Magic Shoes -> Tough Boots (or Arcane Boots for burst mages) so zero gold is wasted!
+ */
+export function enforceCdrCap(
+  items: BuildItemRecommendation[],
+  emblemName: string,
+  hero: Hero
+): {
+  items: BuildItemRecommendation[];
+  cdrSummary: NonNullable<HeroBuildPlan['cdrSummary']>;
+} {
+  const hasTalisman = items.some((i) => getBaseItemName(i.name) === 'Enchanted Talisman');
+  const capPct = hasTalisman ? 45 : 40;
+  const emblemCdr = emblemName === 'Support Emblem' ? 10 : emblemName === 'Mage Emblem' ? 5 : 0;
+
+  const calcCdr = (list: BuildItemRecommendation[]) =>
+    emblemCdr + list.reduce((sum, i) => sum + (ITEM_CDR_PCT[getBaseItemName(i.name)] ?? 0), 0);
+
+  let totalCdrPct = calcCdr(items);
+  let autoSwappedBoots = false;
+  let updatedItems = items;
+
+  if (totalCdrPct > capPct && items[0] && getBaseItemName(items[0].name) === 'Magic Shoes') {
+    const suffix = getRoamBlessingSuffix(items[0].name);
+    const swapTo =
+      hero.damageType === 'Magic' && hero.attributes.burst >= 84 && !suffix
+        ? 'Arcane Boots'
+        : 'Tough Boots';
+    updatedItems = items.map((item, idx) =>
+      idx === 0
+        ? {
+            ...item,
+            name: `${swapTo}${suffix}`,
+            reason: `CDR Cap Guard (${totalCdrPct}% > ${capPct}% cap): swapped Magic Shoes → ${swapTo} for zero wasted CDR gold`,
+          }
+        : item
+    );
+    totalCdrPct = calcCdr(updatedItems);
+    autoSwappedBoots = true;
+  }
+
+  const effectiveCdr = Math.min(capPct, totalCdrPct);
+  const note = autoSwappedBoots
+    ? `Auto-swapped Magic Shoes to avoid CDR overcap → ${effectiveCdr}% / ${capPct}% cap`
+    : totalCdrPct > capPct
+      ? `${effectiveCdr}% / ${capPct}% cap (${totalCdrPct - capPct}% excess from utility passives)`
+      : `${effectiveCdr}% / ${capPct}% cap (optimal gold efficiency)`;
+
+  return {
+    items: updatedItems,
+    cdrSummary: {
+      totalCdrPct: effectiveCdr,
+      capPct,
+      autoSwappedBoots,
+      note,
+    },
+  };
+}
+
+function chooseRoamBlessing(
+  hero: Hero,
+  allyHeroes: Hero[]
+): NonNullable<HeroBuildPlan['roamBlessing']> {
+  if (hero.tags.includes('Healer') || hero.tags.includes('Shield-Sustain') || ['angela', 'floryn', 'estes', 'rafaela', 'mathilda', 'diggie'].includes(hero.id)) {
+    return {
+      name: 'Favor',
+      reason: `Amplifies ${hero.name}'s team heals/shields every 10s for clutch carry saves.`,
+    };
+  }
+  if (DIRE_HIT_ROAMERS.has(hero.id)) {
+    return {
+      name: 'Dire Hit',
+      reason: `Adds burst execute damage on pick-offs (Patch 2.2.23: poke enemies for bonus Roam gold).`,
+    };
+  }
+  const hasHardEngageKit =
+    hero.tags.includes('Hard-Engage') ||
+    hero.tags.includes('Pick-Off') ||
+    ['tigreal', 'atlas', 'khufra', 'minotaur', 'kaja', 'franco', 'marcel', 'kalea', 'chou', 'carmilla'].includes(hero.id);
+  if (hasHardEngageKit) {
+    return {
+      name: 'Conceal',
+      reason: `Team camouflage + MS burst unlocks surprise 5v5 sets & bush engages.`,
+    };
+  }
+  const allyAutoAttackers = allyHeroes.filter(
+    (a) => a.roles.includes('Marksman') || a.attributes.sustainedDps >= 84
+  );
+  return {
+    name: 'Encourage',
+    reason:
+      allyAutoAttackers.length >= 1
+        ? `Team aura (+Adaptive ATK & +ASpd) supercharges ${allyAutoAttackers[0].name} DPS in teamfights.`
+        : `Consistent team-wide Adaptive ATK + Attack Speed aura for extended 5v5 brawls.`,
+  };
+}
+
+function chooseRetributionBlessing(
+  hero: Hero,
+  enemyHeroes: Hero[]
+): NonNullable<HeroBuildPlan['retributionBlessing']> {
+  if (TANK_JUNGLERS.has(hero.id) || (hero.roles[0] === 'Tank' && hero.attributes.frontline >= 80)) {
+    return {
+      name: 'Bloody Retribution',
+      reason: `Scales off ${hero.name}'s Max HP — steals enemy HP during Turtle/Lord contests & skirmishes.`,
+    };
+  }
+  const highMobilityEnemies = enemyHeroes.filter((e) => e.attributes.mobility >= 82);
+  const iceRetriPreferred = new Set([
+    'fanny', 'ling', 'joy', 'lancelot', 'hayabusa', 'yi_sun_shin', 'granger', 'karrie', 'claude', 'roger',
+  ]);
+  if (highMobilityEnemies.length >= 2 || iceRetriPreferred.has(hero.id)) {
+    return {
+      name: 'Ice Retribution',
+      reason:
+        highMobilityEnemies.length >= 2
+          ? `Steals Movement Speed to lock down mobile enemies (${highMobilityEnemies.slice(0, 2).map((e) => e.name).join(' & ')}).`
+          : `Steals target Movement Speed for sticky chase & safe kite/escape after dives.`,
+    };
+  }
+  return {
+    name: 'Flame Retribution',
+    reason: `Steals enemy Adaptive ATK/Magic Power to win 1v1 river duels & burst carries faster.`,
+  };
+}
+
+function analyzeDirectLaneMatchup(
+  hero: Hero,
+  lane: Lane,
+  directEnemy: Hero | null
+): {
+  summary?: NonNullable<HeroBuildPlan['directLaneMatchup']>;
+  earlyRush?: EarlyComponentRush;
+  preferredLaneBoot?: 'Tough Boots' | 'Warrior Boots';
+} {
+  if (!directEnemy || lane === 'Roam') return {};
+
+  const highPressure =
+    directEnemy.powerSpikes.early >= 80 ||
+    directEnemy.attributes.burst >= 84 ||
+    directEnemy.attributes.sustain >= 84;
+  const medPressure =
+    directEnemy.powerSpikes.early >= 72 ||
+    directEnemy.attributes.burst >= 76 ||
+    directEnemy.attributes.sustain >= 76;
+  const pressureLevel: 'high' | 'medium' | 'even' = highPressure
+    ? 'high'
+    : medPressure
+      ? 'medium'
+      : 'even';
+
+  // Magic lane opponent (e.g. Harith/Natan/Lunox Gold, or Magic EXP like Esmeralda/Guinevere/Alice)
+  if (directEnemy.damageType === 'Magic' && (lane === 'Gold' || lane === 'EXP' || lane === 'Mid')) {
+    return {
+      summary: {
+        enemyHeroName: directEnemy.name,
+        pressureLevel,
+        earlyCounterItem: 'Silence Robe',
+        laneTip: `Direct ${lane} vs ${directEnemy.name} (Magic): grab Tough Boots / Silence Robe before finishing full core to survive Lv.4 all-in.`,
+      },
+      earlyRush:
+        pressureLevel !== 'even'
+          ? {
+              itemName: 'Silence Robe',
+              costGold: 1020,
+              buyMinute: '2:15 – 3:30',
+              buildsInto: directEnemy.attributes.sustainedDps >= 78 ? 'Radiant Armor' : "Athena's Shield",
+              reason: `Direct 1v1 ${lane} counter vs ${directEnemy.name}'s early Magic lane pressure.`,
+              triggeredBy: [directEnemy.name],
+            }
+          : undefined,
+      preferredLaneBoot: lane === 'Gold' || lane === 'EXP' ? 'Tough Boots' : undefined,
+    };
+  }
+
+  // High-sustain direct laner (e.g. Uranus, Ruby, Yu Zhong, Esmeralda, Alpha, Lukas, Thamuz)
+  if (directEnemy.attributes.sustain >= 82 && (lane === 'EXP' || lane === 'Gold')) {
+    const isCarry = hero.roles.includes('Marksman') || hero.roles.includes('Assassin');
+    return {
+      summary: {
+        enemyHeroName: directEnemy.name,
+        pressureLevel: 'high',
+        earlyCounterItem: isCarry ? 'Sea Halberd' : 'Black Ice Shield',
+        laneTip: `Direct ${lane} vs high-sustain ${directEnemy.name}: prioritize early Anti-Heal before extended Lv.4 trades.`,
+      },
+      earlyRush: !isCarry
+        ? {
+            itemName: 'Black Ice Shield',
+            costGold: 880,
+            buyMinute: '2:00 – 3:15',
+            buildsInto: 'Dominance Ice',
+            reason: `Direct 1v1 ${lane} rush into Dominance Ice to cut ${directEnemy.name}'s lane sustain.`,
+            triggeredBy: [directEnemy.name],
+          }
+        : undefined,
+    };
+  }
+
+  // Physical Skill-Burst laner (Brody, Clint, Beatrix, Dyrroth, Paquito, Chou, Khaleed, Arlott)
+  if (
+    directEnemy.damageType === 'Physical' &&
+    directEnemy.attributes.burst >= 82 &&
+    (lane === 'Gold' || lane === 'EXP')
+  ) {
+    return {
+      summary: {
+        enemyHeroName: directEnemy.name,
+        pressureLevel: 'high',
+        earlyCounterItem: 'Dreadnaught Armor',
+        laneTip: `Direct ${lane} vs burst ${directEnemy.name}: Warrior Boots + 730g Dreadnaught Armor shuts down Lv.4 kill threat.`,
+      },
+      earlyRush: {
+        itemName: 'Dreadnaught Armor',
+        costGold: 730,
+        buyMinute: '2:00 – 3:15',
+        buildsInto: 'Antique Cuirass',
+        reason: `Direct 1v1 ${lane} counter: cheap 730g armor cuts ${directEnemy.name}'s skill burst by up to 12%.`,
+        triggeredBy: [directEnemy.name],
+      },
+      preferredLaneBoot: 'Warrior Boots',
+    };
+  }
+
+  // Attack-speed Gold laner (Claude, Karrie, Moskov, Wanwan, Melissa, Miya)
+  if (directEnemy.roles.includes('Marksman') && directEnemy.attributes.sustainedDps >= 84 && lane === 'Gold') {
+    return {
+      summary: {
+        enemyHeroName: directEnemy.name,
+        pressureLevel,
+        earlyCounterItem: 'Steel Legplates',
+        laneTip: `Direct Gold vs ASpd ${directEnemy.name}: early Steel Legplates (530g) wins short trades before 1st Turtle.`,
+      },
+      earlyRush: {
+        itemName: 'Steel Legplates',
+        costGold: 530,
+        buyMinute: '1:45 – 3:00',
+        buildsInto: 'Warrior Boots / Wind of Nature',
+        reason: `Direct 1v1 Gold trade tax vs ${directEnemy.name}'s sustained basic-attack poke.`,
+        triggeredBy: [directEnemy.name],
+      },
+    };
+  }
+
+  return {
+    summary: {
+      enemyHeroName: directEnemy.name,
+      pressureLevel,
+      laneTip: `Direct ${lane} vs ${directEnemy.name}: focus on wave priority & hitting your 1st-item spike cleanly.`,
+    },
+  };
+}
+
+function analyzeRotationTempo(
+  allyHeroes: Hero[],
+  enemyHeroes: Hero[],
+  lane: Lane
+): HeroBuildPlan['rotationTempo'] {
+  if (allyHeroes.length === 0 || enemyHeroes.length === 0) return undefined;
+
+  const avgMs = (list: Hero[]) => {
+    // Focus on rotation core (Mid/Roam/Jungle) when available, else full team average
+    const rotCore = list.filter(
+      (h) =>
+        h.lanes.includes('Mid') ||
+        h.lanes.includes('Roam') ||
+        h.lanes.includes('Jungle') ||
+        h.roles.includes('Assassin') ||
+        h.roles.includes('Mage') ||
+        h.roles.includes('Support')
+    );
+    const sample = rotCore.length >= 2 ? rotCore.slice(0, 3) : list;
+    const sum = sample.reduce(
+      (acc, h) =>
+        acc +
+        estimateHeroMovementProfile({
+          hero: h,
+          lane: h.lanes[0] ?? 'Mid',
+          level: 4,
+          itemsCompleted: 1,
+          timeSec: 120,
+          pos: { x: 50, y: 50 },
+          mapVariant: 'healing_turtle',
+        }).effectiveMs,
+      0
+    );
+    return Math.round(sum / sample.length);
+  };
+
+  const allyTrioMs = avgMs(allyHeroes);
+  const enemyTrioMs = avgMs(enemyHeroes);
+  const deltaMs = allyTrioMs - enemyTrioMs;
+  const status: 'faster' | 'even' | 'slower' =
+    deltaMs >= 16 ? 'faster' : deltaMs <= -16 ? 'slower' : 'even';
+
+  const recommendation =
+    status === 'slower'
+      ? lane === 'Mid' || lane === 'Roam'
+        ? `Enemy rotates faster (${deltaMs} MS) — equip Wilderness Blessing (+10% River MS) to avoid arriving late to 2:00 Turtle & side ganks.`
+        : `Enemy Mid/Roam rotates faster (${deltaMs} MS) — respect fog & ward river bush before pushing past halfway.`
+      : status === 'faster'
+        ? `Your team holds river tempo (+${deltaMs} MS) — shove Mid first and invade or trap side-lane bushes early.`
+        : `Even river rotation speed (${deltaMs >= 0 ? '+' : ''}${deltaMs} MS) — first Mid wave-clear decides 2:00 Turtle bush control.`;
+
+  return { allyTrioMs, enemyTrioMs, deltaMs, status, recommendation };
+}
+
+function computeScalingTempoTag(
+  hero: Hero,
+  allyHeroes: Hero[],
+  enemyHeroes: Hero[],
+  scenarioFocus: AiBuildScenarioFocus
+): string {
+  if (scenarioFocus === 'ahead_snowball') return '🔥 Snowballing — Press Lead (<14m)';
+  if (scenarioFocus === 'behind_defend') return '🛡️ Behind — Stabilize & High-Ground';
+  if (scenarioFocus === 'split_duel') return '⚔️ 1-3-1 Split & 1v1 Duel Tempo';
+  if (scenarioFocus === 'teamfight_objective') return '🏆 5v5 Objective Brawl Tempo';
+
+  const allyEarly =
+    allyHeroes.length > 0
+      ? allyHeroes.reduce((s, h) => s + h.powerSpikes.early, 0) / allyHeroes.length
+      : hero.powerSpikes.early;
+  const allyLate =
+    allyHeroes.length > 0
+      ? allyHeroes.reduce((s, h) => s + h.powerSpikes.late, 0) / allyHeroes.length
+      : hero.powerSpikes.late;
+  const enemyLate =
+    enemyHeroes.length > 0
+      ? enemyHeroes.reduce((s, h) => s + h.powerSpikes.late, 0) / enemyHeroes.length
+      : 75;
+
+  if (allyEarly >= 78 && allyLate < enemyLate - 4) return '⚡ Early Snowball Comp (<14m)';
+  if (allyLate >= 82 && allyLate > enemyLate + 3) return '⏳ Late-Game Scaling Comp (15m+)';
+  return '⚖️ Mid-Game Power Spike (8–14m)';
+}
+
+function buildLateGameSwapChain(
+  hero: Hero,
+  archetype: BuildArchetypeStyle
+): string[] {
+  if (hero.roles.includes('Marksman') && archetype === 'damage') {
+    return [
+      'Immortality (popped)',
+      'Wind of Nature (2s Phys Immune)',
+      'Rose Gold Meteor (Lifeline Shield)',
+      '20m+ Boots → Great Dragon Spear / Windtalker',
+    ];
+  }
+  if (hero.damageType === 'Magic' && archetype === 'damage') {
+    return [
+      'Immortality / Blood Wings',
+      'Winter Crown (2s Freeze)',
+      'Immortality (CD back)',
+      '20m+ Boots → Blood Wings',
+    ];
+  }
+  if (archetype === 'damage') {
+    return [
+      'Immortality (popped)',
+      'Winter Crown (dodge burst)',
+      'Rose Gold Meteor (shield + MS)',
+    ];
+  }
+  return [
+    'Immortality (popped)',
+    'Winter Crown (bait enemy engage)',
+    'Guardian Helmet / Antique Cuirass',
+  ];
+}
+
 function chooseBoots(
   hero: Hero,
   lane: Lane,
-  threats: ThreatProfile
+  threats: ThreatProfile,
+  directLaneBoot?: 'Tough Boots' | 'Warrior Boots'
 ): BuildItemRecommendation {
   const roamBlessing =
     lane === 'Roam'
@@ -211,6 +612,19 @@ function chooseBoots(
         .map((h) => h.name)
         .join(' & ')}${roamIncomeNote}`,
       triggeredBy: threats.heavyCCHeroes.slice(0, 2).map((h) => h.name),
+    };
+  }
+
+  // Direct 1v1 lane-opponent boot lock (e.g. Gold MM vs Magic Harith -> Tough Boots; vs Brody/Clint -> Warrior Boots)
+  if (directLaneBoot && !roamBlessing) {
+    return {
+      name: directLaneBoot,
+      slotType: 'boots',
+      category: 'Movement',
+      reason:
+        directLaneBoot === 'Tough Boots'
+          ? `Direct ${lane} lane counter: 30% CC reduction + Magic DEF vs enemy Magic laner`
+          : `Direct ${lane} lane counter: stacking Physical DEF vs enemy Physical burst laner`,
     };
   }
 
@@ -1049,6 +1463,8 @@ export function buildHeroPlan(params: {
   allyHeroes: Hero[];
   isUserHero?: boolean;
   archetypeOverride?: BuildArchetypeOverride;
+  directEnemyHero?: Hero | null;
+  scenarioFocus?: AiBuildScenarioFocus;
 }): HeroBuildPlan {
   const {
     hero,
@@ -1058,6 +1474,8 @@ export function buildHeroPlan(params: {
     allyHeroes,
     isUserHero = false,
     archetypeOverride = 'auto',
+    directEnemyHero = null,
+    scenarioFocus = 'balanced',
   } = params;
   const threats = analyzeEnemyThreats(enemyHeroes);
   const archInfo = resolveDynamicBuildArchetype({
@@ -1068,7 +1486,40 @@ export function buildHeroPlan(params: {
     threats,
     override: archetypeOverride,
   });
-  const boots = chooseBoots(hero, lane, threats);
+  const directLaneInfo = analyzeDirectLaneMatchup(hero, lane, directEnemyHero);
+  const rotationTempo = analyzeRotationTempo(allyHeroes, enemyHeroes, lane);
+  const scalingTempoTag = computeScalingTempoTag(hero, allyHeroes, enemyHeroes, scenarioFocus);
+  const roamBlessing = lane === 'Roam' ? chooseRoamBlessing(hero, allyHeroes) : undefined;
+  const retributionBlessing =
+    lane === 'Jungle' ? chooseRetributionBlessing(hero, enemyHeroes) : undefined;
+
+  // Projected Enemy Max-HP Threshold Formula (for %HP shred boost)
+  const avgEnemyHp =
+    enemyHeroes.length > 0
+      ? Math.round(
+          enemyHeroes.reduce((sum, e) => {
+            const isTank = e.roles[0] === 'Tank' || e.attributes.frontline >= 82;
+            const isBruiser = !isTank && (e.roles.includes('Fighter') || e.attributes.frontline >= 65);
+            return sum + (isTank ? 8900 : isBruiser ? 6900 : 4800);
+          }, 0) / enemyHeroes.length
+        )
+      : 6000;
+  const highHpEnemyTeam = avgEnemyHp >= 6900 || threats.tankyHeroes.length >= 2;
+
+  // Team-Wide Economy: check if allies already cover Anti-Heal (Roam Tank Dominance Ice or Burn Mage Glowing Wand)
+  const otherAllies = allyHeroes.filter((a) => a.id !== hero.id);
+  const allyCoversAntiHeal = otherAllies.some(
+    (a) =>
+      a.roles.includes('Tank') ||
+      a.attributes.frontline >= 82 ||
+      a.roles.includes('Mage')
+  );
+  const allyHasArmorShred = otherAllies.some((a) => ['dyrroth', 'saber', 'silvanna'].includes(a.id));
+  const allyHealerInTeam = otherAllies.find(
+    (a) => a.tags.includes('Healer') || ['estes', 'floryn', 'angela', 'mathilda', 'rafaela'].includes(a.id)
+  );
+
+  const boots = chooseBoots(hero, lane, threats, directLaneInfo.preferredLaneBoot);
   const { spell, spellReason } = chooseBattleSpellAndEmblem(hero, lane, threats, allyHeroes);
   const heroProfile = getHeroBuildProfile(hero, lane);
   const penMath = computeMlbbPenetrationMath(
@@ -1093,6 +1544,10 @@ export function buildHeroPlan(params: {
       item.name === "Berserker's Fury" &&
       (items.some((x) => x.name === 'Golden Staff') || heroProfile?.usesTrinity)
     ) {
+      return;
+    }
+    // Tempo Guard #3: When Behind / Defending, drop Sky Piercer (0-stack Sky Piercer is terrible gold efficiency)
+    if (item.name === 'Sky Piercer' && scenarioFocus === 'behind_defend') {
       return;
     }
     items.push(item);
@@ -1221,6 +1676,28 @@ export function buildHeroPlan(params: {
         slotType: 'core',
         category: 'Defense',
         reason: 'Synergizes directly with Marcel Passive (extra HP converts to Hybrid DEF & bigger Clemar shields)',
+      });
+    }
+
+    // True-Damage EHP Counter Formula: Armor/Magic DEF gives 0% mitigation vs True Damage -> prioritize Raw HP (Guardian Helmet)!
+    if (threats.trueBurstHeroes.length >= 1) {
+      const trueNames = threats.trueBurstHeroes.slice(0, 2).map((h) => h.name);
+      pushUnique({
+        name: 'Guardian Helmet',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `True-Damage EHP Formula: pure Armor gives 0% reduction vs ${trueNames.join(' & ')} — stack Raw Max HP (+1550 HP) instead`,
+        triggeredBy: trueNames,
+      });
+    }
+
+    // Ally Healer Oracle Synergy (+30% incoming heals/shields EHP)
+    if (allyHealerInTeam) {
+      pushUnique({
+        name: 'Oracle',
+        slotType: 'core',
+        category: 'Defense',
+        reason: `Team Synergy: +30% amplified heals & shields from ally ${allyHealerInTeam.name}`,
       });
     }
 
@@ -1709,14 +2186,25 @@ export function buildHeroPlan(params: {
       });
     }
 
-    // Anti-Heal for MM if enemy has strong healing & allies lack anti-heal
-    if (needAntiHeal && threats.sustainHeroes.length >= 2) {
+    // Team Anti-Heal Deduplication: if Ally Tank/Mage already covers Anti-Heal, MM preserves core Crit/Pen DPS unless enemy has 3+ sustain heroes
+    if (needAntiHeal && (threats.sustainHeroes.length >= 3 || (!allyCoversAntiHeal && threats.sustainHeroes.length >= 2))) {
       pushUnique({
         name: 'Sea Halberd',
         slotType: 'counter',
         category: 'Attack',
         reason: `Anti-Heal + bonus damage vs high-HP/regen (${sustainNames.join(' & ')})`,
         triggeredBy: sustainNames,
+      });
+    }
+
+    // Enemy Max-HP Threshold Formula: boost Demon Hunter Sword on ASpd MM when enemy avg HP >= 6900
+    if (highHpEnemyTeam && isTrinityAS) {
+      pushUnique({
+        name: 'Demon Hunter Sword',
+        slotType: 'counter',
+        category: 'Attack',
+        reason: `Enemy Max-HP Formula (avg ~${avgEnemyHp} HP): 8% current-HP shred melts enemy tanks`,
+        triggeredBy: tankNames,
       });
     }
 
@@ -2031,9 +2519,9 @@ export function buildHeroPlan(params: {
       ? `Rush ${items.find((i) => ['Dominance Ice', 'Glowing Wand', 'Sea Halberd'].includes(i.name))?.name ?? 'Anti-Heal'} by 6 mins before enemy sustain takes over.`
       : `Spike around ${items[1]?.name} + ${items[2]?.name} (approx. 6–8 mins) to control Turtle/Mid pressure.`;
 
-  const finalItems = items.slice(0, 6);
+  const rawFinalItems = items.slice(0, 6);
   const baseEmblemSet = buildEmblemTalentSet(hero, lane, threats, heroProfile, archInfo.archetype);
-  const emblemSet: EmblemTalentSet =
+  let emblemSet: EmblemTalentSet =
     archInfo.archetype === 'tank' && lane !== 'Roam'
       ? {
           emblemName: 'Tank Emblem',
@@ -2061,8 +2549,61 @@ export function buildHeroPlan(params: {
             clashPowerBonus: 10,
           }
         : baseEmblemSet;
-  const earlyComponentRushes = chooseEarlyComponentRushes(hero, lane, threats, finalItems);
+
+  // Rotation Tempo Emblem Adaptation: if enemy Mid+Roam+Jungle out-rotates us, Mid/Roam upgrades T2 -> Wilderness Blessing
+  if (
+    rotationTempo?.status === 'slower' &&
+    (lane === 'Mid' || lane === 'Roam') &&
+    !emblemSet.tier2Talent.startsWith('Wilderness') &&
+    !emblemSet.tier2Talent.startsWith('Pull Yourself Together') &&
+    !emblemSet.tier2Talent.startsWith('Tenacity')
+  ) {
+    emblemSet = {
+      ...emblemSet,
+      tier2Talent: 'Wilderness Blessing (+10% River/Jungle MS)',
+      reason: `${emblemSet.reason} Rotation swap: Wilderness Blessing closes the ${Math.abs(rotationTempo.deltaMs)} MS river tempo gap.`,
+      riverMsBonus: 26,
+    };
+  }
+
+  // Scenario-Focus Emblem Pivot (Behind -> Bargain Hunter / Tenacity; Split -> Master Assassin)
+  if (scenarioFocus === 'behind_defend' && lane !== 'Jungle') {
+    if (emblemSet.tier2Talent.startsWith('Master Assassin') || emblemSet.tier2Talent.startsWith('Weapons Master')) {
+      emblemSet = {
+        ...emblemSet,
+        tier2Talent:
+          archInfo.archetype === 'damage'
+            ? 'Bargain Hunter (-5% Item Cost)'
+            : 'Tenacity (+15 Hybrid DEF <50% HP)',
+        reason: `${emblemSet.reason} Behind-state swap: stabilizes economy & survivability while defending high-ground.`,
+      };
+    }
+  } else if (scenarioFocus === 'split_duel' && (lane === 'EXP' || lane === 'Gold') && archInfo.archetype !== 'tank') {
+    emblemSet = {
+      ...emblemSet,
+      tier2Talent: 'Master Assassin (+7% 1v1 Dmg)',
+      reason: `${emblemSet.reason} 1-3-1 Split focus: Master Assassin maximizes isolated 1v1 side-lane kill threat.`,
+    };
+  }
+
+  // Enforce MLBB 40% (45% w/ Enchanted Talisman) CDR Cap Guard!
+  const { items: finalItems, cdrSummary } = enforceCdrCap(rawFinalItems, emblemSet.emblemName, hero);
+
+  const baseRushes = chooseEarlyComponentRushes(hero, lane, threats, finalItems);
+  const earlyComponentRushes =
+    directLaneInfo.earlyRush &&
+    !baseRushes.some((r) => r.itemName === directLaneInfo.earlyRush!.itemName)
+      ? [directLaneInfo.earlyRush, ...baseRushes].slice(0, 3)
+      : baseRushes;
+
+  const lateGameSwapChain = buildLateGameSwapChain(hero, archInfo.archetype);
   const structuredEmblemLabel = `${emblemSet.emblemName} · ${emblemSet.tier1Talent.split(' (')[0]} + ${emblemSet.tier2Talent.split(' (')[0]} + ${emblemSet.tier3Talent.split(' (')[0]}`;
+
+  const enhancedPlaystyleNote = allyHasArmorShred && hero.damageType === 'Physical'
+    ? `${playstyleNote} Ally armor shred active — raw Physical ATK/Crit spikes even harder.`
+    : scenarioFocus === 'behind_defend'
+      ? `Behind-state pivot: dropped snowball traps (Sky Piercer) — stall waves & protect carries until 3-item spike.`
+      : playstyleNote;
 
   return {
     hero,
@@ -2075,11 +2616,19 @@ export function buildHeroPlan(params: {
     supportsFlexArchetype: archInfo.supportsFlex,
     battleSpell: spell,
     battleSpellReason: spellReason,
+    roamBlessing,
+    retributionBlessing,
+    directLaneMatchup: directLaneInfo.summary,
+    rotationTempo,
+    scalingTempoTag,
+    cdrSummary,
+    lateGameSwapChain,
+    scenarioFocusApplied: scenarioFocus,
     emblem: structuredEmblemLabel,
     emblemSet,
     earlyComponentRushes,
     items: finalItems,
-    playstyleNote,
+    playstyleNote: enhancedPlaystyleNote,
   };
 }
 
@@ -2094,12 +2643,21 @@ export function generateCombinedBuildAnalysis(params: {
   userSide: TeamSide;
   userSlotIndex: number | null;
   archetypeOverrides?: Record<string, BuildArchetypeOverride>;
+  scenarioFocus?: AiBuildScenarioFocus;
 }): {
   blueBuilds: HeroBuildPlan[];
   redBuilds: HeroBuildPlan[];
   combinationInsights: TeamCombinationBuildInsight[];
 } {
-  const { blueSlots, redSlots, heroMap, userSide, userSlotIndex, archetypeOverrides } = params;
+  const {
+    blueSlots,
+    redSlots,
+    heroMap,
+    userSide,
+    userSlotIndex,
+    archetypeOverrides,
+    scenarioFocus = 'balanced',
+  } = params;
 
   const blueDrafted = blueSlots
     .map((s) => ({ slot: s, hero: s.heroId ? heroMap.get(s.heroId) ?? null : null }))
@@ -2120,6 +2678,8 @@ export function generateCombinedBuildAnalysis(params: {
       allyHeroes: blueHeroes,
       isUserHero: userSide === 'blue' && userSlotIndex === d.slot.slotIndex,
       archetypeOverride: archetypeOverrides?.[`blue-${d.hero.id}`],
+      directEnemyHero: redDrafted.find((e) => e.slot.lane === d.slot.lane)?.hero ?? null,
+      scenarioFocus,
     })
   );
 
@@ -2132,6 +2692,8 @@ export function generateCombinedBuildAnalysis(params: {
       allyHeroes: redHeroes,
       isUserHero: userSide === 'red' && userSlotIndex === d.slot.slotIndex,
       archetypeOverride: archetypeOverrides?.[`red-${d.hero.id}`],
+      directEnemyHero: blueDrafted.find((e) => e.slot.lane === d.slot.lane)?.hero ?? null,
+      scenarioFocus,
     })
   );
 

@@ -706,10 +706,14 @@ TARGET HERO FULL DOSSIER:
 - ALL 5 ENEMIES (WITH SKILLS, CC & COUNTER ITEMS):
   ${fmtEnemies(enemyHeroes)}
 - BASELINE DETERMINISTIC PLAN:
-  * Spell: ${plan.battleSpell} (${plan.battleSpellReason})
+  * Spell: ${plan.battleSpell} (${plan.battleSpellReason})${plan.roamBlessing ? ` | Roam Blessing: ${plan.roamBlessing.name}` : ''}${plan.retributionBlessing ? ` | Retribution: ${plan.retributionBlessing.name}` : ''}
   * Emblem: ${plan.emblem}
+  * Scaling / Tempo: ${plan.scalingTempoTag ?? 'Balanced'}${plan.cdrSummary ? ` | CDR: ${plan.cdrSummary.totalCdrPct}/${plan.cdrSummary.capPct}% (${plan.cdrSummary.note})` : ''}
+  * Direct 1v1 Lane Matchup: ${plan.directLaneMatchup ? `vs ${plan.directLaneMatchup.enemyHeroName} (${plan.directLaneMatchup.pressureLevel}) — ${plan.directLaneMatchup.laneTip}` : 'Open / unrevealed lane opponent'}
+  * River Rotation Tempo: ${plan.rotationTempo ? `${plan.rotationTempo.deltaMs >= 0 ? '+' : ''}${plan.rotationTempo.deltaMs} MS (${plan.rotationTempo.status}) — ${plan.rotationTempo.recommendation}` : 'N/A'}
   * Early Component Rush: ${earlyRushStr}
   * Items: ${plan.items.map((i) => i.name).join(' → ')}
+  * 18m+ Late Swap Chain: ${plan.lateGameSwapChain?.join(' → ') ?? 'Immortality → Winter Crown'}
 
 Return ONLY valid JSON matching this exact schema (no markdown fences):
 {

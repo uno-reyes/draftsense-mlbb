@@ -407,6 +407,36 @@ export interface HeroBuildPlan {
   supportsFlexArchetype?: boolean;
   battleSpell: string;
   battleSpellReason: string;
+  roamBlessing?: {
+    name: 'Conceal' | 'Favor' | 'Encourage' | 'Dire Hit';
+    reason: string;
+  };
+  retributionBlessing?: {
+    name: 'Ice Retribution' | 'Flame Retribution' | 'Bloody Retribution';
+    reason: string;
+  };
+  directLaneMatchup?: {
+    enemyHeroName: string;
+    pressureLevel: 'high' | 'medium' | 'even';
+    laneTip: string;
+    earlyCounterItem?: string;
+  };
+  rotationTempo?: {
+    allyTrioMs: number;
+    enemyTrioMs: number;
+    deltaMs: number;
+    status: 'faster' | 'even' | 'slower';
+    recommendation: string;
+  };
+  scalingTempoTag?: string;
+  cdrSummary?: {
+    totalCdrPct: number;
+    capPct: number;
+    autoSwappedBoots?: boolean;
+    note: string;
+  };
+  lateGameSwapChain?: string[];
+  scenarioFocusApplied?: AiBuildScenarioFocus;
   emblem: string;
   emblemSet?: EmblemTalentSet;
   earlyComponentRushes?: EarlyComponentRush[];
