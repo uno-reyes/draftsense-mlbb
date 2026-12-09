@@ -7,14 +7,17 @@ const ALLOWED_MODELS = new Set([
   'gemini-3.1-flash-lite',
   'gemini-3.5-flash',
   'gemini-3.6-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
   'gemini-flash-latest',
   'gemini-flash-lite-latest',
 ]);
 
 const FALLBACK_MODELS = [
-  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
   'gemini-3.1-flash-lite',
-  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
   'gemini-flash-latest',
 ];
 
@@ -280,11 +283,11 @@ export async function POST(request: Request): Promise<Response> {
         lastError = result.message;
         lastStatus = result.status;
 
-        // If this key is invalid or rate-limited (401/403/429), immediately fail over to the next configured key!
+        // If this key is unauthorized/unbilled/invalid (401/403 or invalid key), immediately fail over to the next key!
+        // Note: on 429 (per-model rate limit), keep trying other fallback models on the SAME key first since each model has its own free-tier quota bucket!
         if (
           result.status === 401 ||
           result.status === 403 ||
-          result.status === 429 ||
           (result.status === 400 && /api key|invalid/i.test(result.message))
         ) {
           break;

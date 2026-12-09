@@ -1288,20 +1288,44 @@ function buildEmblemTalentSet(
     const tier3 = profile.tier3;
     let reason = `Patch 2.2.23 Pro/Immortal signature setup for ${hero.name} (${profile.subArchetype.replace(/_/g, ' ')}).`;
 
-    // Jungle always prioritizes Seasoned Hunter for Lv.4 clear & Turtle/Lord Retribution EV
+    // Jungle always prioritizes Seasoned Hunter; non-Jungle lanes MUST NEVER keep Seasoned Hunter!
     if (lane === 'Jungle') {
       if (!tier2.startsWith('Seasoned Hunter')) {
         tier2 = 'Seasoned Hunter (+15% Turtle/Lord Dmg)';
         reason = `${reason} Jungle swap: Seasoned Hunter speeds Lv.4 clear by ~6s & secures Turtle/Lord.`;
       }
-    } else if (
-      highEnemyBurst &&
-      (archetype === 'tank' || archetype === 'semi' || lane === 'Roam') &&
-      !tier2.startsWith('Pull Yourself Together') &&
-      !tier2.startsWith('Tenacity')
-    ) {
-      tier2 = 'Tenacity (+15 Hybrid DEF <50% HP)';
-      reason = `${reason} Enemy burst swap: Tenacity prevents 100-0 deletion during engages.`;
+    } else {
+      if (tier2.startsWith('Seasoned Hunter')) {
+        if (lane === 'Mid') {
+          tier2 =
+            hero.attributes.mobility >= 72
+              ? 'Wilderness Blessing (+10% River/Jungle MS)'
+              : 'Bargain Hunter (-5% Item Cost)';
+        } else if (lane === 'EXP') {
+          tier2 =
+            hero.attributes.sustain >= 76
+              ? 'Festival of Blood (+Spell Vamp)'
+              : 'Master Assassin (+7% 1v1 Dmg)';
+        } else if (lane === 'Gold') {
+          tier2 =
+            hero.damageType === 'Magic'
+              ? 'Bargain Hunter (-5% Item Cost)'
+              : 'Weapons Master (+5% Extra Item ATK)';
+        } else {
+          tier2 = 'Wilderness Blessing (+10% River/Jungle MS)';
+        }
+        reason = `${reason} ${lane} lane swap: replaced Jungle-only Seasoned Hunter with ${tier2.split(' (')[0]}.`;
+      }
+
+      if (
+        highEnemyBurst &&
+        (archetype === 'tank' || archetype === 'semi' || lane === 'Roam') &&
+        !tier2.startsWith('Pull Yourself Together') &&
+        !tier2.startsWith('Tenacity')
+      ) {
+        tier2 = 'Tenacity (+15 Hybrid DEF <50% HP)';
+        reason = `${reason} Enemy burst swap: Tenacity prevents 100-0 deletion during engages.`;
+      }
     }
 
     // Tank-heavy enemy EV swap: flat pen Rupture beats Agility/Thrill on damage carries
