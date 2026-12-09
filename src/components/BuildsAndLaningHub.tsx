@@ -1049,12 +1049,86 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                       </div>
                     )}
 
-                    {/* Build Timing / Synergy Footer + 18+ Min Active Swap Chain */}
+                    {/* Creative Pro Tech Callout + Damage-Mix Balance Adaptation */}
+                    {(plan.proTechTip || plan.damageMixAdaptation) && (
+                      <div className="space-y-1.5">
+                        {plan.proTechTip && (
+                          <div className="rounded-lg bg-gradient-to-r from-violet-500/12 via-cyan-500/8 to-transparent border border-violet-400/40 px-2.5 py-2 text-[10px]">
+                            <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                              <span className="px-1.5 py-0.5 rounded bg-violet-500/25 text-violet-200 border border-violet-400/50 font-mono-num text-[8.5px] font-extrabold uppercase tracking-wider">
+                                {plan.proTechTip.badge}
+                              </span>
+                              <span className="font-bold text-white text-[10.5px]">
+                                {plan.proTechTip.title}
+                              </span>
+                            </div>
+                            <p className="text-slate-300 leading-snug">{plan.proTechTip.detail}</p>
+                          </div>
+                        )}
+                        {plan.damageMixAdaptation && (
+                          <div
+                            className={`rounded-lg px-2.5 py-1.5 text-[10px] border leading-snug ${
+                              plan.damageMixAdaptation.severity === 'pivot'
+                                ? 'bg-amber-500/12 border-amber-400/45 text-amber-100'
+                                : 'bg-[#FF2A5F]/10 border-[#FF2A5F]/40 text-rose-100'
+                            }`}
+                          >
+                            <strong className="uppercase text-[9px] tracking-wider mr-1">
+                              {plan.damageMixAdaptation.severity === 'pivot'
+                                ? 'Hybrid Pivot:'
+                                : 'Damage-Split Alert:'}
+                            </strong>
+                            {plan.damageMixAdaptation.note}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 4-Stage Power-Spike Buy Timeline (2:00 -> 5:30 -> 9:00 -> 14:00+) */}
+                    {plan.spikeTimeline && plan.spikeTimeline.length > 0 && (
+                      <div className="rounded-lg bg-[#080D18] border border-slate-800/90 px-2.5 py-2 space-y-1.5">
+                        <div className="text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                          Power-Spike Buy Timeline
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {plan.spikeTimeline.map((st) => (
+                            <div
+                              key={`${plan.hero.id}-spike-${st.minute}`}
+                              className="rounded-md bg-[#0E1525] border border-slate-800 px-2 py-1.5"
+                              title={st.gameplan}
+                            >
+                              <div className="flex items-center justify-between text-[9.5px] font-mono-num">
+                                <span className="font-bold text-[#00E5FF]">{st.minute}</span>
+                                <span className="text-emerald-300/90">{st.goldApprox}</span>
+                              </div>
+                              <div className="text-[10px] font-semibold text-white leading-tight mt-0.5 truncate" title={st.milestone}>
+                                {st.milestone}
+                              </div>
+                              <div className="text-[8.5px] text-slate-400 leading-snug mt-0.5 line-clamp-2">
+                                {st.gameplan}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Build Timing / Situational Contingency Swap / 18+ Min Active Swap Chain */}
                     <div className="pt-2 border-t border-slate-800/80 space-y-1.5 text-[10.5px] text-slate-300">
                       <div>
                         <span className="text-[#00E5FF] font-semibold">Build Timing: </span>
                         {plan.playstyleNote}
                       </div>
+                      {plan.situationalSwap && (
+                        <div className="rounded-md bg-amber-500/[0.07] border border-amber-500/30 px-2 py-1 text-[9.5px] text-amber-100 leading-snug">
+                          <span className="font-bold text-[#F5B700]">
+                            If {plan.situationalSwap.ifThreat}:{' '}
+                          </span>
+                          Swap <span className="line-through text-slate-400">{plan.situationalSwap.swapOut}</span> →{' '}
+                          <span className="font-bold text-emerald-300">{plan.situationalSwap.swapIn}</span>{' '}
+                          <span className="text-slate-300">({plan.situationalSwap.reason})</span>
+                        </div>
+                      )}
                       {plan.lateGameSwapChain && plan.lateGameSwapChain.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1 text-[9.5px] text-slate-400">
                           <span className="font-bold text-violet-300 uppercase tracking-wider mr-0.5">

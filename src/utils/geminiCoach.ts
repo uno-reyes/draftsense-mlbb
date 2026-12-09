@@ -713,6 +713,8 @@ TARGET HERO FULL DOSSIER:
   * River Rotation Tempo: ${plan.rotationTempo ? `${plan.rotationTempo.deltaMs >= 0 ? '+' : ''}${plan.rotationTempo.deltaMs} MS (${plan.rotationTempo.status}) — ${plan.rotationTempo.recommendation}` : 'N/A'}
   * Early Component Rush: ${earlyRushStr}
   * Items: ${plan.items.map((i) => i.name).join(' → ')}
+  * Pro Tech / Pocket Variant: ${plan.proTechTip ? `${plan.proTechTip.title} — ${plan.proTechTip.detail}` : 'Standard meta core'}${plan.damageMixAdaptation ? ` | Damage-Mix: ${plan.damageMixAdaptation.note}` : ''}
+  * Contingency Swap: ${plan.situationalSwap ? `If ${plan.situationalSwap.ifThreat}: ${plan.situationalSwap.swapOut} → ${plan.situationalSwap.swapIn}` : 'N/A'}
   * 18m+ Late Swap Chain: ${plan.lateGameSwapChain?.join(' → ') ?? 'Immortality → Winter Crown'}
 
 Return ONLY valid JSON matching this exact schema (no markdown fences):

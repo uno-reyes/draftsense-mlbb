@@ -435,6 +435,28 @@ export interface HeroBuildPlan {
     autoSwappedBoots?: boolean;
     note: string;
   };
+  proTechTip?: {
+    badge: string;
+    title: string;
+    detail: string;
+    triggerItems?: string[];
+  };
+  damageMixAdaptation?: {
+    severity: 'balanced' | 'warning' | 'pivot';
+    note: string;
+  };
+  spikeTimeline?: {
+    minute: string;
+    goldApprox: string;
+    milestone: string;
+    gameplan: string;
+  }[];
+  situationalSwap?: {
+    ifThreat: string;
+    swapOut: string;
+    swapIn: string;
+    reason: string;
+  };
   lateGameSwapChain?: string[];
   scenarioFocusApplied?: AiBuildScenarioFocus;
   emblem: string;

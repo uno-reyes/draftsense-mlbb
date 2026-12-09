@@ -580,6 +580,287 @@ function buildLateGameSwapChain(
   ];
 }
 
+const HYBRID_MAGIC_PIVOT_HEROES = new Set([
+  'bane', 'natan', 'kimmy', 'julian', 'edith', 'gatotkaca', 'guinevere',
+  'silvanna', 'esmeralda', 'kaja', 'angela', 'diggie', 'mathilda', 'harith',
+]);
+const HEAVY_SHIELD_HEROES = new Set([
+  'esmeralda', 'lolita', 'angela', 'mathilda', 'diggie', 'harith', 'freya', 'hanabi', 'lapu_lapu', 'phoveus',
+]);
+const MULTI_TICK_MAGIC_HEROES = new Set([
+  'kimmy', 'zhuxin', 'yve', 'change', 'gord', 'lylia', 'harith', 'natan', 'lunox', 'alice',
+]);
+const CRIT_MM_HEROES = new Set(['layla', 'miya', 'bruno', 'irithel', 'lesley', 'melissa']);
+const HEAVY_SLOW_ZONE_HEROES = new Set([
+  'yve', 'valir', 'lylia', 'hylos', 'zhuxin', 'rafaela', 'angela', 'floryn',
+]);
+
+function analyzeDamageMixAdaptation(
+  hero: Hero,
+  allyHeroes: Hero[]
+): HeroBuildPlan['damageMixAdaptation'] {
+  if (allyHeroes.length < 4) return undefined;
+  const physCount = allyHeroes.filter((h) => h.damageType === 'Physical').length;
+  const magicCount = allyHeroes.filter((h) => h.damageType === 'Magic').length;
+
+  if (physCount >= 4) {
+    if (HYBRID_MAGIC_PIVOT_HEROES.has(hero.id)) {
+      return {
+        severity: 'pivot',
+        note: `4-Physical Draft Detected: lean into ${hero.name}'s Magic scaling (${hero.id === 'bane' ? 'Clock of Destiny + Lightning Truncheon + Holy Crystal' : 'Magic Power + Divine Glaive'}) so enemies cannot stack pure Armor!`,
+      };
+    }
+    if (hero.damageType === 'Physical') {
+      return {
+        severity: 'warning',
+        note: `4+ Physical allies: enemy WILL stack Antique Cuirass + Warrior Boots — finish %PEN (Malefic Roar/Gun) 1 slot earlier!`,
+      };
+    }
+  }
+
+  if (magicCount >= 4 && hero.damageType === 'Magic') {
+    return {
+      severity: 'warning',
+      note: `4+ Magic allies: enemy WILL stack Athena's Shield + Radiant Armor — pair Divine Glaive + Genius Wand for double Magic shred!`,
+    };
+  }
+
+  return undefined;
+}
+
+function buildProTechTip(params: {
+  hero: Hero;
+  lane: Lane;
+  archetype: BuildArchetypeStyle;
+  allyHeroes: Hero[];
+  enemyHeroes: Hero[];
+  threats: ThreatProfile;
+}): HeroBuildPlan['proTechTip'] {
+  const { hero, lane, archetype, allyHeroes, enemyHeroes, threats } = params;
+
+  // 1. Hybrid Magic Bane Pocket Build when team is heavy Physical
+  const allyPhys = allyHeroes.filter((h) => h.damageType === 'Physical').length;
+  if (hero.id === 'bane' && allyPhys >= 3) {
+    return {
+      badge: 'POCKET TECH',
+      title: 'Full Magic Push & Mega-Heal Bane',
+      detail: `Your team already has ${allyPhys} Physical heroes — pivot Magic Bane (Clock of Destiny → Lightning Truncheon → Holy Crystal) for massive S2 heals & Ult turret siege!`,
+      triggerItems: ['Clock of Destiny', 'Lightning Truncheon', 'Holy Crystal'],
+    };
+  }
+
+  // 2. Anti-Shield Shred Tech (2+ Shield enemies)
+  const shieldEnemies = enemyHeroes.filter((e) => HEAVY_SHIELD_HEROES.has(e.id));
+  if (shieldEnemies.length >= 2) {
+    const names = shieldEnemies.slice(0, 2).map((e) => e.name).join(' & ');
+    return {
+      badge: 'SHIELD SHRED',
+      title: `Lifebane Cuts ${names} Shields by -50%`,
+      detail: `Anti-Heal items (Dominance Ice / Glowing Wand / Sea Halberd) also cut enemy SHIELDS by 50% — rush Lifebane before mid-game clashes!`,
+      triggerItems: [
+        archetype === 'tank' || archetype === 'semi'
+          ? 'Dominance Ice'
+          : hero.damageType === 'Magic'
+            ? 'Glowing Wand'
+            : 'Sea Halberd',
+      ],
+    };
+  }
+
+  // 3. Anti-Suppress / Anti-Untargetable Outplay Tech
+  const outplayThreats = enemyHeroes.filter((e) =>
+    ['hayabusa', 'saber', 'chou', 'franco', 'barats'].includes(e.id)
+  );
+  if (outplayThreats.length >= 1 && archetype === 'damage') {
+    const tName = outplayThreats[0].name;
+    const isSuppress = ['franco', 'barats'].includes(outplayThreats[0].id);
+    return {
+      badge: 'PRO OUTPLAY',
+      title: isSuppress
+        ? `Countering ${tName} Suppress (Purify Fails!)`
+        : `Winter Crown Cancels ${tName}'s Lock-On`,
+      detail: isSuppress
+        ? `Purify CANNOT cleanse ${tName}'s Suppress — rely on Flicker spacing + Rose Gold auto-shield (procs even while suppressed!).`
+        : `Pop Winter Crown mid-${tName} Ult to drop targeting completely (works on Physical carries too — grants Adaptive ATK!).`,
+      triggerItems: isSuppress ? ['Rose Gold Meteor'] : ['Winter Crown'],
+    };
+  }
+
+  // 4. Multi-Tick Radiant Armor vs 1-Combo Athena's Shield Precision Tech
+  const multiTickMagic = enemyHeroes.filter((e) => MULTI_TICK_MAGIC_HEROES.has(e.id));
+  if (multiTickMagic.length >= 2 && (archetype === 'tank' || archetype === 'semi')) {
+    return {
+      badge: 'EHP MATH',
+      title: `Radiant Armor Beats Athena's vs ${multiTickMagic.slice(0, 2).map((e) => e.name).join(' & ')}`,
+      detail: `Multi-tick Magic DPS pops Athena's 3s shield early — Radiant Armor's stacking Magic DEF gives higher sustained EHP past 3+ hits.`,
+      triggerItems: ['Radiant Armor'],
+    };
+  }
+
+  // 5. Crit MM Blade Armor + Chastise Pauldron Combo Tech
+  const critEnemies = enemyHeroes.filter((e) => CRIT_MM_HEROES.has(e.id));
+  if (critEnemies.length >= 1 && archetype === 'tank') {
+    return {
+      badge: 'ANTI-CRIT TECH',
+      title: `Chastise + Blade Armor Shuts Down ${critEnemies[0].name}`,
+      detail: `Chastise Pauldron caps Attack Speed to 80% while Blade Armor cuts Crit Damage by 20% and reflects basic attacks.`,
+      triggerItems: ['Chastise Pauldron', 'Blade Armor'],
+    };
+  }
+
+  // 6. Tanky-Trinity Marksman Tech vs Heavy Dive
+  if (['claude', 'karrie', 'moskov', 'melissa'].includes(hero.id) && threats.diveAssassins.length >= 2) {
+    return {
+      badge: 'MPL POCKET TECH',
+      title: `Tanky-Trinity ${hero.name} (Anti-Dive)`,
+      detail: `Trinity core (Corrosion + DHS + Golden Staff) already melts tanks — slot Brute Force / Rose Gold / Wind of Nature in Slot 5 so enemy divers cannot 1-shot you.`,
+      triggerItems: ['Rose Gold Meteor', 'Wind of Nature'],
+    };
+  }
+
+  // 7. Thunder Belt Stacker Tech
+  if (THUNDER_BELT_HEROES.has(hero.id) && (lane === 'Roam' || lane === 'EXP')) {
+    return {
+      badge: 'STACKING TECH',
+      title: `Early Thunder Belt Trading (${hero.name})`,
+      detail: `Every 4s skill-enhanced basic attack permanently grants +1 Hybrid DEF — trade aggressively in lane/river to hit 25+ stacks before 12:00 Lord!`,
+      triggerItems: ['Thunder Belt'],
+    };
+  }
+
+  // 8. Raid-Boss Sustain Tech when enemy lacks strong Anti-Heal
+  if (['esmeralda', 'uranus', 'alice', 'ruby', 'yu_zhong'].includes(hero.id) && threats.trueBurstHeroes.length === 0) {
+    return {
+      badge: 'RAID-BOSS TECH',
+      title: `Unkillable Frontline Sustain (${hero.name})`,
+      detail: `Zero enemy True-Damage shredders detected — Oracle + Hybrid DEF turns ${hero.name} into an unkillable 1v3 zone controller.`,
+      triggerItems: ['Oracle'],
+    };
+  }
+
+  return undefined;
+}
+
+function buildSpikeTimeline(
+  hero: Hero,
+  lane: Lane,
+  items: BuildItemRecommendation[],
+  rushes: EarlyComponentRush[]
+): NonNullable<HeroBuildPlan['spikeTimeline']> {
+  const rushLabel = rushes[0] ? `${items[0]?.name} + ${rushes[0].itemName}` : items[0]?.name ?? 'Boots';
+  const core1 = items[1]?.name ?? '1st Core';
+  const core2 = items[2]?.name ?? '2nd Core';
+  const counterOrCore3 = items[3]?.name ?? 'Counter Slot';
+  const closer = items[5]?.name ?? 'Defense Closer';
+
+  return [
+    {
+      minute: '2:00',
+      goldApprox: '~1.5k g',
+      milestone: rushLabel,
+      gameplan:
+        lane === 'Jungle'
+          ? 'Lv.4 Retribution spike — contest 1st Turtle immediately.'
+          : lane === 'Roam'
+            ? 'Claim river bush vision & mirror enemy Roam to Turtle.'
+            : 'Secure lane wave priority & survive Lv.4 ganks.',
+    },
+    {
+      minute: '5:30',
+      goldApprox: '~3.6k g',
+      milestone: core1,
+      gameplan: `1st-item spike online — ${hero.name} wins short trades & forces outer turret plates.`,
+    },
+    {
+      minute: '9:00',
+      goldApprox: '~6.5k g',
+      milestone: `${core2} + ${counterOrCore3}`,
+      gameplan: '2-core + counter online — prime window to force 8:00/10:00 Lord fights.',
+    },
+    {
+      minute: '14:00+',
+      goldApprox: '~11.5k g',
+      milestone: `Full 6-Slot (${closer})`,
+      gameplan: 'Save active/revive cooldown for decisive Enhanced Lord teamfight & instant 6th-slot swap.',
+    },
+  ];
+}
+
+function buildSituationalSwap(
+  hero: Hero,
+  items: BuildItemRecommendation[],
+  enemyHeroes: Hero[],
+  threats: ThreatProfile,
+  archetype: BuildArchetypeStyle
+): HeroBuildPlan['situationalSwap'] {
+  if (enemyHeroes.length === 0 || items.length < 5) return undefined;
+  const swapSlotItem = items[4]?.name ?? items[5]?.name ?? 'Slot 5';
+  const itemNames = new Set(items.map((i) => getBaseItemName(i.name)));
+
+  // Priority 1: Fed Magic Burst enemy not yet countered
+  if (threats.magicBurstHeroes.length >= 1 && !itemNames.has("Athena's Shield") && !itemNames.has('Rose Gold Meteor')) {
+    const mName = threats.magicBurstHeroes[0].name;
+    const swapIn = archetype === 'damage' ? 'Rose Gold Meteor' : "Athena's Shield";
+    return {
+      ifThreat: `${mName} gets fed`,
+      swapOut: swapSlotItem,
+      swapIn,
+      reason: `Prevents instant Magic 100-0 deletion before you can trade back.`,
+    };
+  }
+
+  // Priority 2: Fed Physical Assassin/MM not yet countered
+  if (
+    (threats.physSkillBurstHeroes.length >= 1 || threats.attackSpeedCritHeroes.length >= 1) &&
+    !itemNames.has('Wind of Nature') &&
+    !itemNames.has('Antique Cuirass') &&
+    !itemNames.has('Chastise Pauldron')
+  ) {
+    const pHero = threats.physSkillBurstHeroes[0] ?? threats.attackSpeedCritHeroes[0];
+    const swapIn =
+      hero.roles.includes('Marksman')
+        ? 'Wind of Nature'
+        : archetype === 'damage'
+          ? 'Winter Crown'
+          : 'Antique Cuirass';
+    return {
+      ifThreat: `${pHero.name} snowballs`,
+      swapOut: swapSlotItem,
+      swapIn,
+      reason: `Buys 2s immunity or cuts Physical dive burst during decisive Lord clashes.`,
+    };
+  }
+
+  // Priority 3: Fed Healer/Sustain not yet countered
+  if (
+    threats.sustainHeroes.length >= 1 &&
+    !itemNames.has('Dominance Ice') &&
+    !itemNames.has('Glowing Wand') &&
+    !itemNames.has('Sea Halberd')
+  ) {
+    const sName = threats.sustainHeroes[0].name;
+    const swapIn =
+      archetype === 'tank' || archetype === 'semi'
+        ? 'Dominance Ice'
+        : hero.damageType === 'Magic'
+          ? 'Glowing Wand'
+          : 'Sea Halberd';
+    return {
+      ifThreat: `${sName} unkillable in fights`,
+      swapOut: swapSlotItem,
+      swapIn,
+      reason: `Applies -50% Lifebane anti-heal/anti-shield immediately.`,
+    };
+  }
+
+  return {
+    ifThreat: 'Game goes 18+ mins',
+    swapOut: swapSlotItem,
+    swapIn: itemNames.has('Immortality') ? 'Winter Crown' : 'Immortality',
+    reason: 'Extra life / stasis active wins single-mistake late-game Lord fights.',
+  };
+}
+
 function chooseBoots(
   hero: Hero,
   lane: Lane,
@@ -702,15 +983,13 @@ function chooseBattleSpellAndEmblem(
   );
   const purifiableHeavyCC = threats.heavyCCHeroes.filter((e) => !SUPPRESS_HERO_IDS.has(e.id));
   const suppressEnemies = threats.heavyCCHeroes.filter((e) => SUPPRESS_HERO_IDS.has(e.id));
+  const slowZoneEnemies = threats.magicDpsHeroes
+    .concat(threats.sustainHeroes)
+    .filter((e) => HEAVY_SLOW_ZONE_HEROES.has(e.id));
 
-  // Jungle always takes Retribution
+  // Jungle always takes Retribution (unified with chooseRetributionBlessing!)
   if (lane === 'Jungle') {
-    const retriType =
-      hero.attributes.frontline >= 75
-        ? 'Bloody Retribution'
-        : hero.attributes.mobility >= 80
-          ? 'Ice Retribution'
-          : 'Flame Retribution';
+    const retri = chooseRetributionBlessing(hero, threats.diveAssassins.concat(threats.magicBurstHeroes, threats.attackSpeedCritHeroes, threats.tankyHeroes));
     const emblem =
       hero.attributes.frontline >= 75
         ? 'Tank Emblem · Firmness + Seasoned Hunter + Concussive Blast'
@@ -718,13 +997,8 @@ function chooseBattleSpellAndEmblem(
           ? 'Assassin Emblem · Rupture + Seasoned Hunter + Lethal Ignition'
           : 'Assassin Emblem · Thrill + Seasoned Hunter + Killing Spree';
     return {
-      spell: retriType,
-      spellReason:
-        retriType === 'Bloody Retribution'
-          ? 'HP-scaling true damage + sustain for objective contests'
-          : retriType === 'Ice Retribution'
-            ? 'Steals movement speed to chase & secure kills'
-            : 'Steals enemy attack power for 1v1 jungle skirmishes',
+      spell: retri.name,
+      spellReason: retri.reason,
       emblem,
     };
   }
@@ -795,7 +1069,10 @@ function chooseBattleSpellAndEmblem(
 
   if (lane === 'Mid') {
     const usePetrifyMid = hero.id === 'kadita';
-    const useSprintMid = ['yve', 'kimmy'].includes(hero.id) && threats.heavyCCHeroes.length <= 1;
+    const useSprintMid =
+      (['yve', 'kimmy', 'gord', 'lylia'].includes(hero.id) || slowZoneEnemies.length >= 2) &&
+      threats.heavyCCHeroes.length <= 1 &&
+      suppressEnemies.length === 0;
     const useFlameshot = ['novaria', 'xavier', 'cecilion', 'pharsa', 'gord', 'zetian'].includes(hero.id);
     const safeForFlameshot =
       useFlameshot && (threats.diveAssassins.length === 0 || allyHasPeelSupport) && suppressEnemies.length === 0;
@@ -2597,7 +2874,28 @@ export function buildHeroPlan(params: {
       : baseRushes;
 
   const lateGameSwapChain = buildLateGameSwapChain(hero, archInfo.archetype);
+  const proTechTip = buildProTechTip({
+    hero,
+    lane,
+    archetype: archInfo.archetype,
+    allyHeroes,
+    enemyHeroes,
+    threats,
+  });
+  const damageMixAdaptation = analyzeDamageMixAdaptation(hero, allyHeroes);
+  const spikeTimeline = buildSpikeTimeline(hero, lane, finalItems, earlyComponentRushes);
+  const situationalSwap = buildSituationalSwap(
+    hero,
+    finalItems,
+    enemyHeroes,
+    threats,
+    archInfo.archetype
+  );
   const structuredEmblemLabel = `${emblemSet.emblemName} · ${emblemSet.tier1Talent.split(' (')[0]} + ${emblemSet.tier2Talent.split(' (')[0]} + ${emblemSet.tier3Talent.split(' (')[0]}`;
+
+  // Ensure Jungle battleSpell matches retributionBlessing 100% (single source of truth)
+  const finalBattleSpell = retributionBlessing ? retributionBlessing.name : spell;
+  const finalBattleSpellReason = retributionBlessing ? retributionBlessing.reason : spellReason;
 
   const enhancedPlaystyleNote = allyHasArmorShred && hero.damageType === 'Physical'
     ? `${playstyleNote} Ally armor shred active — raw Physical ATK/Crit spikes even harder.`
@@ -2614,14 +2912,18 @@ export function buildHeroPlan(params: {
     buildArchetypeLabel: archInfo.label,
     buildArchetypeReason: archInfo.reason,
     supportsFlexArchetype: archInfo.supportsFlex,
-    battleSpell: spell,
-    battleSpellReason: spellReason,
+    battleSpell: finalBattleSpell,
+    battleSpellReason: finalBattleSpellReason,
     roamBlessing,
     retributionBlessing,
     directLaneMatchup: directLaneInfo.summary,
     rotationTempo,
     scalingTempoTag,
     cdrSummary,
+    proTechTip,
+    damageMixAdaptation,
+    spikeTimeline,
+    situationalSwap,
     lateGameSwapChain,
     scenarioFocusApplied: scenarioFocus,
     emblem: structuredEmblemLabel,
