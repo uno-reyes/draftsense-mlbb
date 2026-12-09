@@ -11,6 +11,87 @@ import type {
   TeamCombinationBuildInsight,
   TeamSide,
 } from '../types/draft';
+import {
+  getHeroBuildProfile,
+  NO_MANA_HERO_IDS,
+  type CuratedHeroBuildProfile,
+} from '../data/heroBuildProfiles';
+
+export interface MlbbPenetrationMathResult {
+  avgEnemyDef: number;
+  preferPercentPen: boolean;
+  percentPenDpsGainPct: number;
+  flatPenDpsGainPct: number;
+  recommendedPenType: 'percent' | 'flat';
+  formulaNote: string;
+}
+
+/**
+ * Exact MLBB Defense & Penetration Damage Multiplier Formula:
+ *   M(def) = 120 / (120 + max(-60, def))
+ * Compares %Penetration (Malefic Roar/Gun 35% Phys; Divine Glaive 40% Magic)
+ * against Flat Penetration (Hunter Strike/Heptaseas 15 Phys; Genius Wand 20 Magic)
+ * across the actual enemy team's projected mid/late-game defense profile.
+ */
+export function computeMlbbPenetrationMath(
+  enemyHeroes: Hero[],
+  damageType: 'Physical' | 'Magic'
+): MlbbPenetrationMathResult {
+  const dmgMult = (def: number) => 120 / (120 + Math.max(-60, def));
+
+  const projectedDefs =
+    enemyHeroes.length > 0
+      ? enemyHeroes.map((h) => {
+          const isTank = h.roles[0] === 'Tank' || h.attributes.frontline >= 82;
+          const isBruiser = !isTank && (h.roles.includes('Fighter') || h.attributes.frontline >= 65);
+          if (damageType === 'Physical') {
+            return isTank ? 155 : isBruiser ? 98 : 44;
+          }
+          return isTank ? 118 : isBruiser ? 76 : 36;
+        })
+      : [damageType === 'Physical' ? 75 : 58];
+
+  const avgEnemyDef = Math.round(
+    projectedDefs.reduce((sum, d) => sum + d, 0) / projectedDefs.length
+  );
+
+  const basePctPenRate = damageType === 'Physical' ? 0.30 : 0.40;
+  // Hunter Strike / Heptaseas = +15 Flat Phys PEN; Genius Wand = +10 Flat Magic PEN + 14 avg shred (2 stacks) = 24
+  const flatPenVal = damageType === 'Physical' ? 15 : 24;
+
+  let baseSum = 0;
+  let pctPenSum = 0;
+  let flatPenSum = 0;
+  for (const def of projectedDefs) {
+    // Malefic Roar / Divine Glaive bonus %PEN scales against high-DEF targets (up to +20% bonus)
+    const bonusPctPen =
+      def >= 65
+        ? Math.min(0.20, (def - 60) * (damageType === 'Physical' ? 0.00125 : 0.001))
+        : 0;
+    const effectivePctPen = basePctPenRate + bonusPctPen;
+    const baseM = dmgMult(def);
+    const pctM = dmgMult(def * (1 - effectivePctPen));
+    const flatM = dmgMult(def - flatPenVal);
+    baseSum += baseM;
+    pctPenSum += pctM;
+    flatPenSum += flatM;
+  }
+
+  const percentPenDpsGainPct = Math.round(((pctPenSum / baseSum) - 1) * 1000) / 10;
+  const flatPenDpsGainPct = Math.round(((flatPenSum / baseSum) - 1) * 1000) / 10;
+  const preferPercentPen = percentPenDpsGainPct >= flatPenDpsGainPct;
+
+  return {
+    avgEnemyDef,
+    preferPercentPen,
+    percentPenDpsGainPct,
+    flatPenDpsGainPct,
+    recommendedPenType: preferPercentPen ? 'percent' : 'flat',
+    formulaNote: preferPercentPen
+      ? `%PEN +${percentPenDpsGainPct}% DPS vs avg ${avgEnemyDef} ${damageType === 'Physical' ? 'Phys' : 'Magic'} DEF (beats Flat PEN +${flatPenDpsGainPct}%)`
+      : `Flat PEN +${flatPenDpsGainPct}% DPS vs avg ${avgEnemyDef} ${damageType === 'Physical' ? 'Phys' : 'Magic'} DEF (beats %PEN +${percentPenDpsGainPct}%)`,
+  };
+}
 
 interface ThreatProfile {
   sustainHeroes: Hero[];
@@ -349,11 +430,58 @@ function chooseBattleSpellAndEmblem(
 function buildEmblemTalentSet(
   hero: Hero,
   lane: Lane,
-  threats: ThreatProfile
+  threats: ThreatProfile,
+  profile?: CuratedHeroBuildProfile | null,
+  archetype?: BuildArchetypeStyle
 ): EmblemTalentSet {
   const highEnemyBurst =
     threats.magicBurstHeroes.length + threats.physSkillBurstHeroes.length >= 2;
   const highEnemyTanks = threats.tankyHeroes.length >= 2;
+
+  // Curated Hero-Signature Emblem & Talent Engine (with dynamic lane & enemy-threat EV swaps)
+  if (profile) {
+    const emblemName = profile.emblemName;
+    let tier1 = profile.tier1;
+    let tier2 = profile.tier2;
+    const tier3 = profile.tier3;
+    let reason = `Patch 2.2.23 Pro/Immortal signature setup for ${hero.name} (${profile.subArchetype.replace(/_/g, ' ')}).`;
+
+    // Jungle always prioritizes Seasoned Hunter for Lv.4 clear & Turtle/Lord Retribution EV
+    if (lane === 'Jungle') {
+      if (!tier2.startsWith('Seasoned Hunter')) {
+        tier2 = 'Seasoned Hunter (+15% Turtle/Lord Dmg)';
+        reason = `${reason} Jungle swap: Seasoned Hunter speeds Lv.4 clear by ~6s & secures Turtle/Lord.`;
+      }
+    } else if (
+      highEnemyBurst &&
+      (archetype === 'tank' || archetype === 'semi' || lane === 'Roam') &&
+      !tier2.startsWith('Pull Yourself Together') &&
+      !tier2.startsWith('Tenacity')
+    ) {
+      tier2 = 'Tenacity (+15 Hybrid DEF <50% HP)';
+      reason = `${reason} Enemy burst swap: Tenacity prevents 100-0 deletion during engages.`;
+    }
+
+    // Tank-heavy enemy EV swap: flat pen Rupture beats Agility/Thrill on damage carries
+    if (
+      highEnemyTanks &&
+      archetype === 'damage' &&
+      (tier1.startsWith('Thrill') || tier1.startsWith('Agility'))
+    ) {
+      tier1 = 'Rupture (+5 Adaptive Pen)';
+    }
+
+    return {
+      emblemName,
+      tier1Talent: tier1,
+      tier2Talent: tier2,
+      tier3Talent: tier3,
+      reason,
+      jungleClearDeltaSec: lane === 'Jungle' ? -6 : undefined,
+      riverMsBonus: tier2.startsWith('Wilderness') ? 26 : tier1.startsWith('Agility') ? 14 : 0,
+      clashPowerBonus: tier2.startsWith('Tenacity') ? 11 : 10,
+    };
+  }
 
   if (lane === 'Jungle') {
     const isTankJgl = hero.roles[0] === 'Tank' || hero.attributes.frontline >= 80;
@@ -941,14 +1069,79 @@ export function buildHeroPlan(params: {
     override: archetypeOverride,
   });
   const boots = chooseBoots(hero, lane, threats);
-  const { spell, spellReason, emblem } = chooseBattleSpellAndEmblem(hero, lane, threats, allyHeroes);
+  const { spell, spellReason } = chooseBattleSpellAndEmblem(hero, lane, threats, allyHeroes);
+  const heroProfile = getHeroBuildProfile(hero, lane);
+  const penMath = computeMlbbPenetrationMath(
+    enemyHeroes,
+    hero.damageType === 'Magic' ? 'Magic' : 'Physical'
+  );
 
+  const CRIT_CONFLICT_ITEMS = new Set(["Berserker's Fury", "Haas's Claws", 'Great Dragon Spear']);
   const items: BuildItemRecommendation[] = [boots];
   const pushUnique = (item: BuildItemRecommendation) => {
     if (items.length >= 6) return;
     if (items.some((x) => x.name === item.name)) return;
+    // Hard Anti-Synergy Guard #1: Never recommend mana-only Enchanted Talisman on no-mana/energy heroes
+    if (item.name === 'Enchanted Talisman' && (NO_MANA_HERO_IDS.has(hero.id) || heroProfile?.noMana)) {
+      return;
+    }
+    // Hard Anti-Synergy Guard #2: Never mix Golden Staff with Crit items (Golden Staff converts Crit to 0%)
+    if (item.name === 'Golden Staff' && items.some((x) => CRIT_CONFLICT_ITEMS.has(x.name))) {
+      return;
+    }
+    if (
+      item.name === "Berserker's Fury" &&
+      (items.some((x) => x.name === 'Golden Staff') || heroProfile?.usesTrinity)
+    ) {
+      return;
+    }
     items.push(item);
   };
+
+  // Seed Curated Hero-Signature Core Items (slots 2-4) before reactive counter slots,
+  // preserving Masha's dedicated Tank/Semi/Damage paths and manual Full-Tank overrides.
+  const allowCuratedCoreSeed =
+    Boolean(heroProfile) &&
+    hero.id !== 'masha' &&
+    !(
+      archInfo.archetype === 'tank' &&
+      heroProfile!.subArchetype !== 'tank_setter' &&
+      heroProfile!.subArchetype !== 'tank_thunderbelt'
+    );
+  if (allowCuratedCoreSeed && heroProfile) {
+    const inferCategory = (name: string): BuildItemRecommendation['category'] => {
+      if (
+        [
+          'Dominance Ice', 'Thunder Belt', 'Guardian Helmet', 'Antique Cuirass',
+          "Athena's Shield", 'Radiant Armor', 'Chastise Pauldron', 'Cursed Helmet',
+          'Oracle', 'Immortality', 'Brute Force Breastplate', "Queen's Wings",
+          'Blade Armor', 'Winter Crown',
+        ].includes(name)
+      ) {
+        return 'Defense';
+      }
+      if (
+        [
+          'Clock of Destiny', 'Glowing Wand', 'Wishing Lantern', 'Holy Crystal',
+          'Divine Glaive', 'Lightning Truncheon', 'Feather of Heaven', 'Starlium Scythe',
+          'Concentrated Energy', 'Genius Wand', 'Enchanted Talisman', 'Fleeting Time',
+          'Flask of the Oasis', 'Blood Wings', 'Ice Queen Wand',
+        ].includes(name)
+      ) {
+        return 'Magic';
+      }
+      return 'Attack';
+    };
+    const subArchLabel = heroProfile.subArchetype.replace(/_/g, ' ');
+    for (const coreItemName of heroProfile.coreItems.slice(0, 3)) {
+      pushUnique({
+        name: coreItemName,
+        slotType: 'core',
+        category: inferCategory(coreItemName),
+        reason: `Patch 2.2.23 ${hero.name} signature ${subArchLabel} core item`,
+      });
+    }
+  }
 
   const isTankOrSupport = archInfo.archetype === 'tank' || archInfo.archetype === 'support';
   const isSemiTankFlex = archInfo.archetype === 'semi';
@@ -1297,16 +1490,28 @@ export function buildHeroPlan(params: {
         triggeredBy: threats.tankyHeroes.length >= 2 ? tankNames : undefined,
       });
     }
-    pushUnique({
-      name: 'Divine Glaive',
-      slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
-      category: 'Magic',
-      reason:
-        threats.tankyHeroes.length >= 1
-          ? `Essential % Magic Penetration vs ${tankNames.join(' & ')} Magic DEF`
-          : 'Punches through enemy Athena’s Shield & Radiant Armor',
-      triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
-    });
+    if (penMath.preferPercentPen) {
+      pushUnique({
+        name: 'Divine Glaive',
+        slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
+        category: 'Magic',
+        reason: `MLBB DEF Math (${penMath.formulaNote}) — melts ${tankNames.join(' & ') || 'enemy Magic DEF'}`,
+        triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
+      });
+    } else {
+      pushUnique({
+        name: 'Genius Wand',
+        slotType: 'core',
+        category: 'Magic',
+        reason: `MLBB DEF Math (${penMath.formulaNote}) — shreds low-DEF squishies into negative Magic DEF`,
+      });
+      pushUnique({
+        name: 'Divine Glaive',
+        slotType: 'core',
+        category: 'Magic',
+        reason: 'Late-game % Magic Penetration insurance vs Athena’s Shield & Radiant Armor',
+      });
+    }
 
     // Core AP amplifier
     pushUnique({
@@ -1519,11 +1724,11 @@ export function buildHeroPlan(params: {
     if (hero.id !== 'lesley') {
       pushUnique({
         name: isSkillBurstMM ? 'Malefic Roar' : 'Malefic Gun',
-        slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
+        slotType: penMath.preferPercentPen || threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
         category: 'Attack',
         reason: isSkillBurstMM
-          ? `Heavy % Physical Penetration vs enemy armor (${tankNames.join(', ') || 'frontline'})`
-          : 'Extends Basic Attack range + % Physical PEN to kite safely outside Chastise/engage range',
+          ? `MLBB Armor Math (${penMath.formulaNote}) vs ${tankNames.join(', ') || 'enemy frontline'}`
+          : `Extends Basic Attack range + MLBB Armor Math (${penMath.formulaNote})`,
         triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
       });
     }
@@ -1616,13 +1821,28 @@ export function buildHeroPlan(params: {
       });
     }
 
-    pushUnique({
-      name: 'Malefic Roar',
-      slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
-      category: 'Attack',
-      reason: 'Cuts through enemy Antique Cuirass, Chastise Pauldron & tank armor',
-      triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
-    });
+    if (penMath.preferPercentPen) {
+      pushUnique({
+        name: 'Malefic Roar',
+        slotType: threats.tankyHeroes.length >= 1 ? 'counter' : 'core',
+        category: 'Attack',
+        reason: `MLBB Armor Math (${penMath.formulaNote}) — cuts through Antique Cuirass & tank armor`,
+        triggeredBy: threats.tankyHeroes.length >= 1 ? tankNames : undefined,
+      });
+    } else {
+      pushUnique({
+        name: 'Blade of Despair',
+        slotType: 'core',
+        category: 'Attack',
+        reason: `MLBB Armor Math (${penMath.formulaNote}) — raw Physical ATK + Flat PEN snowballs harder vs squishies`,
+      });
+      pushUnique({
+        name: 'Malefic Roar',
+        slotType: 'core',
+        category: 'Attack',
+        reason: 'Late-game % Physical PEN closer if enemies buy Antique Cuirass or Immortality',
+      });
+    }
 
     pushUnique({
       name:
@@ -1812,15 +2032,19 @@ export function buildHeroPlan(params: {
       : `Spike around ${items[1]?.name} + ${items[2]?.name} (approx. 6–8 mins) to control Turtle/Mid pressure.`;
 
   const finalItems = items.slice(0, 6);
-  const baseEmblemSet = buildEmblemTalentSet(hero, lane, threats);
+  const baseEmblemSet = buildEmblemTalentSet(hero, lane, threats, heroProfile, archInfo.archetype);
   const emblemSet: EmblemTalentSet =
     archInfo.archetype === 'tank' && lane !== 'Roam'
       ? {
           emblemName: 'Tank Emblem',
           tier1Talent: 'Vitality (+225 Max HP)',
-          tier2Talent: 'Tenacity (+15 Hybrid DEF <50% HP)',
+          tier2Talent:
+            lane === 'Jungle'
+              ? 'Seasoned Hunter (+15% Turtle/Lord Dmg)'
+              : 'Tenacity (+15 Hybrid DEF <50% HP)',
           tier3Talent: 'Concussive Blast (HP-Scaled AoE Wave/Clash)',
           reason: `Full Tank archetype: maximizes HP/Hybrid DEF frontline durability (${archInfo.label}).`,
+          jungleClearDeltaSec: lane === 'Jungle' ? -6 : undefined,
           riverMsBonus: 0,
           clashPowerBonus: 11,
         }
@@ -1851,7 +2075,7 @@ export function buildHeroPlan(params: {
     supportsFlexArchetype: archInfo.supportsFlex,
     battleSpell: spell,
     battleSpellReason: spellReason,
-    emblem: structuredEmblemLabel || emblem,
+    emblem: structuredEmblemLabel,
     emblemSet,
     earlyComponentRushes,
     items: finalItems,
