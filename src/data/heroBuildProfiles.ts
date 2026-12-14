@@ -22,7 +22,7 @@ export interface CuratedHeroBuildProfile {
   /** 2-3 signature core items (in buy order, excluding boots) */
   coreItems: string[];
   preferredBoots?: 'Tough Boots' | 'Warrior Boots' | 'Magic Shoes' | 'Arcane Boots' | 'Swift Boots' | 'Rapid Boots';
-  emblemName: 'Assassin Emblem' | 'Mage Emblem' | 'Marksman Emblem' | 'Fighter Emblem' | 'Tank Emblem' | 'Support Emblem';
+  emblemName: 'Assassin Emblem' | 'Mage Emblem' | 'Marksman Emblem' | 'Fighter Emblem' | 'Tank Emblem' | 'Support Emblem' | 'Common Emblem';
   tier1: string;
   tier2: string;
   tier3: string;
@@ -728,10 +728,10 @@ export const CURATED_HERO_BUILD_PROFILES: Record<string, CuratedHeroBuildProfile
     subArchetype: 'tank_thunderbelt',
     coreItems: ['Clock of Destiny', 'Thunder Belt', 'Dominance Ice'],
     preferredBoots: 'Tough Boots',
-    emblemName: 'Tank Emblem',
+    emblemName: 'Common Emblem',
     tier1: 'Vitality (+225 HP)',
     tier2: 'Tenacity (+15 Hybrid DEF <50% HP)',
-    tier3: 'Concussive Blast (HP-scaling AoE)',
+    tier3: 'Concussive Blast (8% Max HP AoE Brawl)',
     hpScaling: true,
   },
   gatotkaca: {
@@ -768,7 +768,7 @@ export const CURATED_HERO_BUILD_PROFILES: Record<string, CuratedHeroBuildProfile
   },
   marcel: {
     subArchetype: 'tank_thunderbelt',
-    coreItems: ['Thunder Belt', 'Dominance Ice', 'Oracle'],
+    coreItems: ['Thunder Belt', 'Dominance Ice'],
     preferredBoots: 'Tough Boots',
     emblemName: 'Tank Emblem',
     tier1: 'Agility (+4% MS)',
@@ -978,9 +978,9 @@ export const CURATED_HERO_BUILD_PROFILES: Record<string, CuratedHeroBuildProfile
   },
   uranus: {
     subArchetype: 'tank_setter',
-    coreItems: ['Enchanted Talisman', 'Dominance Ice', 'Oracle'],
+    coreItems: ['Dominance Ice', 'Oracle', 'Brute Force Breastplate'],
     preferredBoots: 'Tough Boots',
-    emblemName: 'Tank Emblem',
+    emblemName: 'Common Emblem',
     tier1: 'Agility (+4% MS)',
     tier2: 'Tenacity (+15 Hybrid DEF <50% HP)',
     tier3: 'Brave Smite (5% Max HP Heal on Skill)',

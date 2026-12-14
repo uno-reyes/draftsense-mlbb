@@ -239,7 +239,7 @@ const ITEM_GOLD_COST: Record<string, number> = {
 };
 
 const LANE_BASE_GPM: Record<Lane, number> = {
-  Gold: 760,
+  Gold: 810, // Patch 2.2.23 Mythic Honor+ & Pro: +60% Gold Lane Siege Minion gold bonus!
   Jungle: 740,
   Mid: 640,
   EXP: 620,
@@ -1211,18 +1211,25 @@ function chooseBattleSpellAndEmblem(
 
   if (lane === 'EXP') {
     const usePetrify = ['yu_zhong', 'benedetta', 'arlott', 'kalea'].includes(hero.id);
+    const useSprintExp =
+      !usePetrify &&
+      suppressEnemies.length === 0 &&
+      (['uranus', 'hylos', 'terizla', 'balmond'].includes(hero.id) && slowZoneEnemies.length >= 2);
     const useVengeance =
       !usePetrify &&
+      !useSprintExp &&
       (['gatotkaca', 'belerick', 'uranus', 'edith', 'phoveus', 'gloo', 'alice'].includes(hero.id) ||
         (hero.attributes.frontline >= 78 &&
           (threats.attackSpeedCritHeroes.length >= 1 || threats.physSkillBurstHeroes.length >= 2)));
     return {
-      spell: usePetrify ? 'Petrify' : useVengeance ? 'Vengeance' : 'Flicker',
+      spell: usePetrify ? 'Petrify' : useSprintExp ? 'Sprint' : useVengeance ? 'Vengeance' : 'Flicker',
       spellReason: usePetrify
         ? `Guarantees ${hero.name} dive/combo stun lock onto mobile enemy carries`
-        : useVengeance
-          ? '35% damage reduction + reflect into heavy enemy DPS & extended front-line brawls'
-          : 'Surprise engage angle & dive follow-up onto enemy backline',
+        : useSprintExp
+          ? `Patch 2.2.23 buffed Sprint (75s CD): ignores heavy enemy slows (${slowZoneEnemies.slice(0, 2).map((e) => e.name).join(' & ')}) to run down backline`
+          : useVengeance
+            ? '35% damage reduction + reflect into heavy enemy DPS & extended front-line brawls'
+            : 'Surprise engage angle & dive follow-up onto enemy backline',
       emblem:
         hero.attributes.sustain >= 78
           ? 'Fighter Emblem · Firmness + Festival of Blood + War Cry'
@@ -1233,7 +1240,7 @@ function chooseBattleSpellAndEmblem(
   if (lane === 'Mid') {
     const usePetrifyMid = hero.id === 'kadita';
     const useSprintMid =
-      (['yve', 'kimmy', 'gord', 'lylia'].includes(hero.id) || slowZoneEnemies.length >= 2) &&
+      (['yve', 'kimmy', 'gord', 'lylia', 'change'].includes(hero.id) || slowZoneEnemies.length >= 2) &&
       threats.heavyCCHeroes.length <= 1 &&
       suppressEnemies.length === 0;
     const useFlameshot = ['novaria', 'xavier', 'cecilion', 'pharsa', 'gord', 'zetian'].includes(hero.id);
@@ -1244,7 +1251,7 @@ function chooseBattleSpellAndEmblem(
       spellReason: usePetrifyMid
         ? 'Locks enemies inside S1→Ult Rough Waves combo so they cannot Flicker out'
         : useSprintMid
-          ? 'Slow immunity + kiting speed for continuous zoning & aerial gun spray'
+          ? 'Patch 2.2.23 buffed Sprint (75s CD): slow immunity + kiting speed for continuous zoning & side rotations'
           : safeForFlameshot
             ? `Long-range poke finish + self-peel${allyHasPeelSupport ? ' (backed by ally peel)' : ''}`
             : suppressEnemies.length > 0
@@ -1256,9 +1263,11 @@ function chooseBattleSpellAndEmblem(
     };
   }
 
-  // Gold lane default (considers ally Diggie/peel + enemy dive/suppress!)
+  // Gold lane default (considers ally Diggie/peel + enemy dive/suppress + Patch 2.2.23 75s Sprint!)
   const useInspire = ['moskov', 'miya', 'wanwan', 'melissa', 'obsidia', 'popol_and_kupa'].includes(hero.id);
-  const useSprintGold = hero.id === 'irithel' && suppressEnemies.length === 0;
+  const useSprintGold =
+    (hero.id === 'irithel' || (['kimmy', 'claude'].includes(hero.id) && slowZoneEnemies.length >= 2)) &&
+    suppressEnemies.length === 0;
   const safeForInspire =
     useInspire &&
     (threats.diveAssassins.length <= 1 || allyHasPeelSupport) &&
@@ -1266,7 +1275,7 @@ function chooseBattleSpellAndEmblem(
   return {
     spell: useSprintGold ? 'Sprint' : safeForInspire ? 'Inspire' : 'Flicker',
     spellReason: useSprintGold
-      ? 'Slow immunity + chase speed lets Irithel kite freely while firing on the move'
+      ? 'Patch 2.2.23 buffed Sprint (75s CD): slow immunity + kiting speed while firing on the move'
       : safeForInspire
         ? `Maximizes attack-speed burst & lifesteal${allyHasDiggieCleanse ? ' (Ally Diggie covers CC cleanse!)' : allyHasPeelSupport ? ' (protected by ally peel)' : ''}`
         : suppressEnemies.length > 0
@@ -1297,8 +1306,15 @@ function buildEmblemTalentSet(
     const emblemName = profile.emblemName;
     let tier1 = profile.tier1;
     let tier2 = profile.tier2;
-    const tier3 = profile.tier3;
+    let tier3 = profile.tier3;
     let reason = `Patch 2.2.23 Pro/Immortal signature setup for ${hero.name} (${profile.subArchetype.replace(/_/g, ' ')}).`;
+
+    // Patch 2.2.23 Concussive Blast Rebalance (-50% minion dmg, 8% HP hero dmg):
+    // In EXP lane, swap Concussive Blast -> Brave Smite for better 1v1 sustain trades!
+    if (lane === 'EXP' && tier3.startsWith('Concussive Blast')) {
+      tier3 = 'Brave Smite (5% Max HP Heal on Skill)';
+      reason = `${reason} Patch 2.2.23 EXP swap: Concussive Blast lost 50% minion dmg — Brave Smite wins EXP sustain trades.`;
+    }
 
     // Jungle always prioritizes Seasoned Hunter; non-Jungle lanes MUST NEVER keep Seasoned Hunter!
     if (lane === 'Jungle') {
@@ -2382,6 +2398,26 @@ export function buildHeroPlan(params: {
       });
     }
 
+    // Patch 2.2.23 Tank Physical Defense Reshuffle:
+    // Antique Cuirass was BUFFED (default premier Phys DEF vs skill casters), while Chastise Pauldron was NERFED into a situational Anti-Trinity/ASpd counter!
+    const HEAVY_TRINITY_ASPD_IDS = new Set([
+      'claude', 'karrie', 'moskov', 'wanwan', 'melissa', 'obsidia', 'miya', 'hanabi', 'sun',
+    ]);
+    const heavyTrinityThreats = threats.attackSpeedCritHeroes.filter((h) =>
+      HEAVY_TRINITY_ASPD_IDS.has(h.id)
+    );
+
+    if (!needAntiHeal && threats.physSkillBurstHeroes.length >= 2) {
+      const physNames = threats.physSkillBurstHeroes.slice(0, 2).map((h) => h.name);
+      pushUnique({
+        name: 'Antique Cuirass',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Patch 2.2.23 Buffed Antique Cuirass: cuts ${physNames.join(' & ')} Physical skill burst immediately`,
+        triggeredBy: physNames,
+      });
+    }
+
     // Reworked Dominance Ice: Hybrid Defense (Phys + Magic DEF) + Lifebane Anti-Heal + Fortress Shield!
     if (needAntiHeal) {
       pushUnique({
@@ -2400,14 +2436,43 @@ export function buildHeroPlan(params: {
       });
     }
 
-    // NEW Patch 2.2.23 Chastise Pauldron (replaced Twilight Armor!): Premier Anti-Attack-Speed / Anti-Trinity defense!
-    if (threats.attackSpeedCritHeroes.length >= 1) {
-      const asNames = threats.attackSpeedCritHeroes.slice(0, 2).map((h) => h.name);
+    // Buffed Antique Cuirass takes priority vs 2+ Physical skill-burst enemies OR when no heavy Trinity carry exists;
+    // against a true Trinity carry (Claude/Karrie/Moskov/Wanwan/Obsidia) with <=1 phys skill caster, Chastise Pauldron goes first!
+    const preferChastiseFirst =
+      (heavyTrinityThreats.length >= 1 && threats.physSkillBurstHeroes.length <= 1) ||
+      threats.attackSpeedCritHeroes.length >= 2;
+
+    if (preferChastiseFirst) {
+      const asNames = (heavyTrinityThreats.length >= 1 ? heavyTrinityThreats : threats.attackSpeedCritHeroes)
+        .slice(0, 2)
+        .map((h) => h.name);
       pushUnique({
         name: 'Chastise Pauldron',
         slotType: 'counter',
         category: 'Defense',
-        reason: `Patch 2.2.23 Anti-ASpd core (+900 HP, +40 Phys DEF): caps ${asNames.join(' & ')} Attack Speed to 80% + Redemption 20% Max HP heal <30% HP`,
+        reason: `Situational Anti-ASpd counter vs ${asNames.join(' & ')} (caps Attack Speed + Redemption heal <30% HP)`,
+        triggeredBy: asNames,
+      });
+    }
+
+    if (threats.physSkillBurstHeroes.length >= 1) {
+      const physNames = threats.physSkillBurstHeroes.slice(0, 2).map((h) => h.name);
+      pushUnique({
+        name: 'Antique Cuirass',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Patch 2.2.23 Buffed Antique Cuirass: slashes ${physNames.join(' & ')} Physical ATK during dives`,
+        triggeredBy: physNames,
+      });
+    }
+
+    if (!preferChastiseFirst && heavyTrinityThreats.length >= 1) {
+      const asNames = heavyTrinityThreats.slice(0, 2).map((h) => h.name);
+      pushUnique({
+        name: 'Chastise Pauldron',
+        slotType: 'counter',
+        category: 'Defense',
+        reason: `Situational Anti-ASpd counter vs ${asNames.join(' & ')} (caps Attack Speed + Redemption heal <30% HP)`,
         triggeredBy: asNames,
       });
     }
@@ -2867,14 +2932,21 @@ export function buildHeroPlan(params: {
       });
     }
 
-    // Team Anti-Heal Deduplication: if Ally Tank/Mage already covers Anti-Heal, MM preserves core Crit/Pen DPS unless enemy has 3+ sustain heroes
-    if (needAntiHeal && (threats.sustainHeroes.length >= 3 || (!allyCoversAntiHeal && threats.sustainHeroes.length >= 2))) {
+    // Team Anti-Heal Deduplication + Direct 1v1 Sustain Laner Override:
+    // If your direct lane opponent is high-sustain, build Sea Halberd even if Roam covers team anti-heal!
+    const directLanerIsSustain = Boolean(directEnemyHero && directEnemyHero.attributes.sustain >= 82);
+    if (
+      directLanerIsSustain ||
+      (needAntiHeal && (threats.sustainHeroes.length >= 3 || (!allyCoversAntiHeal && threats.sustainHeroes.length >= 2)))
+    ) {
       pushUnique({
         name: 'Sea Halberd',
         slotType: 'counter',
         category: 'Attack',
-        reason: `Anti-Heal + bonus damage vs high-HP/regen (${sustainNames.join(' & ')})`,
-        triggeredBy: sustainNames,
+        reason: directLanerIsSustain
+          ? `Direct 1v1 Anti-Heal vs ${directEnemyHero!.name} + bonus damage vs high-HP targets`
+          : `Anti-Heal + bonus damage vs high-HP/regen (${sustainNames.join(' & ')})`,
+        triggeredBy: directLanerIsSustain ? [directEnemyHero!.name] : sustainNames,
       });
     }
 
@@ -3274,7 +3346,7 @@ export function buildHeroPlan(params: {
       }
     : buildEmblemTalentSet(hero, lane, threats, heroProfile, archInfo.archetype);
   let emblemSet: EmblemTalentSet =
-    archInfo.archetype === 'tank' && lane !== 'Roam'
+    archInfo.archetype === 'tank' && lane !== 'Roam' && baseEmblemSet.emblemName !== 'Common Emblem'
       ? {
           emblemName: 'Tank Emblem',
           tier1Talent: 'Vitality (+225 Max HP)',
@@ -3282,7 +3354,10 @@ export function buildHeroPlan(params: {
             lane === 'Jungle'
               ? 'Seasoned Hunter (+15% Turtle/Lord Dmg)'
               : 'Tenacity (+15 Hybrid DEF <50% HP)',
-          tier3Talent: 'Concussive Blast (HP-Scaled AoE Wave/Clash)',
+          tier3Talent:
+            lane === 'EXP'
+              ? 'Brave Smite (5% Max HP Heal on Skill)'
+              : 'Concussive Blast (8% Max HP AoE Brawl)',
           reason: `Full Tank archetype: maximizes HP/Hybrid DEF frontline durability (${archInfo.label}).`,
           jungleClearDeltaSec: lane === 'Jungle' ? -6 : undefined,
           riverMsBonus: 0,
