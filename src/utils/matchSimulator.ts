@@ -1330,7 +1330,12 @@ function applyAutonomousWhatIfHappenings(params: {
             Math.hypot(b.x - agent.x, b.y - agent.y)
         )[0];
       if (nearestBush && Math.hypot(nearestBush.x - agent.x, nearestBush.y - agent.y) <= 185) {
-        const dgBonus = mapVariant === 'dangerous_grass' ? 12 : 0;
+        const dgBonus =
+          mapVariant === 'dangerous_grass'
+            ? 12
+            : mapVariant === 'revealing_wisps'
+              ? -14
+              : 0;
         candidates.push({
           score: 54 + dgBonus + (isEnemyToUser && enemyMentality === 'aggressive' ? 10 : 0),
           actionCode: 'AMBUSH',

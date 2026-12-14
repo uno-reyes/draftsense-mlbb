@@ -2,6 +2,7 @@ import type {
   DraftSlot,
   Hero,
   Lane,
+  MapVariantId,
   PickOrder,
   PlayerProfile,
   RankBracket,
@@ -22,6 +23,7 @@ import {
 import { getPersonalMasteryModifier } from './playerProfile';
 import { getHeroLaneCompatibility } from './laneCompatibility';
 import { detectTeamSkillCombos } from './combatMechanics';
+import { evaluateHeroMapFit } from './mapDraftEngine';
 import { LANES } from '../data/metaLoader';
 
 /**
@@ -231,6 +233,7 @@ export function getSoloQRecommendations(params: {
   bracket: RankBracket;
   limit?: number;
   playerProfile?: PlayerProfile | null;
+  mapVariant?: MapVariantId;
 }): { context: SoloQPickContext; recommendations: SoloQRecommendation[] } {
   const {
     side,
@@ -243,6 +246,7 @@ export function getSoloQRecommendations(params: {
     bracket,
     limit = 6,
     playerProfile,
+    mapVariant,
   } = params;
 
   const context = getSoloQPickContext(side, pickOrder);
@@ -512,13 +516,17 @@ export function getSoloQRecommendations(params: {
       ? clamp(Math.round((counterScore - 64) * 0.45), 4, 14)
       : 0;
     const trapPenalty = trap ? (isSurgicalOffMetaCounter ? 10 : 28) : 0;
+    const mapFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
+    const mapFitDelta = mapFit ? mapFit.scoreDelta : 0;
+
     const totalScore = clamp(
       Math.round(
         weighted +
           surgicalCounterLift +
           pickOrderFlexLift +
           laneFitAdj +
-          mastery.scoreDelta -
+          mastery.scoreDelta +
+          mapFitDelta -
           trapPenalty
       ),
       1,
@@ -540,6 +548,9 @@ export function getSoloQRecommendations(params: {
     }
 
     const reasons: string[] = [];
+    if (mapFit?.badge && (mapFit.scoreDelta >= 3.2 || mapFit.scoreDelta <= -2.0)) {
+      reasons.push(mapFit.badge);
+    }
     if (mastery.badgeText) {
       reasons.push(mastery.badgeText);
     }

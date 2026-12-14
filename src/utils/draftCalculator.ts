@@ -5,6 +5,7 @@ import type {
   DraftSlot,
   Hero,
   Lane,
+  MapVariantId,
   MatchPowerCurve,
   MatchPowerCurvePoint,
   PairwiseMatchup,
@@ -27,6 +28,7 @@ import {
   evaluateKitRangePairwiseEdge,
 } from './combatMechanics';
 import { getHeroLaneCompatibility } from './laneCompatibility';
+import { computeTeamMapEdge, evaluateHeroMapFit } from './mapDraftEngine';
 import {
   COMP5_SHORT,
   evaluateProDraftFramework,
@@ -747,6 +749,7 @@ export function calculateDraftAnalysis(
     activeTarget?: ActiveTarget;
     teamRoster?: TournamentTeamRoster | null;
     selectedCompMode?: DesiredCompSelection;
+    mapVariant?: MapVariantId;
   }
 ): DraftAnalysisResult {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
@@ -861,13 +864,25 @@ export function calculateDraftAnalysis(
 
   const effectiveAdvantage = rawAdvantage * balancedDraftFactor;
 
+  const mapEdge = options?.mapVariant
+    ? computeTeamMapEdge(
+        blueDrafted.map((d) => d.hero),
+        redDrafted.map((d) => d.hero),
+        options.mapVariant
+      )
+    : null;
+
   // Logistic calibration: k = 0.052 produces realistic MLBB broadcast probabilities
   // (+6 diff -> ~57.7%, +15 diff -> ~68.6%, +28 diff -> ~81.1%)
   const sigmoid = 1 / (1 + Math.exp(-0.052 * effectiveAdvantage));
+  const rawBlueWinProb =
+    totalDrafted === 0
+      ? 50.0
+      : clamp(sigmoid * 100 + (mapEdge ? mapEdge.blueEdgePct : 0), 6, 94);
   const blueWinProb =
     totalDrafted === 0
       ? 50.0
-      : Math.round(clamp(sigmoid * 100, 6, 94) * 10) / 10;
+      : Math.round(rawBlueWinProb * 10) / 10;
   const redWinProb = Math.round((100 - blueWinProb) * 10) / 10;
 
   // Exact Mean-Value-Theorem logistic attribution so the 4 HUD pillar deltas sum cleanly to (blueWinProb - 50)!
@@ -956,7 +971,8 @@ export function getTopRecommendations(
   limit = 5,
   playerProfile?: PlayerProfile | null,
   teamRoster?: TournamentTeamRoster | null,
-  desiredComp?: DesiredCompSelection
+  desiredComp?: DesiredCompSelection,
+  mapVariant?: MapVariantId
 ): PickRecommendation[] {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
 
@@ -1221,6 +1237,9 @@ export function getTopRecommendations(
           ? clamp(Math.round((compFit.score - 56) * 0.2), 2, 8)
           : 0;
 
+    const mapFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
+    const mapFitDelta = mapFit ? mapFit.scoreDelta : 0;
+
     const totalScore = clamp(
       Math.round(
         weighted +
@@ -1228,7 +1247,8 @@ export function getTopRecommendations(
           compCounterLift +
           mastery.scoreDelta +
           teamReadinessDelta +
-          laneFitAdjustment -
+          laneFitAdjustment +
+          mapFitDelta -
           trapPenalty
       ),
       1,
@@ -1239,6 +1259,9 @@ export function getTopRecommendations(
       empMatches > 0 ? Number((empWrSum / empMatches).toFixed(1)) : undefined;
 
     const reasons: string[] = [];
+    if (mapFit?.badge && (mapFit.scoreDelta >= 3.2 || mapFit.scoreDelta <= -2.0)) {
+      reasons.push(mapFit.badge);
+    }
     if (teamReadiness) {
       reasons.push(teamReadiness.badgeText);
     } else if (mastery.badgeText) {
@@ -1335,6 +1358,7 @@ export function getSmartBanRecommendations(params: {
   scoutedHeroLanes?: Map<string, Lane>;
   scoutSquadName?: string;
   seriesRespectBanIds?: Set<string>;
+  mapVariant?: MapVariantId;
   limit?: number;
 }): {
   bans: SmartBanRecommendation[];
@@ -1352,6 +1376,7 @@ export function getSmartBanRecommendations(params: {
     scoutedHeroLanes,
     scoutSquadName = 'Enemy Squad',
     seriesRespectBanIds,
+    mapVariant,
     limit = 5,
   } = params;
 
@@ -1523,12 +1548,19 @@ export function getSmartBanRecommendations(params: {
       reason = `Massive ${st.banRate.toFixed(0)}% ban presence (${st.winRate.toFixed(1)}% WR)`;
     }
 
+    const mapBanFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
+    const mapBanBoost = mapBanFit && mapBanFit.scoreDelta >= 3.5 ? Math.round(mapBanFit.scoreDelta * 0.9) : 0;
+    const finalPriorityScore = Math.min(99, priorityScore + mapBanBoost);
+
     return {
       hero: candidate,
-      priorityScore,
+      priorityScore: finalPriorityScore,
       category,
       strategyTag,
-      reason,
+      reason:
+        mapBanBoost >= 4 && mapBanFit?.badge && category === 'must_ban'
+          ? `${reason} · ${mapBanFit.badge}`
+          : reason,
       banRate: st.banRate,
       winRate: st.winRate,
     };

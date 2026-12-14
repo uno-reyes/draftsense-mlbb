@@ -69,9 +69,11 @@ const VALID_BRACKETS = new Set<RankBracket>([
 const VALID_LANES = new Set<Lane>(['EXP', 'Jungle', 'Mid', 'Gold', 'Roam']);
 const VALID_MAPS = new Set<MapVariantId>([
   'healing_turtle',
+  'golden_turret',
+  'revealing_wisps',
+  'flying_cloud',
   'dangerous_grass',
   'broken_walls',
-  'flying_cloud',
   'expanding_rivers',
 ]);
 const VALID_MENTALITIES = new Set<EnemyMentality>([

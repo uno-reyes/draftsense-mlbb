@@ -19,6 +19,7 @@ import type {
   Hero,
   InitialStrategySimState,
   Lane,
+  MapVariantId,
   MetaDataset,
   PickOrder,
   PlayerProfile,
@@ -63,6 +64,7 @@ import {
   getGlobalTurn,
 } from './utils/soloQueueEngine';
 import { inferEnemyBanTells, resolveAutoSlotLanes } from './utils/predictionEngine';
+import { computeTeamMapEdge, SEASON42_MAP_OPTIONS } from './utils/mapDraftEngine';
 import { COMP5_SHORT } from './utils/proDraftFrameworks';
 import type { QuickInputAction } from './utils/quickHeroParser';
 import { Header } from './components/Header';
@@ -293,6 +295,30 @@ export function App() {
   const aiRequestIdRef = useRef(0);
   const [sharedSimState, setSharedSimState] =
     useState<InitialStrategySimState | null>(null);
+  const [mapVariant, setMapVariant] = useState<MapVariantId>(() => {
+    if (typeof window === 'undefined') return 'healing_turtle';
+    try {
+      const savedMap = window.localStorage.getItem('draftsense_s42_map_v1') as MapVariantId | null;
+      if (
+        savedMap === 'healing_turtle' ||
+        savedMap === 'golden_turret' ||
+        savedMap === 'revealing_wisps' ||
+        savedMap === 'flying_cloud'
+      ) {
+        return savedMap;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'healing_turtle';
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('draftsense_s42_map_v1', mapVariant);
+    } catch {
+      // ignore storage errors
+    }
+  }, [mapVariant]);
   const [headerShareCopied, setHeaderShareCopied] = useState(false);
 
   // 1-Click Undo Stack for fast on-site / live lobby drafting (Ctrl+Z supported — restores exact turn!)
@@ -463,6 +489,9 @@ export function App() {
               setActivePresetLabel('Shared Playbook');
               if (decoded.sim) {
                 setSharedSimState(decoded.sim);
+                if (decoded.sim.mapVariant) {
+                  setMapVariant(decoded.sim.mapVariant);
+                }
               }
             }
           }
@@ -612,7 +641,17 @@ export function App() {
     return set;
   }, [blueBans, redBans, activeBanCountPerSide, globalBannedHeroIds]);
 
-  // Deterministic Predictive Win-Rate Engine + MPL Tournament Pro Draft War Room
+  // Deterministic Predictive Win-Rate Engine + MPL Tournament Pro Draft War Room + Season 42 Map Edge
+  const teamMapEdge = useMemo(() => {
+    const blueHeroes = blueSlots
+      .map((s) => (s.heroId ? heroMap.get(s.heroId) : undefined))
+      .filter((h): h is Hero => Boolean(h));
+    const redHeroes = redSlots
+      .map((s) => (s.heroId ? heroMap.get(s.heroId) : undefined))
+      .filter((h): h is Hero => Boolean(h));
+    return computeTeamMapEdge(blueHeroes, redHeroes, mapVariant);
+  }, [blueSlots, redSlots, heroMap, mapVariant]);
+
   const analysis = useMemo(
     () =>
       calculateDraftAnalysis(blueSlots, redSlots, heroes, bracket, {
@@ -622,6 +661,7 @@ export function App() {
         activeTarget,
         teamRoster,
         selectedCompMode: desiredComp,
+        mapVariant,
       }),
     [
       blueSlots,
@@ -635,6 +675,7 @@ export function App() {
       activeTarget,
       teamRoster,
       desiredComp,
+      mapVariant,
     ]
   );
 
@@ -677,7 +718,8 @@ export function App() {
       5,
       playerProfile,
       activeTarget.side === mySide ? teamRoster : null,
-      activeTarget.side === mySide ? desiredComp : 'auto'
+      activeTarget.side === mySide ? desiredComp : 'auto',
+      mapVariant
     );
   }, [
     activeTarget,
@@ -691,6 +733,7 @@ export function App() {
     mySide,
     teamRoster,
     desiredComp,
+    mapVariant,
   ]);
 
   // Smart Priority Bans (Live GMS Ban/WR + Protects Locked Allies & Personal Mains + Enemy Ban-Tell Denial + Blue FP Open Logic)
@@ -733,9 +776,10 @@ export function App() {
       scoutedHeroLanes: scoutMap,
       scoutSquadName: enemyScout.squadName,
       seriesRespectBanIds: activeTarget.side === mySide ? seriesRespectBanIds : undefined,
+      mapVariant,
       limit: 5,
     });
-  }, [activeTarget, bannedHeroIds, blueBans, redBans, activeBanCountPerSide, blueSlots, redSlots, heroes, bracket, playerProfile, mySide, enemyScout, seriesRespectBanIds]);
+  }, [activeTarget, bannedHeroIds, blueBans, redBans, activeBanCountPerSide, blueSlots, redSlots, heroes, bracket, playerProfile, mySide, enemyScout, seriesRespectBanIds, mapVariant]);
 
   const banRecommendations = useMemo(
     () => smartBanResult.bans.map((b) => b.hero),
@@ -2139,6 +2183,8 @@ export function App() {
               blueWinProb={analysis.blueWinProb}
               powerCurve={powerCurve}
               initialSimState={sharedSimState}
+              activeMapVariant={mapVariant}
+              onChangeMapVariant={setMapVariant}
               disableShortcuts={profileModalOpen || aiModalOpen}
               onQuickFill={handleQuickFill}
               onCopyShareLink={handleCopyShareLink}
@@ -2193,6 +2239,53 @@ export function App() {
               </div>
             </div>
 
+            {/* Season 42 Annual Map Selector Bar (Synced with Solo-Q Picks, Win% & Strategy Map) */}
+            <div className="hud-panel rounded-xl px-3 py-2 border border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">
+                  S42 Map
+                </span>
+                {SEASON42_MAP_OPTIONS.map((m) => {
+                  const active = mapVariant === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setMapVariant(m.id)}
+                      title={m.quickMechanic}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/55'
+                          : 'bg-[#0A0E17] text-slate-400 border-slate-800 hover:text-white hover:border-slate-600'
+                      }`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: m.accent }}
+                      />
+                      <span>{m.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="text-slate-400 hidden sm:inline">
+                  {SEASON42_MAP_OPTIONS.find((m) => m.id === mapVariant)?.quickMechanic}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full font-bold border ${
+                    teamMapEdge.blueEdgePct > 0.25
+                      ? 'bg-[#00E5FF]/12 text-[#00E5FF] border-[#00E5FF]/35'
+                      : teamMapEdge.blueEdgePct < -0.25
+                        ? 'bg-[#FF2A5F]/12 text-[#FF2A5F] border-[#FF2A5F]/35'
+                        : 'bg-slate-800/80 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {teamMapEdge.headline}
+                </span>
+              </div>
+            </div>
+
             {soloSubTab === 'lobby' ? (
               <Suspense
                 fallback={
@@ -2218,6 +2311,8 @@ export function App() {
                   myLane={myLane}
                   soloTarget={soloTarget}
                   playerProfile={playerProfile}
+                  mapVariant={mapVariant}
+                  onChangeMapVariant={setMapVariant}
                   onChangeMySide={(side) =>
                     handleChangeSoloConfig(side, myPickOrder, myLane)
                   }
@@ -2317,6 +2412,53 @@ export function App() {
               lastActionNotice={lastActionNotice}
               onSelectStep={handleSelectSlot}
             />
+
+            {/* Season 42 Annual Map Selector Bar (Synced with 5v5 Picks, Bans, Win% & Strategy Map) */}
+            <div className="hud-panel rounded-xl px-3 py-2 border border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">
+                  S42 Map
+                </span>
+                {SEASON42_MAP_OPTIONS.map((m) => {
+                  const active = mapVariant === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setMapVariant(m.id)}
+                      title={m.quickMechanic}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/55'
+                          : 'bg-[#0A0E17] text-slate-400 border-slate-800 hover:text-white hover:border-slate-600'
+                      }`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: m.accent }}
+                      />
+                      <span>{m.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="text-slate-400 hidden xl:inline">
+                  {SEASON42_MAP_OPTIONS.find((m) => m.id === mapVariant)?.quickMechanic}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full font-bold border ${
+                    teamMapEdge.blueEdgePct > 0.25
+                      ? 'bg-[#00E5FF]/12 text-[#00E5FF] border-[#00E5FF]/35'
+                      : teamMapEdge.blueEdgePct < -0.25
+                        ? 'bg-[#FF2A5F]/12 text-[#FF2A5F] border-[#FF2A5F]/35'
+                        : 'bg-slate-800/80 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {teamMapEdge.headline}
+                </span>
+              </div>
+            </div>
 
             {/* Optional BO3 / BO5 Series Tracker + Optional Global Ban (Fearless Draft) + Draft Card & Build Handoff */}
             <SeriesTrackerBar

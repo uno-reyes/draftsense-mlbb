@@ -24,9 +24,12 @@ export type AppMode = 'arena' | 'soloq' | 'builds' | 'strategy';
 
 export type MapVariantId =
   | 'healing_turtle'
+  | 'golden_turret'
+  | 'revealing_wisps'
+  | 'flying_cloud'
+  // Legacy 2025 Project NEXT annual map IDs kept for backward-compatible share links:
   | 'dangerous_grass'
   | 'broken_walls'
-  | 'flying_cloud'
   | 'expanding_rivers';
 
 export type StrategyEventId =

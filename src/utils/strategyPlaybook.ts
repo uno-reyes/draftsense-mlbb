@@ -28,58 +28,47 @@ export interface MapVariantInfo {
 export const MAP_VARIANTS: MapVariantInfo[] = [
   {
     id: 'healing_turtle',
-    name: 'Healing Turtle & Golden Turrets',
+    name: 'Healing Turtle (Turtle Assist)',
     shortName: 'Healing Turtle',
-    seasonTag: 'Season 42 Latest',
+    seasonTag: 'Season 42 Live',
     accent: '#10B981',
     mechanic:
-      'Slaying the Healing Turtle triggers a team-wide HP recovery + shield surge; Golden Turrets grant bonus plating gold before 5:00 while Revealing Wisps expose river flanks.',
+      'Slaying the Turtle grants a team-wide Turtle Assist push buff + AoE ally healing — swinging early objective skirmishes & snowball tempo.',
     draftEdge:
-      'Rewards early skirmishers, AoE teamfighters & Anti-Heal (Dominance Ice / Glowing Wand) to win extended Healing Turtle brawls.',
+      'Boosts early Turtle-contest Junglers, river-brawl Tanks & Sustain Roams (Fredrinn, Barats, Fanny, Suyou, Joy, Lukas, Tigreal, Minotaur, Mathilda).',
   },
   {
-    id: 'dangerous_grass',
-    name: 'Dangerous Grass',
-    shortName: 'Dangerous Grass',
-    seasonTag: 'Project NEXT Map',
-    accent: '#22C55E',
+    id: 'golden_turret',
+    name: 'Golden Turret',
+    shortName: 'Golden Turret',
+    seasonTag: 'Season 42 Live',
+    accent: '#F5B700',
     mechanic:
-      'Expanded dense bushes wrap around Mid Lane, Inner Turrets, Buffs, and the Lord Pit — creating deadly fog-of-war ambush corridors.',
+      'Turrets have higher durability (more HP) but drop massive bonus gold when destroyed — rewarding structured lane push & objective melt.',
     draftEdge:
-      'Heavily buffs burst assassins, bush-trap mages & vision-check roamers (Novaria, Selena, Hilda, Saber, Eudora, Kadita).',
+      'Boosts turret-shredding Marksmen, Split-Push Fighters & Siege Mages (Popol & Kupa, Moskov, Claude, Sun, Bane, Layla, Miya, Natan, Zhask, Masha).',
   },
   {
-    id: 'broken_walls',
-    name: 'Broken Walls',
-    shortName: 'Broken Walls',
-    seasonTag: 'Project NEXT Map',
-    accent: '#F59E0B',
+    id: 'revealing_wisps',
+    name: 'Revealing Wisps',
+    shortName: 'Revealing Wisps',
+    seasonTag: 'Season 42 Live',
+    accent: '#00E5FF',
     mechanic:
-      'Structural breaches open shortcut lanes through Jungle buff walls and behind the Turtle/Lord pits for surprise rear engages and quick escapes.',
+      'Pickable vision wisps spawn across river & jungle corridors, granting temporary area vision that exposes bush traps & deters sudden ganks.',
     draftEdge:
-      'Boosts mobile junglers, invade tanks, and flanking engagers who can sneak into objective pits without crossing main river chokes.',
+      'Counters stealth/bush-camp assassins (Natalia, Helcurt, Saber, Kadita, Eudora, Hilda) and favors safe front-to-back scaling & artillery poke.',
   },
   {
     id: 'flying_cloud',
-    name: 'Flying Cloud',
+    name: 'Flying Cloud (Upgraded)',
     shortName: 'Flying Cloud',
-    seasonTag: 'Upgraded High-Ground',
+    seasonTag: 'Season 42 Live',
     accent: '#38BDF8',
     mechanic:
-      'Magical launch platform outside Base gives respawned heroes a 5-second high-ground glide to rapidly defend turrets or rejoin Mid/Lord fights.',
+      'Visually upgraded base launch platform launches respawned heroes rapidly back onto the map to defend high-ground or counter-engage Lord.',
     draftEdge:
-      'Strengthens late-game scaling hypercarries and high-ground defenders; attacking teams must sync all 3 waves before sieging Inhibitor turrets.',
-  },
-  {
-    id: 'expanding_rivers',
-    name: 'Expanding Rivers',
-    shortName: 'Expanding Rivers',
-    seasonTag: 'Project NEXT Map',
-    accent: '#00E5FF',
-    mechanic:
-      'Surging widened river currents grant high bonus movement speed along the diagonal river, supercharging 4-man rotations.',
-    draftEdge:
-      'Elevates immobile burst mages & tank roamers by letting them rotate between EXP and Gold lanes in seconds to snowball kills.',
+      'Strengthens late-game hyper-carries, high-ground wave-clearers & fast counter-engage (Cecilion, Xavier, Vexana, Yve, Pharsa, Layla, Claude, Sun, Tigreal).',
   },
 ];
 
@@ -331,7 +320,7 @@ export function generateStrategyTimeline(params: {
     side === 'blue' ? pt : { x: pt.y, y: pt.x };
 
   const enemySide: TeamSide = allySide === 'blue' ? 'red' : 'blue';
-  const mapInfo = MAP_VARIANTS.find((m) => m.id === mapVariant)!;
+  const mapInfo = MAP_VARIANTS.find((m) => m.id === mapVariant) ?? MAP_VARIANTS[0];
 
   // Helper to construct placements for Blue & Red sides for an event.
   // Both allyMap and enemyMap are authored in canonical Blue-perspective (y > x = own side of river,

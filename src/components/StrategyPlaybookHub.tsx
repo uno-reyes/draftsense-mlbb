@@ -96,6 +96,8 @@ interface StrategyPlaybookHubProps {
   heroMap: Map<string, Hero>;
   draftContext?: 'arena' | 'soloq';
   onSwitchDraftContext?: (ctx: 'arena' | 'soloq') => void;
+  activeMapVariant?: MapVariantId;
+  onChangeMapVariant?: (m: MapVariantId) => void;
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
   allySide: TeamSide;
@@ -160,6 +162,8 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   heroMap,
   draftContext = 'arena',
   onSwitchDraftContext,
+  activeMapVariant,
+  onChangeMapVariant,
   blueSlots,
   redSlots,
   allySide,
@@ -171,9 +175,14 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   onQuickFill,
   onCopyShareLink,
 }) => {
-  const [mapVariant, setMapVariant] = useState<MapVariantId>(
+  const [internalMapVariant, setInternalMapVariant] = useState<MapVariantId>(
     initialSimState?.mapVariant ?? 'healing_turtle'
   );
+  const mapVariant = activeMapVariant ?? internalMapVariant;
+  const setMapVariant = (next: MapVariantId) => {
+    setInternalMapVariant(next);
+    onChangeMapVariant?.(next);
+  };
   const [turretStance, setTurretStance] = useState<TurretStance>(
     initialSimState?.turretStance ?? 'offensive'
   );

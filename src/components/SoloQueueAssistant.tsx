@@ -24,6 +24,7 @@ import type {
   DraftSlot,
   Hero,
   Lane,
+  MapVariantId,
   PickOrder,
   PlayerProfile,
   RankBracket,
@@ -67,6 +68,8 @@ interface SoloQueueAssistantProps {
   mySide: TeamSide;
   myPickOrder: PickOrder;
   myLane: Lane | 'ALL';
+  mapVariant?: MapVariantId;
+  onChangeMapVariant?: (m: MapVariantId) => void;
   soloTarget: ActiveTarget;
   playerProfile?: PlayerProfile | null;
   onChangeMySide: (side: TeamSide) => void;
@@ -113,6 +116,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   mySide,
   myPickOrder,
   myLane,
+  mapVariant = 'healing_turtle',
   soloTarget,
   playerProfile,
   onChangeMySide,
@@ -178,8 +182,9 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         bracket,
         limit: 6,
         playerProfile,
+        mapVariant,
       }),
-    [mySide, myPickOrder, myLane, blueSlots, redSlots, bannedHeroIds, heroes, bracket, playerProfile]
+    [mySide, myPickOrder, myLane, blueSlots, redSlots, bannedHeroIds, heroes, bracket, playerProfile, mapVariant]
   );
 
   const roleBans = useMemo(
