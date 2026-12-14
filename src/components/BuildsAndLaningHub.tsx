@@ -1,13 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRightLeft,
   Check,
   CheckCircle2,
   Compass,
   Copy,
   Crosshair,
-  Flame,
   Layers,
   Loader2,
   Sparkles,
@@ -159,7 +157,6 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
     Record<string, { data: AiBuildPrecisionAdvice; notice?: string }>
   >({});
   const [aiLoadingKey, setAiLoadingKey] = useState<string | null>(null);
-  const [batchAiLoading, setBatchAiLoading] = useState(false);
 
   const enemySide: TeamSide = userSide === 'blue' ? 'red' : 'blue';
 
@@ -289,18 +286,6 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
       setAiAdviceByKey((prev) => ({ ...prev, [cacheKey]: res }));
     } finally {
       setAiLoadingKey(null);
-    }
-  };
-
-  const handleRunAiForMyTeam = async () => {
-    if (allyBuilds.length === 0 || batchAiLoading) return;
-    setBatchAiLoading(true);
-    try {
-      for (const plan of allyBuilds) {
-        await handleRunAiBuildPrecision(plan);
-      }
-    } finally {
-      setBatchAiLoading(false);
     }
   };
 
@@ -523,10 +508,10 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
               ))}
             </div>
 
-            {/* Right: Match Scenario Focus + 1-Click Team AI Optimize */}
+            {/* Right: Match Pace / Scenario (Instantly recalculates builds & emblems) */}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-violet-300 mr-0.5">
-                AI Scenario Focus:
+                Match Pace:
               </span>
               {SCENARIO_FOCUS_OPTIONS.map((sc) => (
                 <button
@@ -543,35 +528,15 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                   {sc.label}
                 </button>
               ))}
-              {allyBuilds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleRunAiForMyTeam}
-                  disabled={batchAiLoading || aiLoadingKey !== null}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10.5px] font-bold bg-gradient-to-r from-[#F5B700]/25 to-violet-500/25 text-amber-100 border border-[#F5B700]/55 hover:brightness-125 transition-all cursor-pointer disabled:opacity-50 ml-1"
-                  title="Run Gemini AI precision build, emblem & battle spell optimization across all drafted teammates"
-                >
-                  {batchAiLoading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F5B700]" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5 text-[#F5B700]" />
-                  )}
-                  <span>
-                    {batchAiLoading
-                      ? 'Optimizing Team...'
-                      : `AI Optimize My Team (${allyBuilds.length})`}
-                  </span>
-                </button>
-              )}
             </div>
           </div>
 
-          {/* Compact Your Team Loadout Readiness Strip */}
+          {/* Single Compact Team Loadout Readiness Strip (merged redundant summary boxes!) */}
           {allyReadiness.total > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0A101E] border border-slate-800/90 px-3 py-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0A101E] border border-slate-800/90 px-3 py-1.5 text-[10.5px]">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Your Team Loadout Readiness:
+                <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                  Team Readiness:
                 </span>
                 <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-200 border border-sky-400/35 font-mono-num font-bold">
                   {allyReadiness.tankCount} Tank · {allyReadiness.semiCount} Semi · {allyReadiness.dmgCount} Dmg
@@ -586,42 +551,15 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                       : 'bg-amber-500/15 text-amber-200 border-amber-400/45'
                   }`}
                 >
-                  Anti-Heal Carriers: {allyReadiness.antiHealCount}
+                  Anti-Heal: {allyReadiness.antiHealCount}
                 </span>
               </div>
-              <span className="text-[10px] text-slate-400">
-                Click <strong className="text-violet-200">AI Precision</strong> on any card to factor hero skill scaling, emblems &amp; all 10 heroes.
-              </span>
-            </div>
-          )}
-
-          {/* Combination Build Synergy Insights (All 5 Teammates Anti-Heal / Pen / Frontline Coverage) */}
-          {buildReport.combinationInsights.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-              {buildReport.combinationInsights.map((insight) => (
-                <div
-                  key={insight.id}
-                  className={`rounded-xl p-3 border text-xs ${
-                    insight.severity === 'good'
-                      ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-100'
-                      : insight.severity === 'warning'
-                        ? 'bg-[#F5B700]/10 border-[#F5B700]/40 text-amber-100'
-                        : 'bg-[#FF2A5F]/10 border-[#FF2A5F]/35 text-rose-100'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 font-bold mb-1">
-                    {insight.severity === 'good' ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    ) : insight.severity === 'warning' ? (
-                      <AlertTriangle className="w-4 h-4 text-[#F5B700] shrink-0" />
-                    ) : (
-                      <Flame className="w-4 h-4 text-[#FF2A5F] shrink-0" />
-                    )}
-                    <span>{insight.title}</span>
-                  </div>
-                  <p className="text-[11px] opacity-90 leading-relaxed">{insight.detail}</p>
-                </div>
-              ))}
+              {buildReport.combinationInsights[0] && (
+                <span className="text-[10px] text-slate-300 truncate max-w-[460px]" title={buildReport.combinationInsights[0].detail}>
+                  <strong className="text-[#00E5FF]">{buildReport.combinationInsights[0].title}:</strong>{' '}
+                  {buildReport.combinationInsights[0].detail}
+                </span>
+              )}
             </div>
           )}
 
@@ -951,25 +889,9 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                           </div>
                         )}
 
-                        <div className="space-y-1">
-                          <div className="text-[9.5px] font-bold uppercase text-emerald-300">
-                            AI 6-Item Precision Sequence
-                          </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                            {aiRes.data.items.map((it, idx) => (
-                              <div
-                                key={`ai-it-${idx}`}
-                                className="rounded bg-[#0A0E17]/90 border border-slate-700/80 px-2 py-1.5"
-                              >
-                                <div className="text-[10.5px] font-bold text-white leading-tight">
-                                  {idx + 1}. {it.name}
-                                </div>
-                                <div className="text-[9.5px] text-slate-400 leading-snug mt-0.5">
-                                  {it.why}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                        <div className="rounded-lg bg-[#0A0E17]/85 border border-emerald-400/30 px-2.5 py-1.5 text-[10px] text-emerald-100 leading-snug">
+                          <strong className="text-emerald-300">AI Sequence Check: </strong>
+                          {aiRes.data.items.map((it) => it.name).join(' → ')}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10px]">

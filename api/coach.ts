@@ -297,8 +297,14 @@ export async function POST(request: Request): Promise<Response> {
 
     console.error('[api/coach] Gemini upstream error:', lastStatus, lastError);
     outcome = 'upstream_error';
+    const friendlyError =
+      /requires billing|billing to be enabled/i.test(lastError)
+        ? 'Free Gemini quota temporarily busy (backup key requires billing) — using Built-In Precision Engine.'
+        : lastStatus === 429
+          ? 'Free Gemini rate limit reached — using Built-In Precision Engine.'
+          : lastError;
     return Response.json(
-      { ok: false, error: lastError, status: lastStatus },
+      { ok: false, error: friendlyError, status: lastStatus },
       { status: lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502 }
     );
   } catch (err) {

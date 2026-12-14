@@ -432,11 +432,14 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftHistory]);
 
+  const WORKSPACE_STORAGE_KEY = 'draftsense_workspaces_v1';
+
   useEffect(() => {
     let mounted = true;
     loadMetaDataset()
       .then((data) => {
         if (!mounted) return;
+        let hydratedFromShare = false;
         // Hydrate full Draft + Strategy Playbook state from ?p=... share link if present
         if (typeof window !== 'undefined') {
           const shareParam = new URLSearchParams(window.location.search).get('p');
@@ -444,6 +447,7 @@ export function App() {
             const loadedMap = new Map(data.heroes.map((h) => [h.id, h]));
             const decoded = decodePlaybookShareParam(shareParam, loadedMap);
             if (decoded) {
+              hydratedFromShare = true;
               setAppMode(decoded.appMode);
               setDraftContext(decoded.appMode === 'soloq' ? 'soloq' : 'arena');
               setBracket(decoded.bracket);
@@ -460,6 +464,42 @@ export function App() {
               if (decoded.sim) {
                 setSharedSimState(decoded.sim);
               }
+            }
+          }
+          // Otherwise restore persisted 5v5 & Solo-Q workspaces so F5 refresh never wipes active drafts!
+          if (!hydratedFromShare) {
+            try {
+              const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+              if (raw) {
+                const saved = JSON.parse(raw) as {
+                  draftContext?: 'arena' | 'soloq';
+                  mySide?: TeamSide;
+                  myPickOrder?: PickOrder;
+                  myLane?: Lane | 'ALL';
+                  workspaces?: Partial<Record<'arena' | 'soloq', DraftWorkspaceSnapshot>>;
+                };
+                const ctx: 'arena' | 'soloq' = saved.draftContext === 'soloq' ? 'soloq' : 'arena';
+                if (saved.workspaces?.arena) workspaceStoreRef.current.arena = saved.workspaces.arena;
+                if (saved.workspaces?.soloq) workspaceStoreRef.current.soloq = saved.workspaces.soloq;
+                const activeWs = workspaceStoreRef.current[ctx];
+                if (activeWs && Array.isArray(activeWs.blueSlots) && activeWs.blueSlots.length === 5) {
+                  setDraftContext(ctx);
+                  setBlueSlots(activeWs.blueSlots);
+                  setRedSlots(activeWs.redSlots);
+                  setBlueBans(activeWs.blueBans);
+                  setRedBans(activeWs.redBans);
+                  setActiveTarget(activeWs.activeTarget ?? null);
+                  setSoloTarget(activeWs.soloTarget ?? null);
+                  setActivePresetLabel(activeWs.activePresetLabel ?? null);
+                }
+                if (saved.mySide === 'blue' || saved.mySide === 'red') setMySide(saved.mySide);
+                if (saved.myPickOrder && saved.myPickOrder >= 1 && saved.myPickOrder <= 5) {
+                  setMyPickOrder(saved.myPickOrder);
+                }
+                if (saved.myLane) setMyLane(saved.myLane);
+              }
+            } catch {
+              // Ignore corrupt localStorage
             }
           }
         }
@@ -1893,6 +1933,37 @@ export function App() {
       window.setTimeout(() => setHeaderShareCopied(false), 2200);
     }
   };
+
+  useEffect(() => {
+    if (!dataset || typeof window === 'undefined') return;
+    workspaceStoreRef.current[draftContext] = {
+      blueBans: [...blueBans],
+      redBans: [...redBans],
+      blueSlots: blueSlots.map((s) => ({ ...s })),
+      redSlots: redSlots.map((s) => ({ ...s })),
+      activeTarget: activeTarget ? { ...activeTarget } : null,
+      soloTarget: soloTarget ? { ...soloTarget } : null,
+      activePresetLabel,
+      history: [],
+    };
+    try {
+      window.localStorage.setItem(
+        WORKSPACE_STORAGE_KEY,
+        JSON.stringify({
+          draftContext,
+          mySide,
+          myPickOrder,
+          myLane,
+          workspaces: {
+            arena: { ...workspaceStoreRef.current.arena, history: [] },
+            soloq: { ...workspaceStoreRef.current.soloq, history: [] },
+          },
+        })
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [dataset, draftContext, blueSlots, redSlots, blueBans, redBans, activeTarget, soloTarget, activePresetLabel, mySide, myPickOrder, myLane]);
 
   const hasAnyPicks = analysis.blueHeroCount + analysis.redHeroCount > 0;
 

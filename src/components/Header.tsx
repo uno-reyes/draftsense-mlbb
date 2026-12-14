@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   Check,
@@ -58,6 +58,13 @@ export const Header: React.FC<HeaderProps> = ({
   heroCount,
   activePresetLabel,
 }) => {
+  const [confirmReset, setConfirmReset] = useState(false);
+  useEffect(() => {
+    if (!confirmReset) return;
+    const t = window.setTimeout(() => setConfirmReset(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [confirmReset]);
+
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800/85 bg-[#0A0E17]/95 backdrop-blur-md">
       <div className="max-w-[1600px] mx-auto px-3 sm:px-5">
@@ -262,15 +269,17 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             <div className="inline-flex items-center rounded-lg bg-[#111726] p-0.5 border border-slate-800 gap-0.5">
-              <button
-                type="button"
-                onClick={onSwapSides}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold text-slate-300 hover:text-[#00E5FF] hover:bg-slate-800/80 transition-colors cursor-pointer"
-                title="Swap Blue and Red Sides"
-              >
-                <ArrowLeftRight className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Swap</span>
-              </button>
+              {(appMode === 'arena' || appMode === 'soloq') && (
+                <button
+                  type="button"
+                  onClick={onSwapSides}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold text-slate-300 hover:text-[#00E5FF] hover:bg-slate-800/80 transition-colors cursor-pointer"
+                  title="Swap Blue and Red Sides"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Swap</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -288,12 +297,23 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 type="button"
-                onClick={onReset}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold text-slate-300 hover:text-[#FF2A5F] hover:bg-slate-800/80 transition-colors cursor-pointer"
-                title="Reset Draft"
+                onClick={() => {
+                  if (!confirmReset) {
+                    setConfirmReset(true);
+                    return;
+                  }
+                  setConfirmReset(false);
+                  onReset();
+                }}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  confirmReset
+                    ? 'bg-[#FF2A5F]/25 text-rose-100 border border-[#FF2A5F]/60'
+                    : 'text-slate-300 hover:text-[#FF2A5F] hover:bg-slate-800/80'
+                }`}
+                title={confirmReset ? 'Click again to confirm resetting active draft' : 'Reset active draft'}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Reset</span>
+                <span className="hidden sm:inline">{confirmReset ? 'Confirm?' : 'Reset'}</span>
               </button>
             </div>
           </div>
