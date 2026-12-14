@@ -1213,12 +1213,16 @@ export function getTopRecommendations(
       ? clamp(Math.round((counterScore - 64) * 0.42), 4, 13)
       : 0;
     const trapPenalty = trap ? (isSurgicalOffMetaCounter ? 10 : 28) : 0;
-    const laneFitAdjustment =
-      laneCompat.compatibilityPct >= 86
-        ? 2
+    const isNativeLane = candidate.lanes.includes(targetLane);
+    const laneFitAdjustment = isNativeLane
+      ? laneCompat.compatibilityPct >= 86
+        ? 2.5
+        : 1.0
+      : targetLane === 'Gold' && !candidate.roles.includes('Marksman') && countersMatched.length === 0
+        ? -6.0
         : laneCompat.isTournamentFlex && laneCompat.compatibilityPct >= 80
-          ? 0.5
-          : -(84 - laneCompat.compatibilityPct) * 0.38;
+          ? -2.0
+          : -(84 - laneCompat.compatibilityPct) * 0.38 - 2.5;
 
     // Lav 5-Comp Counter Matrix OR User-Selected Desired Comp lift!
     const compFit = enemyCompPred

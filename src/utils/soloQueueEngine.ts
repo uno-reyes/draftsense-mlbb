@@ -513,12 +513,16 @@ export function getSoloQRecommendations(params: {
     const pickOrderFlexLift =
       context.globalTurn <= 3 && isMultiFlex ? 4.5 : context.globalTurn >= 8 && countersMatched.length > 0 ? 4 : 0;
 
-    const laneFitAdj =
-      laneCompat.compatibilityPct >= 86
-        ? 1.5
+    const isNativeLane = candidate.lanes.includes(effectiveLane);
+    const laneFitAdj = isNativeLane
+      ? laneCompat.compatibilityPct >= 86
+        ? 2.5
+        : 1.0
+      : effectiveLane === 'Gold' && !candidate.roles.includes('Marksman') && countersMatched.length === 0
+        ? -6.5
         : laneCompat.isTournamentFlex && laneCompat.compatibilityPct >= 80
-          ? 0.5
-          : -(84 - laneCompat.compatibilityPct) * 0.36;
+          ? -2.5
+          : -(84 - laneCompat.compatibilityPct) * 0.36 - 3.0;
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
     // Preserve authentic off-meta & sleeper surgical counter-drafting even when a counter has lower pick volume!

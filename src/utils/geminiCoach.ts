@@ -64,6 +64,20 @@ const CLIENT_FALLBACK_MODELS = [
   'gemini-flash-latest',
 ];
 
+function sanitizeAiNoticeReason(raw: string): string {
+  if (/billing|enable\?project=|console\.developers\.google\.com/i.test(raw)) {
+    return 'API key billing/quota limit — using Built-In Precision Engine';
+  }
+  if (/quota|429|RESOURCE_EXHAUSTED|rate limit|busy/i.test(raw)) {
+    return 'Free Gemini rate limit reached — using Built-In Precision Engine';
+  }
+  if (/API_KEY_INVALID|invalid api key|401|403/i.test(raw)) {
+    return 'Check Gemini API key in AI Settings';
+  }
+  const cleaned = raw.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+  return cleaned.length > 90 ? `${cleaned.slice(0, 87)}...` : cleaned || 'Gemini temporarily unavailable';
+}
+
 function normalizeModel(raw?: string | null): string {
   const m = (raw || '').trim();
   if (VALID_MODEL_IDS.has(m)) return m;
@@ -801,7 +815,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     const message = err instanceof Error ? err.message : 'Gemini unavailable';
     return {
       data: buildFallbackBuildPrecision({ plan, allyHeroes, enemyHeroes, scenarioFocus }),
-      notice: `AI unavailable (${message}) — showing Built-In Precision Build Analysis.`,
+      notice: `Live AI paused (${sanitizeAiNoticeReason(message)}) — showing Built-In Precision Build Analysis.`,
     };
   }
 }
@@ -943,7 +957,7 @@ Return ONLY valid JSON:
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Gemini unavailable';
-    return { data: fallback, notice: `AI unavailable (${msg}) — showing Built-In Solo-Q Coach.` };
+    return { data: fallback, notice: `Live AI paused (${sanitizeAiNoticeReason(msg)}) — showing Built-In Solo-Q Coach.` };
   }
 }
 
@@ -1046,7 +1060,7 @@ Return ONLY valid JSON:
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Gemini unavailable';
-    return { data: fallback, notice: `AI unavailable (${msg}) — showing Built-In Macro Shotcaller.` };
+    return { data: fallback, notice: `Live AI paused (${sanitizeAiNoticeReason(msg)}) — showing Built-In Macro Shotcaller.` };
   }
 }
 
@@ -2362,7 +2376,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     const msg = err instanceof Error ? err.message : 'Gemini unavailable';
     return {
       data: fallback,
-      notice: `AI unavailable (${msg}) — showing Built-In MPL Draft Predictor.`,
+      notice: `Live AI paused (${sanitizeAiNoticeReason(msg)}) — showing Built-In MPL Draft Predictor.`,
     };
   }
 }
@@ -2557,7 +2571,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
     const msg = err instanceof Error ? err.message : 'Vision analysis failed';
     return {
       data: fallback,
-      notice: `Vision AI unavailable (${msg}) — saved built-in series record.`,
+      notice: `Vision AI paused (${sanitizeAiNoticeReason(msg)}) — saved built-in series record.`,
     };
   }
 }
