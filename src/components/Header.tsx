@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
+  Bookmark,
   Check,
   Clock,
   KeyRound,
@@ -27,6 +28,8 @@ interface HeaderProps {
   onReset: () => void;
   onShareDraft: () => void;
   shareCopied: boolean;
+  onOpenSavedDrafts?: () => void;
+  savedDraftCount?: number;
   onOpenProfile: () => void;
   poolCount: number;
   loggedMatchCount: number;
@@ -48,6 +51,8 @@ export const Header: React.FC<HeaderProps> = ({
   onReset,
   onShareDraft,
   shareCopied,
+  onOpenSavedDrafts,
+  savedDraftCount = 0,
   onOpenProfile,
   poolCount,
   loggedMatchCount,
@@ -278,6 +283,23 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <ArrowLeftRight className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Swap</span>
+                </button>
+              )}
+
+              {onOpenSavedDrafts && (
+                <button
+                  type="button"
+                  onClick={onOpenSavedDrafts}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold text-slate-300 hover:text-[#F5B700] hover:bg-slate-800/80 transition-colors cursor-pointer"
+                  title="Open Saved Scrims & Draft Library"
+                >
+                  <Bookmark className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Scrims</span>
+                  {savedDraftCount > 0 && (
+                    <span className="px-1 rounded bg-[#F5B700]/20 text-[#F5B700] text-[9.5px] font-mono-num font-bold">
+                      {savedDraftCount}
+                    </span>
+                  )}
                 </button>
               )}
 

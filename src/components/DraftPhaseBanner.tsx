@@ -12,6 +12,8 @@ import {
   Trophy,
   Undo2,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type {
   ActiveTarget,
@@ -95,6 +97,32 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
       : clockPreset;
   const [clockSeconds, setClockSeconds] = useState<number>(effectiveDuration);
   const [clockRunning, setClockRunning] = useState<boolean>(false);
+  const [clockAudioEnabled, setClockAudioEnabled] = useState<boolean>(false);
+
+  // Optional subtle Web Audio chime at 10s warning and 5s..1s urgent countdown (muted by default)
+  useEffect(() => {
+    if (!clockAudioEnabled || !clockRunning || !activeTarget) return;
+    if (clockSeconds !== 10 && (clockSeconds > 5 || clockSeconds <= 0)) return;
+    try {
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = clockSeconds <= 3 ? 880 : clockSeconds <= 5 ? 740 : 587;
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.15);
+      window.setTimeout(() => ctx.close().catch(() => {}), 220);
+    } catch {
+      // Ignore browser autoplay restrictions
+    }
+  }, [clockAudioEnabled, clockRunning, clockSeconds, activeTarget]);
 
   const activeTurnKey = activeTarget
     ? `${activeTarget.type}-${activeTarget.side}-${activeTarget.index}`
@@ -303,6 +331,23 @@ export const DraftPhaseBanner: React.FC<DraftPhaseBannerProps> = ({
               title="Reset Shot Clock"
             >
               <RotateCcw className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setClockAudioEnabled((v) => !v)}
+              className={`p-1 rounded transition-colors cursor-pointer ${
+                clockAudioEnabled
+                  ? 'bg-[#00E5FF]/20 text-[#00E5FF]'
+                  : 'text-slate-500 hover:text-slate-200 hover:bg-slate-800'
+              }`}
+              title={
+                clockAudioEnabled
+                  ? 'Shot-Clock 10s/5s Audio Chime ON (click to mute)'
+                  : 'Enable 10s/5s Shot-Clock Audio Chime'
+              }
+              aria-label="Toggle shot-clock sound"
+            >
+              {clockAudioEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
             </button>
             <button
               type="button"

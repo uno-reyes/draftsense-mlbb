@@ -732,11 +732,16 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
                 fill="url(#fogVisionCutout)"
               />
             ))}
-            {mapVariant === 'healing_turtle' && (
+            {mapVariant === 'revealing_wisps' && (
               <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
-                <circle cx="405" cy="405" r="82" fill="url(#fogVisionCutout)" />
-                <circle cx="595" cy="595" r="82" fill="url(#fogVisionCutout)" />
+                <circle cx="405" cy="405" r="88" fill="url(#fogVisionCutout)" />
+                <circle cx="595" cy="595" r="88" fill="url(#fogVisionCutout)" />
+                <circle cx="325" cy="535" r="68" fill="url(#fogVisionCutout)" />
+                <circle cx="675" cy="465" r="68" fill="url(#fogVisionCutout)" />
               </g>
+            )}
+            {mapVariant === 'healing_turtle' && (
+              <circle cx={turtlePit.x} cy={turtlePit.y} r="76" fill="url(#fogVisionCutout)" />
             )}
           </mask>
 
@@ -851,30 +856,78 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
           </g>
         )}
 
-        {/* MAP VARIANT SPECIAL OVERLAYS (all mirrored cleanly when EXP/Gold is flipped!) */}
+        {/* MAP VARIANT SPECIAL OVERLAYS (Season 42 Starward Decade — mirrored cleanly when EXP/Gold is flipped!) */}
         {mapVariant === 'healing_turtle' && (
           <g pointerEvents="none">
             <circle
               cx={turtlePit.x}
               cy={turtlePit.y}
-              r="68"
+              r="74"
               fill="#10B981"
-              fillOpacity="0.1"
+              fillOpacity="0.12"
               stroke="#10B981"
-              strokeWidth="2.2"
+              strokeWidth="2.4"
               strokeDasharray="6 5"
             />
-            <g transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}>
-              {[
-                { x: 405, y: 405 },
-                { x: 595, y: 595 },
-              ].map((w, i) => (
-                <g key={`wisp-${i}`}>
-                  <circle cx={w.x} cy={w.y} r="13" fill="#38BDF8" fillOpacity="0.22" stroke="#38BDF8" strokeWidth="1.6" />
-                  <circle cx={w.x} cy={w.y} r="4" fill="#E0F2FE" />
+            <circle
+              cx={turtlePit.x}
+              cy={turtlePit.y}
+              r="42"
+              fill="none"
+              stroke="#34D399"
+              strokeWidth="1.6"
+              opacity="0.7"
+            />
+          </g>
+        )}
+
+        {mapVariant === 'golden_turret' && (
+          <g pointerEvents="none">
+            {snapshot.turrets
+              .filter((tr) => tr.standing && tr.label.endsWith('1'))
+              .map((tr) => (
+                <g key={`gold-turret-aura-${tr.id}`}>
+                  <circle
+                    cx={tr.x}
+                    cy={tr.y}
+                    r="28"
+                    fill="#F5B700"
+                    fillOpacity="0.14"
+                    stroke="#F5B700"
+                    strokeWidth="2"
+                    strokeDasharray="5 3"
+                  />
                 </g>
               ))}
-            </g>
+          </g>
+        )}
+
+        {mapVariant === 'revealing_wisps' && (
+          <g
+            pointerEvents="none"
+            transform={snapshot.flippedLanes ? 'matrix(0,-1,-1,0,1000,1000)' : undefined}
+          >
+            {[
+              { x: 405, y: 405, r: 62 },
+              { x: 595, y: 595, r: 62 },
+              { x: 325, y: 535, r: 48 },
+              { x: 675, y: 465, r: 48 },
+            ].map((w, i) => (
+              <g key={`s42-wisp-${i}`}>
+                <circle
+                  cx={w.x}
+                  cy={w.y}
+                  r={w.r}
+                  fill="#00E5FF"
+                  fillOpacity="0.08"
+                  stroke="#00E5FF"
+                  strokeWidth="1.4"
+                  strokeDasharray="4 4"
+                />
+                <circle cx={w.x} cy={w.y} r="11" fill="#00E5FF" fillOpacity="0.28" stroke="#38BDF8" strokeWidth="1.8" />
+                <circle cx={w.x} cy={w.y} r="4" fill="#E0F2FE" />
+              </g>
+            ))}
           </g>
         )}
 
@@ -1171,7 +1224,7 @@ export const TacticalMapBoard: React.FC<TacticalMapBoardProps> = ({
         {/* Dynamic Standing vs Destroyed Turrets — DRAGGABLE & DESTROYABLE */}
         {snapshot.turrets.map((tr) => {
           const isBlue = tr.side === 'blue';
-          const isGolden = mapVariant === 'healing_turtle' && tr.label === 'B1';
+          const isGolden = mapVariant === 'golden_turret' && tr.standing && tr.label.endsWith('1');
           const stroke = isGolden ? '#F5B700' : isBlue ? '#00E5FF' : '#FF2A5F';
           const fill = isBlue ? '#0A1B2E' : '#260D17';
 

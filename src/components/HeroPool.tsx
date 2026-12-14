@@ -24,6 +24,7 @@ import type {
   HeroRole,
   Lane,
   LaneTimingRecommendation,
+  MapVariantId,
   PickRecommendation,
   RankBracket,
   SmartBanRecommendation,
@@ -33,6 +34,7 @@ import type {
 import { LANES } from '../data/metaLoader';
 import { isTrapPick } from '../utils/draftCalculator';
 import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
+import { evaluateHeroMapFit } from '../utils/mapDraftEngine';
 import {
   DAMAGE_BADGE,
   HeroAvatar,
@@ -67,6 +69,8 @@ interface HeroPoolProps {
   onRunAiDraftPrediction?: () => void;
   onCloseAiDraftPrediction?: () => void;
   disableSpeedDraft?: boolean;
+  mapVariant?: MapVariantId;
+  myPoolHeroIds?: Set<string>;
   onSelectHero: (heroId: string, preferredLane?: Lane) => void;
   onOpenPickCompare?: (heroAId: string | null, heroBId: string | null) => void;
 }
@@ -109,6 +113,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   onRunAiDraftPrediction,
   onCloseAiDraftPrediction,
   disableSpeedDraft = false,
+  mapVariant = 'healing_turtle',
+  myPoolHeroIds,
   onSelectHero,
   onOpenPickCompare,
 }) => {
@@ -118,9 +124,12 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   const [sortBy, setSortBy] = useState<SortMode>('tier');
   const [hideTraps, setHideTraps] = useState(false);
   const [onlyNativeLane, setOnlyNativeLane] = useState(false);
+  const [quickTagFilter, setQuickTagFilter] = useState<
+    'all' | 'map_fit' | 'patch_buffed' | 'flex' | 'my_pool'
+  >('all');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Speed-Draft Hotkey: Press '/' anywhere in Arena to focus instant hero search without leaking '/'!
+  // Speed-Draft Hotkeys: '/' to focus search, '1'-'5' to instant-lock Top 5 Recommendation or Smart Ban!
   useEffect(() => {
     if (disableSpeedDraft) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -134,18 +143,45 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       ) {
         return;
       }
-      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '/') {
         e.preventDefault();
         e.stopPropagation();
         requestAnimationFrame(() => {
           searchInputRef.current?.focus();
           searchInputRef.current?.select();
         });
+        return;
+      }
+      if (activeTarget && ['1', '2', '3', '4', '5'].includes(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (activeTarget.type === 'pick' && recommendations[idx]) {
+          const heroId = recommendations[idx].hero.id;
+          if (!pickedHeroIds.has(heroId) && !bannedHeroIds.has(heroId)) {
+            e.preventDefault();
+            onSelectHero(heroId);
+          }
+        } else if (activeTarget.type === 'ban') {
+          const banHero = smartBans[idx]?.hero ?? banRecommendations[idx];
+          if (banHero && !pickedHeroIds.has(banHero.id) && !bannedHeroIds.has(banHero.id)) {
+            e.preventDefault();
+            onSelectHero(banHero.id);
+          }
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [disableSpeedDraft]);
+  }, [
+    disableSpeedDraft,
+    activeTarget,
+    recommendations,
+    smartBans,
+    banRecommendations,
+    pickedHeroIds,
+    bannedHeroIds,
+    onSelectHero,
+  ]);
 
   const recRankMap = useMemo(() => {
     const map = new Map<string, { rank: number; rec: PickRecommendation }>();
@@ -176,6 +212,21 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         return false;
       }
       if (roleFilter !== 'ALL' && !hero.roles.includes(roleFilter)) return false;
+      if (quickTagFilter === 'map_fit') {
+        if (evaluateHeroMapFit(hero, mapVariant).scoreDelta < 1.2) return false;
+      } else if (quickTagFilter === 'patch_buffed') {
+        if (
+          hero.patchStatus !== 'buffed' &&
+          hero.patchStatus !== 'revamped' &&
+          hero.patchStatus !== 'new'
+        ) {
+          return false;
+        }
+      } else if (quickTagFilter === 'flex') {
+        if (hero.lanes.length < 2) return false;
+      } else if (quickTagFilter === 'my_pool') {
+        if (!myPoolHeroIds || !myPoolHeroIds.has(hero.id)) return false;
+      }
       if (q) {
         const compat = compatMap.get(hero.id);
         const hay = [
@@ -241,6 +292,9 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
     laneFilter,
     onlyNativeLane,
     roleFilter,
+    quickTagFilter,
+    mapVariant,
+    myPoolHeroIds,
     sortBy,
     hideTraps,
     recRankMap,
@@ -1660,7 +1714,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
             </span>
           </div>
           <span className="hidden md:inline text-[10.5px] font-mono-num opacity-80">
-            Tip: Press <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">/</kbd> then <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">Enter</kbd>
+            Hotkeys: <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">/</kbd> search · <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">1–5</kbd> lock Top 5
           </span>
         </div>
       )}
@@ -1736,6 +1790,40 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
               );
             })}
           </div>
+        </div>
+
+        {/* 1-Tap Smart Meta & Map Quick-Filters */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+            Quick Filter:
+          </span>
+          {(
+            [
+              { id: 'all', label: 'All Heroes' },
+              { id: 'map_fit', label: 'S42 Map Fit' },
+              { id: 'patch_buffed', label: 'Buffed / Revamped' },
+              { id: 'flex', label: 'Multi-Lane Flex' },
+              ...(myPoolHeroIds && myPoolHeroIds.size > 0
+                ? [{ id: 'my_pool' as const, label: `My Pool (${myPoolHeroIds.size})` }]
+                : []),
+            ] as { id: 'all' | 'map_fit' | 'patch_buffed' | 'flex' | 'my_pool'; label: string }[]
+          ).map((chip) => {
+            const active = quickTagFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setQuickTagFilter(active && chip.id !== 'all' ? 'all' : chip.id)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50'
+                    : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Role Filter + Sort + Hide Trap Toggle */}

@@ -65,6 +65,13 @@ import {
 } from './utils/soloQueueEngine';
 import { inferEnemyBanTells, resolveAutoSlotLanes } from './utils/predictionEngine';
 import { computeTeamMapEdge, SEASON42_MAP_OPTIONS } from './utils/mapDraftEngine';
+import {
+  addSavedDraft,
+  deleteSavedDraft,
+  importSavedDraftsJson,
+  loadSavedDrafts,
+  type SavedDraftEntry,
+} from './utils/savedDrafts';
 import { COMP5_SHORT } from './utils/proDraftFrameworks';
 import type { QuickInputAction } from './utils/quickHeroParser';
 import { Header } from './components/Header';
@@ -101,6 +108,11 @@ const BuildsAndLaningHub = lazy(() =>
 const StrategyPlaybookHub = lazy(() =>
   import('./components/StrategyPlaybookHub').then((m) => ({
     default: m.StrategyPlaybookHub,
+  }))
+);
+const SavedDraftsModal = lazy(() =>
+  import('./components/SavedDraftsModal').then((m) => ({
+    default: m.SavedDraftsModal,
   }))
 );
 const EnemyScoutModal = lazy(() =>
@@ -287,6 +299,17 @@ export function App() {
   const [enemyScoutModalOpen, setEnemyScoutModalOpen] = useState(false);
   const [broadcastCardOpen, setBroadcastCardOpen] = useState(false);
   const [postGameModalOpen, setPostGameModalOpen] = useState(false);
+  const [savedDraftsModalOpen, setSavedDraftsModalOpen] = useState(false);
+  const [savedDrafts, setSavedDrafts] = useState<SavedDraftEntry[]>(() => loadSavedDrafts());
+  const myPoolHeroIds = useMemo(
+    () =>
+      new Set(
+        Object.entries(playerProfile.heroPool)
+          .filter(([, entry]) => entry.tag !== 'avoid')
+          .map(([heroId]) => heroId)
+      ),
+    [playerProfile.heroPool]
+  );
   const [pickCompareState, setPickCompareState] = useState<{
     open: boolean;
     heroAId: string | null;
@@ -2068,6 +2091,8 @@ export function App() {
         onReset={handleReset}
         onShareDraft={handleHeaderShare}
         shareCopied={headerShareCopied}
+        onOpenSavedDrafts={() => setSavedDraftsModalOpen(true)}
+        savedDraftCount={savedDrafts.length}
         onOpenProfile={() => setProfileModalOpen(true)}
         poolCount={
           Object.values(playerProfile.heroPool).filter((e) => e.tag !== 'avoid').length
@@ -2712,6 +2737,8 @@ export function App() {
                     heroes={heroes}
                     bracket={bracket}
                     userSide={mySide}
+                    mapVariant={mapVariant}
+                    myPoolHeroIds={myPoolHeroIds}
                     activeTarget={activeTarget}
                     activeLane={activeLane}
                     pickedHeroIds={pickedHeroIds}
@@ -3026,6 +3053,55 @@ export function App() {
               handleLogSeriesGame(winner, adaptation)
             }
             onClose={() => setPostGameModalOpen(false)}
+          />
+        </Suspense>
+      )}
+      {savedDraftsModalOpen && (
+        <Suspense fallback={null}>
+          <SavedDraftsModal
+            open={savedDraftsModalOpen}
+            onClose={() => setSavedDraftsModalOpen(false)}
+            savedDrafts={savedDrafts}
+            heroMap={heroMap}
+            onSaveCurrent={(name) => {
+              const updated = addSavedDraft({
+                name,
+                draftContext,
+                bracket,
+                banMode,
+                mapVariant,
+                blueSlots: blueSlots.map((s) => ({ ...s })),
+                redSlots: redSlots.map((s) => ({ ...s })),
+                blueBans: [...blueBans],
+                redBans: [...redBans],
+                blueWinProb: analysis.blueWinProb,
+              });
+              setSavedDrafts(updated);
+              setLastActionNotice(`Saved scrim "${name}"`);
+            }}
+            onLoadDraft={(entry) => {
+              if (entry.draftContext !== draftContext) {
+                switchDraftContext(entry.draftContext);
+              }
+              setBracket(entry.bracket);
+              setBanMode(entry.banMode);
+              setMapVariant(entry.mapVariant);
+              setBlueSlots(entry.blueSlots.map((s) => ({ ...s })));
+              setRedSlots(entry.redSlots.map((s) => ({ ...s })));
+              setBlueBans([...entry.blueBans]);
+              setRedBans([...entry.redBans]);
+              setActivePresetLabel(entry.name);
+              setActiveTarget(null);
+              invalidateDeepCoach();
+              setLastActionNotice(`Loaded scrim "${entry.name}"`);
+            }}
+            onDeleteDraft={(id) => setSavedDrafts(deleteSavedDraft(id))}
+            onImportJson={(jsonText) => {
+              const updated = importSavedDraftsJson(jsonText);
+              if (!updated) return false;
+              setSavedDrafts(updated);
+              return true;
+            }}
           />
         </Suspense>
       )}
