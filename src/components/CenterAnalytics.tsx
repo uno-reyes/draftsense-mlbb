@@ -184,10 +184,10 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
             </div>
           </div>
 
-          {/* Linear Tug-of-War Bar */}
-          <div className="w-full h-2 rounded-full bg-[#FF2A5F]/80 overflow-hidden mt-3 flex">
+          {/* Linear Tug-of-War Bar with Broadcast Sheen */}
+          <div className="w-full h-2.5 rounded-full bg-[#FF2A5F]/80 overflow-hidden mt-3 flex broadcast-sheen-bar shadow-inner">
             <div
-              className="h-full bg-[#00E5FF] transition-all duration-500 ease-out"
+              className="h-full bg-gradient-to-r from-[#00B8D4] via-[#00E5FF] to-[#67F0FF] transition-all duration-500 ease-out"
               style={{ width: `${blueWinProb}%` }}
             />
           </div>

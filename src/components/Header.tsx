@@ -76,23 +76,26 @@ export const Header: React.FC<HeaderProps> = ({
         {/* ROW 1: Brand Identity | Primary 4-Stage Workflow Navigation | Account & AI Settings */}
         <div className="py-2.5 flex flex-wrap items-center justify-between gap-3">
           {/* Left: Custom DraftSense Esports Logo + Brand */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-3 shrink-0 group">
             <div
-              className="relative flex items-center justify-center w-10 h-10 rounded-xl p-[1.5px] bg-gradient-to-br from-[#00E5FF] via-[#F5B700]/75 to-[#FF2A5F] shadow-[0_0_18px_rgba(0,229,255,0.32)] shrink-0"
+              className="relative flex items-center justify-center w-11 h-11 rounded-xl p-[1.5px] bg-gradient-to-br from-[#00E5FF] via-[#F5B700] to-[#00E5FF] animate-logo-aura transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-2 shrink-0"
               title="DraftSense MLBB — Created by Reyes, Uno C. · Contributor: Aron James Lusares (@Sky-1Disciple1)"
             >
               <img
-                src="/logo-draftsense.png"
+                src="/logo-draftsense.png?v=2"
                 alt="DraftSense MLBB Official Logo"
                 className="w-full h-full object-cover rounded-[10px] bg-[#0A0E17]"
               />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#10B981] ring-2 ring-[#0A0E17]" />
+              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#10B981] ring-2 ring-[#0A0E17]" />
+              </span>
             </div>
 
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white leading-none">
-                  DRAFT<span className="text-[#00E5FF]">SENSE</span>{' '}
+                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wider text-white leading-none">
+                  DRAFT<span className="wordmark-shimmer">SENSE</span>{' '}
                   <span className="text-[#F5B700]">MLBB</span>
                 </h1>
                 <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold uppercase tracking-wider bg-[#F5B700]/15 text-[#F5B700] border border-[#F5B700]/35">

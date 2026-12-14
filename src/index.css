@@ -33,43 +33,72 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle esports broadcast HUD grid background */
+/* Esports broadcast HUD grid background with subtle animated ambient aurora */
 .esports-grid-bg {
+  position: relative;
   background-color: #0a0e17;
   background-image:
-    radial-gradient(ellipse 60% 40% at 15% 0%, rgba(0, 229, 255, 0.09), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 85% 0%, rgba(255, 42, 95, 0.09), transparent 70%),
-    linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    radial-gradient(ellipse 65% 42% at 12% 0%, rgba(0, 229, 255, 0.11), transparent 70%),
+    radial-gradient(ellipse 65% 42% at 88% 0%, rgba(255, 42, 95, 0.11), transparent 70%),
+    radial-gradient(ellipse 45% 28% at 50% 100%, rgba(245, 183, 0, 0.05), transparent 70%),
+    linear-gradient(rgba(148, 163, 184, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
 }
 
 .hud-panel {
-  background: linear-gradient(180deg, rgba(18, 24, 38, 0.96) 0%, rgba(14, 19, 31, 0.98) 100%);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: linear-gradient(180deg, rgba(18, 25, 40, 0.95) 0%, rgba(12, 17, 29, 0.98) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+}
+
+.hud-panel-interactive:hover {
+  border-color: rgba(0, 229, 255, 0.32);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(0, 229, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .hud-glow-blue {
-  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.55), 0 0 22px rgba(0, 229, 255, 0.18);
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.58), 0 0 24px rgba(0, 229, 255, 0.22);
 }
 
 .hud-glow-red {
-  box-shadow: 0 0 0 1px rgba(255, 42, 95, 0.55), 0 0 22px rgba(255, 42, 95, 0.18);
+  box-shadow: 0 0 0 1px rgba(255, 42, 95, 0.58), 0 0 24px rgba(255, 42, 95, 0.22);
 }
 
 .hud-glow-gold {
-  box-shadow: 0 0 0 1px rgba(245, 183, 0, 0.48), 0 0 18px rgba(245, 183, 0, 0.14);
+  box-shadow: 0 0 0 1px rgba(245, 183, 0, 0.52), 0 0 20px rgba(245, 183, 0, 0.16);
 }
 
+/* Broadcast Animations */
 @keyframes fadeInSlideUp {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes heroLockPop {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.94);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -78,16 +107,116 @@
     box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.55), 0 0 18px rgba(0, 229, 255, 0.22);
   }
   50% {
-    box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.85), 0 0 28px rgba(0, 229, 255, 0.42);
+    box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.9), 0 0 30px rgba(0, 229, 255, 0.45);
+  }
+}
+
+@keyframes turnSpotlightRed {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(255, 42, 95, 0.55), 0 0 18px rgba(255, 42, 95, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(255, 42, 95, 0.9), 0 0 30px rgba(255, 42, 95, 0.45);
+  }
+}
+
+@keyframes broadcastSheen {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+@keyframes logoAuraPulse {
+  0%, 100% {
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.35), 0 0 26px rgba(245, 183, 0, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.58), 0 0 34px rgba(245, 183, 0, 0.28);
+  }
+}
+
+@keyframes wordmarkShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
   }
 }
 
 .animate-fade-in-up {
-  animation: fadeInSlideUp 0.22s ease-out both;
+  animation: fadeInSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-lock {
+  animation: heroLockPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-turn-spotlight {
-  animation: turnSpotlight 1.9s ease-in-out infinite;
+  animation: turnSpotlight 1.85s ease-in-out infinite;
+}
+
+.animate-turn-spotlight-red {
+  animation: turnSpotlightRed 1.85s ease-in-out infinite;
+}
+
+.animate-logo-aura {
+  animation: logoAuraPulse 3.4s ease-in-out infinite;
+}
+
+.wordmark-shimmer {
+  background: linear-gradient(90deg, #00e5ff 0%, #67f0ff 40%, #f5b700 75%, #00e5ff 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: wordmarkShimmer 6s ease-in-out infinite;
+}
+
+.broadcast-sheen-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.broadcast-sheen-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.26) 50%,
+    transparent 100%
+  );
+  animation: broadcastSheen 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.hero-card-lift {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hero-card-lift:hover {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-hero-lock,
+  .animate-turn-spotlight,
+  .animate-turn-spotlight-red,
+  .animate-logo-aura,
+  .wordmark-shimmer,
+  .broadcast-sheen-bar::after {
+    animation: none !important;
+  }
 }
 
 /* Custom sleek scrollbars */

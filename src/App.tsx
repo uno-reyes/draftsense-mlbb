@@ -2151,7 +2151,10 @@ export function App() {
       )}
 
       {/* Main Workspace */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+      <main
+        key={appMode}
+        className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4 animate-fade-in-up"
+      >
         {appMode === 'builds' ? (
           <Suspense
             fallback={

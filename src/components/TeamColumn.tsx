@@ -234,10 +234,10 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
                 className={`relative group rounded-lg p-1.5 border flex flex-col items-center justify-center min-h-[54px] transition-all cursor-pointer ${
                   isSelected
                     ? isBlue
-                      ? 'border-[#00E5FF] bg-[#00E5FF]/12 hud-glow-blue'
-                      : 'border-[#FF2A5F] bg-[#FF2A5F]/12 hud-glow-red'
+                      ? 'border-[#00E5FF] bg-[#00E5FF]/12 animate-turn-spotlight'
+                      : 'border-[#FF2A5F] bg-[#FF2A5F]/12 animate-turn-spotlight-red'
                     : hero
-                      ? 'border-slate-700/80 bg-[#121826]'
+                      ? 'border-slate-700/80 bg-[#121826] animate-hero-lock'
                       : 'border-dashed border-slate-700/70 bg-[#0A0E17]/60 hover:border-slate-500'
                 }`}
                 title={hero ? `Banned: ${hero.name}` : `Ban Slot ${idx + 1}`}
@@ -306,12 +306,12 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
               className={`group relative rounded-xl p-2.5 border transition-all cursor-pointer ${
                 isSelected
                   ? isBlue
-                    ? 'bg-[#00E5FF]/10 border-[#00E5FF] hud-glow-blue'
-                    : 'bg-[#FF2A5F]/10 border-[#FF2A5F] hud-glow-red'
+                    ? 'bg-[#00E5FF]/10 border-[#00E5FF] animate-turn-spotlight'
+                    : 'bg-[#FF2A5F]/10 border-[#FF2A5F] animate-turn-spotlight-red'
                   : hero
                     ? trap
-                      ? 'bg-[#1A121C] border-[#FF2A5F]/55 hover:border-[#FF2A5F]'
-                      : 'bg-[#151D2E]/90 border-slate-700/80 hover:border-slate-500'
+                      ? 'bg-[#1A121C] border-[#FF2A5F]/55 hover:border-[#FF2A5F] animate-hero-lock'
+                      : 'bg-[#151D2E]/90 border-slate-700/80 hover:border-slate-500 animate-hero-lock'
                     : 'bg-[#0D1320]/70 border-dashed border-slate-700/80 hover:border-slate-500'
               }`}
             >
