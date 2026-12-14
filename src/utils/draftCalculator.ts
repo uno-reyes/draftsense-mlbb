@@ -875,23 +875,25 @@ export function calculateDraftAnalysis(
   // Logistic calibration: k = 0.052 produces realistic MLBB broadcast probabilities
   // (+6 diff -> ~57.7%, +15 diff -> ~68.6%, +28 diff -> ~81.1%)
   const sigmoid = 1 / (1 + Math.exp(-0.052 * effectiveAdvantage));
+  // Scale subtle map tie-breaker smoothly with draft completeness (0 at 0 picks -> full +/-1.0% at 10 picks)
+  const scaledMapShift = mapEdge ? mapEdge.blueEdgePct * balancedDraftFactor : 0;
   const rawBlueWinProb =
     totalDrafted === 0
       ? 50.0
-      : clamp(sigmoid * 100 + (mapEdge ? mapEdge.blueEdgePct : 0), 6, 94);
+      : clamp(sigmoid * 100 + scaledMapShift, 6, 94);
   const blueWinProb =
     totalDrafted === 0
       ? 50.0
       : Math.round(rawBlueWinProb * 10) / 10;
   const redWinProb = Math.round((100 - blueWinProb) * 10) / 10;
 
-  // Exact Mean-Value-Theorem logistic attribution so the 4 HUD pillar deltas sum cleanly to (blueWinProb - 50)!
-  const totalProbShift = blueWinProb - 50;
+  // Exact Mean-Value-Theorem logistic attribution from core sigmoid shift so map tie-breaker never distorts the 4 HUD pillars!
+  const coreProbShift = clamp(sigmoid * 100, 6, 94) - 50;
   const probPerAdvantageUnit =
     totalDrafted === 0
       ? 0
       : Math.abs(rawAdvantage) > 0.05
-        ? totalProbShift / rawAdvantage
+        ? coreProbShift / rawAdvantage
         : 0.052 * balancedDraftFactor * 25;
 
   const scaleToProbPoints = (weightedComponent: number): number => {

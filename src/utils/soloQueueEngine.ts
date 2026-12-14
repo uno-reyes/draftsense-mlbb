@@ -463,17 +463,36 @@ export function getSoloQRecommendations(params: {
     if (effectiveStage === 'blind_early') {
       const hasAnyEnemy = enemyDrafted.length > 0;
       const hasAnyAlly = allyHeroes.length > 0;
-      weighted = hasAnyEnemy || hasAnyAlly
-        ? metaScore * 0.26 +
-          blindSafetyScore * 0.24 +
-          counterScore * (hasAnyEnemy ? 0.22 : 0.08) +
-          synergyScore * (hasAnyAlly ? 0.18 : 0.12) +
-          carryScore * 0.12
-        : metaScore * 0.30 +
+      // All 4 board-state branches sum to exact 1.00 so scores never deflate or inflate!
+      if (hasAnyEnemy && hasAnyAlly) {
+        weighted =
+          metaScore * 0.25 +
+          blindSafetyScore * 0.23 +
+          counterScore * 0.22 +
+          synergyScore * 0.18 +
+          carryScore * 0.12;
+      } else if (hasAnyEnemy) {
+        weighted =
+          metaScore * 0.28 +
+          blindSafetyScore * 0.28 +
+          counterScore * 0.22 +
+          synergyScore * 0.10 +
+          carryScore * 0.12;
+      } else if (hasAnyAlly) {
+        weighted =
+          metaScore * 0.30 +
+          blindSafetyScore * 0.32 +
+          counterScore * 0.06 +
+          synergyScore * 0.18 +
+          carryScore * 0.14;
+      } else {
+        weighted =
+          metaScore * 0.30 +
           blindSafetyScore * 0.38 +
           carryScore * 0.18 +
           synergyScore * 0.08 +
           counterScore * 0.06;
+      }
     } else if (effectiveStage === 'mid_draft') {
       weighted =
         metaScore * 0.22 +
