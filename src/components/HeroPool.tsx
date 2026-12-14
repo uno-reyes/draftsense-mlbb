@@ -548,6 +548,121 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
 
   return (
     <section className="hud-panel rounded-xl p-4 sm:p-5 space-y-4" aria-label="MLBB Hero Pool">
+      {/* TOP PRIORITY ACTION ZONE: Active Turn + Speed-Draft Search ('/' + Enter) + Lane Pills */}
+      {activeTarget && (
+        <div
+          className={`rounded-xl px-3 py-2 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            activeTarget.side === userSide
+              ? activeTarget.type === 'ban'
+                ? 'bg-[#F5B700]/14 border-[#F5B700]/55 text-amber-100'
+                : 'bg-emerald-500/14 border-emerald-400/55 text-emerald-100'
+              : 'bg-[#FF2A5F]/14 border-[#FF2A5F]/55 text-rose-100'
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`px-2 py-0.5 rounded text-[10px] font-mono-num font-extrabold uppercase tracking-wider ${
+                activeTarget.side === userSide
+                  ? activeTarget.type === 'ban'
+                    ? 'bg-[#F5B700] text-[#0A0E17]'
+                    : 'bg-emerald-400 text-[#0A0E17]'
+                  : 'bg-[#FF2A5F] text-white'
+              }`}
+            >
+              {activeTarget.side === userSide
+                ? activeTarget.type === 'ban'
+                  ? 'YOUR BAN NOW'
+                  : 'YOUR PICK NOW'
+                : activeTarget.type === 'ban'
+                  ? 'ENEMY BAN NOW'
+                  : 'ENEMY PICK NOW'}
+            </span>
+            <span className="font-semibold">
+              {activeTarget.side === userSide
+                ? activeTarget.type === 'ban'
+                  ? `Lock YOUR ${activeTarget.side.toUpperCase()} Ban #${activeTarget.index + 1}`
+                  : `Lock YOUR ${activeTarget.side.toUpperCase()} Pick #${activeTarget.index + 1} (${activeLane ?? 'Flex'})`
+                : activeTarget.type === 'ban'
+                  ? `Log ENEMY ${activeTarget.side.toUpperCase()} Ban #${activeTarget.index + 1}`
+                  : `Log ENEMY ${activeTarget.side.toUpperCase()} Pick #${activeTarget.index + 1} (AI auto-predicts lane)`}
+            </span>
+          </div>
+          <span className="hidden md:inline text-[10.5px] font-mono-num opacity-80">
+            Hotkeys: <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">/</kbd> search · <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">Enter</kbd> lock · <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">1–5</kbd> Top 5
+          </span>
+        </div>
+      )}
+
+      {/* Instant Speed-Draft Search + Lane Filter Pills right at top of Hero Pool */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="relative flex-1 min-w-[240px] max-w-lg">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value.replace(/^\/+/, ''))}
+            onKeyDown={handleSpeedDraftSubmit}
+            placeholder="Speed-Draft: press '/' to search, Enter to lock hero instantly..."
+            className="w-full pl-9 pr-32 py-2 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"
+          />
+          {firstAvailableMatch ? (
+            <button
+              type="button"
+              onClick={() => {
+                onSelectHero(firstAvailableMatch.id);
+                setSearch('');
+              }}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded bg-[#00E5FF] text-[#0A0E17] text-[10px] font-extrabold hover:brightness-110 cursor-pointer"
+              title="Press Enter to instant-lock"
+            >
+              <Zap className="w-3 h-3 fill-current" />
+              Enter: {firstAvailableMatch.name}
+            </button>
+          ) : (
+            <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-num text-slate-500 pointer-events-none">
+              <kbd className="px-1 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">/</kbd>
+              Speed Draft
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setLaneFilter('ALL')}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              laneFilter === 'ALL'
+                ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/45'
+                : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
+            }`}
+          >
+            All Lanes
+          </button>
+          {LANES.map((lane) => {
+            const active = laneFilter === lane;
+            const matchesSlot = activeLane === lane;
+            return (
+              <button
+                key={lane}
+                type="button"
+                onClick={() => setLaneFilter(active ? 'ALL' : lane)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  active
+                    ? LANE_COLORS[lane]
+                    : matchesSlot
+                      ? 'bg-[#0D1320] text-white border-[#F5B700]/45'
+                      : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
+                }`}
+              >
+                <LaneIcon lane={lane} className="w-3.5 h-3.5" />
+                {lane}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* PHASE-PARTNERED AI LIVE DRAFT BAR (BAN PARTNER during Bans · PICK PARTNER during Picks · 5v5 BRIEFING when Complete) */}
       {(laneTimingPlan.length > 0 || onRunAiDraftPrediction) && (
         <div
@@ -1673,124 +1788,8 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         </div>
       )}
 
-      {/* LIVE CLICK-TARGET STRIP: Unmistakable YOUR TURN vs ENEMY TURN indicator right above the Hero Pool! */}
-      {activeTarget && (
-        <div
-          className={`rounded-xl px-3 py-2 border flex flex-wrap items-center justify-between gap-2 text-xs ${
-            activeTarget.side === userSide
-              ? activeTarget.type === 'ban'
-                ? 'bg-[#F5B700]/14 border-[#F5B700]/55 text-amber-100'
-                : 'bg-emerald-500/14 border-emerald-400/55 text-emerald-100'
-              : 'bg-[#FF2A5F]/14 border-[#FF2A5F]/55 text-rose-100'
-          }`}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-mono-num font-extrabold uppercase tracking-wider ${
-                activeTarget.side === userSide
-                  ? activeTarget.type === 'ban'
-                    ? 'bg-[#F5B700] text-[#0A0E17]'
-                    : 'bg-emerald-400 text-[#0A0E17]'
-                  : 'bg-[#FF2A5F] text-white'
-              }`}
-            >
-              {activeTarget.side === userSide
-                ? activeTarget.type === 'ban'
-                  ? 'YOUR BAN NOW'
-                  : 'YOUR PICK NOW'
-                : activeTarget.type === 'ban'
-                  ? 'ENEMY BAN NOW'
-                  : 'ENEMY PICK NOW'}
-            </span>
-            <span className="font-semibold">
-              {activeTarget.side === userSide
-                ? activeTarget.type === 'ban'
-                  ? `Clicking any hero bans for YOUR ${activeTarget.side.toUpperCase()} Ban #${activeTarget.index + 1} & jumps to next turn`
-                  : `Clicking any hero locks YOUR ${activeTarget.side.toUpperCase()} Pick #${activeTarget.index + 1} (${activeLane ?? 'Flex'}) & jumps to next turn`
-                : activeTarget.type === 'ban'
-                  ? `Clicking any hero logs ENEMY ${activeTarget.side.toUpperCase()} Ban #${activeTarget.index + 1} & jumps to next turn`
-                  : `Clicking any hero logs ENEMY ${activeTarget.side.toUpperCase()} Pick #${activeTarget.index + 1} (AI auto-predicts lane) & jumps to next turn`}
-            </span>
-          </div>
-          <span className="hidden md:inline text-[10.5px] font-mono-num opacity-80">
-            Hotkeys: <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">/</kbd> search · <kbd className="px-1 rounded bg-[#0A0E17]/80 border border-slate-700">1–5</kbd> lock Top 5
-          </span>
-        </div>
-      )}
-
-      {/* Search (Speed-Draft Mode: '/' to focus, Enter to instant-lock!) */}
+      {/* Compact Filter + Role + Sort Row directly above the 133-Hero Grid */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Speed-Draft Search Box */}
-          <div className="relative flex-1 min-w-[240px] max-w-lg">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value.replace(/^\/+/, ''))}
-              onKeyDown={handleSpeedDraftSubmit}
-              placeholder="Speed-Draft: press '/' to search, Enter to lock hero instantly..."
-              className="w-full pl-9 pr-32 py-2 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"
-            />
-            {firstAvailableMatch ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectHero(firstAvailableMatch.id);
-                  setSearch('');
-                }}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded bg-[#00E5FF] text-[#0A0E17] text-[10px] font-extrabold hover:brightness-110 cursor-pointer"
-                title="Press Enter to instant-lock"
-              >
-                <Zap className="w-3 h-3 fill-current" />
-                Enter: {firstAvailableMatch.name}
-              </button>
-            ) : (
-              <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-num text-slate-500 pointer-events-none">
-                <kbd className="px-1 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">/</kbd>
-                Speed Draft
-              </span>
-            )}
-          </div>
-
-          {/* Lane Filter Buttons */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setLaneFilter('ALL')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                laneFilter === 'ALL'
-                  ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/45'
-                  : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
-              }`}
-            >
-              All Lanes
-            </button>
-            {LANES.map((lane) => {
-              const active = laneFilter === lane;
-              const matchesSlot = activeLane === lane;
-              return (
-                <button
-                  key={lane}
-                  type="button"
-                  onClick={() => setLaneFilter(active ? 'ALL' : lane)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                    active
-                      ? LANE_COLORS[lane]
-                      : matchesSlot
-                        ? 'bg-[#0D1320] text-white border-[#F5B700]/45'
-                        : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
-                  }`}
-                >
-                  <LaneIcon lane={lane} className="w-3.5 h-3.5" />
-                  {lane}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         {/* Compact Row 2: Quick Filter + Role Dropdown + Native Toggle + Sort + Hide Traps */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">

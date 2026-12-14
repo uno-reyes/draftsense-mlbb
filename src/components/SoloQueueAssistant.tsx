@@ -13,6 +13,7 @@ import {
   Shield,
   ShieldAlert,
   Sparkles,
+  Undo2,
   UserCheck,
   X,
   Zap,
@@ -46,7 +47,6 @@ import {
 import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
 import { getSeason42MapGameplan } from '../utils/mapDraftEngine';
 import { generateAiSoloQPickAdvice } from '../utils/geminiCoach';
-import { QuickDraftOmnibox } from './QuickDraftOmnibox';
 import type { QuickInputAction } from '../utils/quickHeroParser';
 import {
   DAMAGE_BADGE,
@@ -132,7 +132,6 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   onChangeSlotLane,
   onAutoSolveAllyLanes,
   onAutoSolveEnemyLanes,
-  onQuickCommit,
   canUndo,
   onUndo,
   onSimulateLobby,
@@ -647,68 +646,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* 2-Second Solo-Q Speed-Input Bar ('/' + Enter to log any ban or pick without scrolling!) */}
-      <div className="hud-panel rounded-xl px-3 py-2.5 border border-[#F5B700]/35 flex flex-wrap items-center gap-2.5">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B700] shrink-0">
-          <Zap className="w-3.5 h-3.5 fill-current" />
-          <span>Speed Input</span>
-          {soloTarget && (
-            <span className="px-1.5 py-0.5 rounded bg-[#0A0E17] border border-slate-700 text-[10px] font-mono-num text-slate-200 uppercase">
-              {soloTarget.side} {soloTarget.type} #{soloTarget.index + 1}
-            </span>
-          )}
-        </div>
-        <div className="relative flex-1 min-w-[210px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            ref={speedInputRef}
-            type="text"
-            value={speedQuery}
-            onChange={(e) => setSpeedQuery(e.target.value.replace(/^\/+/, ''))}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && speedMatches[0]) {
-                e.preventDefault();
-                handleSpeedLock(speedMatches[0].id);
-              } else if (e.key === 'Escape') {
-                setSpeedQuery('');
-                speedInputRef.current?.blur();
-              }
-            }}
-            placeholder="Press '/' to type enemy/ally hero, then Enter to instant-lock..."
-            className="w-full pl-8 pr-28 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5B700]"
-          />
-          {speedMatches[0] ? (
-            <button
-              type="button"
-              onClick={() => handleSpeedLock(speedMatches[0].id)}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F5B700] text-[#0A0E17] text-[10px] font-extrabold hover:brightness-110 cursor-pointer"
-            >
-              Enter: {speedMatches[0].name}
-            </button>
-          ) : (
-            <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-num text-slate-500 pointer-events-none">
-              <kbd className="px-1 rounded bg-slate-800 border border-slate-700 text-slate-300">/</kbd>
-              Fast Log
-            </span>
-          )}
-        </div>
-        {speedMatches.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1">
-            {speedMatches.slice(1, 4).map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                onClick={() => handleSpeedLock(h.id)}
-                className="px-2 py-1 rounded-md text-[10.5px] font-semibold bg-[#0A0E17] border border-slate-700 text-slate-200 hover:border-[#00E5FF] hover:text-[#00E5FF] cursor-pointer"
-              >
-                {h.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Solo-Q Lobby Configuration HUD */}
+      {/* Solo-Q Lobby Configuration HUD (Set ONCE pre-match) */}
       <section className="hud-panel rounded-xl p-4 border border-[#00E5FF]/25 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -946,34 +884,78 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         </div>
       </section>
 
-      {/* Blazing-Fast On-Site Draft Omnibox (Synced to Solo-Q 10-Ban Blind → 1-2-2-2-2-1 Snake Sequence!) */}
-      <QuickDraftOmnibox
-        mode="soloq"
-        mySide={mySide}
-        sequenceTag={`Solo-Q Ranked (${banMode}B Blind → 1-2-2-2-2-1 Snake)`}
-        activeStepLabel={
-          soloTarget
-            ? `${soloTarget.side === mySide ? (soloTarget.type === 'pick' && soloTarget.index === myPickOrder - 1 ? 'YOUR SLOT' : 'ALLY') : 'ENEMY'} ${soloTarget.side.toUpperCase()} ${
-                soloTarget.type === 'ban'
-                  ? `BAN #${soloTarget.index + 1}`
-                  : `S${soloTarget.index + 1} (Turn ${getGlobalTurn(soloTarget.side, (soloTarget.index + 1) as PickOrder)}/10)`
-              }`
-            : null
-        }
-        activeStepShort={
-          soloTarget
-            ? `${soloTarget.side === 'blue' ? 'B' : 'R'}-${soloTarget.type === 'ban' ? 'B' : 'S'}${soloTarget.index + 1}`
-            : null
-        }
-        activeStepType={soloTarget?.type ?? null}
-        activeStepIsYours={Boolean(soloTarget && soloTarget.side === mySide)}
-        heroes={heroes}
-        bracket={bracket}
-        unavailableIds={unavailableHeroIds}
-        canUndo={canUndo}
-        onUndo={onUndo}
-        onQuickCommit={onQuickCommit}
-      />
+      {/* Unified 2-Second Speed-Input Bar docked directly above Live Slots & Best Picks ('/' + Enter + Undo!) */}
+      <div className="hud-panel rounded-xl px-3 py-2.5 border border-[#F5B700]/40 flex flex-wrap items-center gap-2.5">
+        <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B700] shrink-0">
+          <Zap className="w-3.5 h-3.5 fill-current" />
+          <span>Speed Input</span>
+          {soloTarget && (
+            <span className="px-1.5 py-0.5 rounded bg-[#0A0E17] border border-slate-700 text-[10px] font-mono-num text-slate-200 uppercase">
+              {soloTarget.side} {soloTarget.type} #{soloTarget.index + 1}
+            </span>
+          )}
+        </div>
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            ref={speedInputRef}
+            type="text"
+            value={speedQuery}
+            onChange={(e) => setSpeedQuery(e.target.value.replace(/^\/+/, ''))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && speedMatches[0]) {
+                e.preventDefault();
+                handleSpeedLock(speedMatches[0].id);
+              } else if (e.key === 'Escape') {
+                setSpeedQuery('');
+                speedInputRef.current?.blur();
+              }
+            }}
+            placeholder="Press '/' to type enemy/ally hero, then Enter to instant-lock..."
+            className="w-full pl-8 pr-28 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5B700]"
+          />
+          {speedMatches[0] ? (
+            <button
+              type="button"
+              onClick={() => handleSpeedLock(speedMatches[0].id)}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F5B700] text-[#0A0E17] text-[10px] font-extrabold hover:brightness-110 cursor-pointer"
+            >
+              Enter: {speedMatches[0].name}
+            </button>
+          ) : (
+            <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-num text-slate-500 pointer-events-none">
+              <kbd className="px-1 rounded bg-slate-800 border border-slate-700 text-slate-300">/</kbd>
+              Fast Log
+            </span>
+          )}
+        </div>
+        {speedMatches.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1">
+            {speedMatches.slice(1, 4).map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => handleSpeedLock(h.id)}
+                className="px-2 py-1 rounded-md text-[10.5px] font-semibold bg-[#0A0E17] border border-slate-700 text-slate-200 hover:border-[#00E5FF] hover:text-[#00E5FF] cursor-pointer"
+              >
+                {h.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {onUndo && (
+          <button
+            type="button"
+            disabled={!canUndo}
+            onClick={onUndo}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#0A0E17] border border-slate-700 text-slate-200 hover:border-[#F5B700] hover:text-[#F5B700] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+            title="Undo last Solo-Q pick or ban (Ctrl+Z)"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            <span>Undo</span>
+          </button>
+        )}
+      </div>
 
       {/* Main 3-Column Solo-Q Workspace: Blue Side (Left) | Smart Recommendations | Red Side (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-[295px_minmax(0,1fr)_295px] xl:grid-cols-[320px_minmax(0,1fr)_320px] gap-4 items-start">
