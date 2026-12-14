@@ -548,7 +548,7 @@ export function getSoloQRecommendations(params: {
     }
 
     const reasons: string[] = [];
-    if (mapFit?.badge && (mapFit.scoreDelta >= 3.2 || mapFit.scoreDelta <= -2.0)) {
+    if (mapFit?.badge && (mapFit.scoreDelta >= 1.4 || mapFit.scoreDelta <= -1.0)) {
       reasons.push(mapFit.badge);
     }
     if (mastery.badgeText) {

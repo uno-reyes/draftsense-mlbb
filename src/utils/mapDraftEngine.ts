@@ -78,7 +78,9 @@ export interface HeroMapFitResult {
 }
 
 /**
- * Computes how strongly a hero benefits (or gets punished) on the active MLBB Season 42 Map Variant.
+ * Computes a subtle, realistic tie-breaker adjustment for how a hero fits the active
+ * MLBB Season 42 Map Variant. Intentionally capped small (-1.4 .. +2.2) so maps
+ * break close ties without ever overriding core counters, synergies, or meta strength.
  */
 export function evaluateHeroMapFit(
   hero: Hero,
@@ -89,15 +91,15 @@ export function evaluateHeroMapFit(
     const earlyObj = hero.attributes.objective >= 80 && hero.powerSpikes.early >= 76;
     const riverSustain = hero.attributes.sustain >= 82 || hero.tags.includes('Healer');
     let delta = 0;
-    if (isSpec) delta += 3.8;
-    if (earlyObj) delta += 1.6;
-    if (riverSustain) delta += 1.0;
-    delta = Math.min(6.0, Math.round(delta * 10) / 10);
-    if (delta >= 3.2) {
+    if (isSpec) delta += 1.4;
+    if (earlyObj) delta += 0.5;
+    if (riverSustain) delta += 0.3;
+    delta = Math.min(2.0, Math.round(delta * 10) / 10);
+    if (delta >= 1.4) {
       return {
         scoreDelta: delta,
         badge: 'Healing Turtle Fit',
-        reason: `Healing Turtle Map (+${delta.toFixed(1)}): excels in 2:00 Turtle Assist contests & early river brawls`,
+        reason: `Healing Turtle Map (+${delta.toFixed(1)} tie-breaker): slight edge in 2:00 Turtle Assist contests`,
       };
     }
     return { scoreDelta: delta, badge: null, reason: null };
@@ -107,14 +109,14 @@ export function evaluateHeroMapFit(
     const isPusher = GOLDEN_TURRET_PUSHERS.has(hero.id);
     const highObj = hero.attributes.objective >= 82 || hero.tags.includes('Split-Push');
     let delta = 0;
-    if (isPusher) delta += 4.2;
-    if (highObj) delta += 1.8;
-    delta = Math.min(6.4, Math.round(delta * 10) / 10);
-    if (delta >= 3.5) {
+    if (isPusher) delta += 1.6;
+    if (highObj) delta += 0.6;
+    delta = Math.min(2.2, Math.round(delta * 10) / 10);
+    if (delta >= 1.5) {
       return {
         scoreDelta: delta,
         badge: 'Golden Turret Pusher',
-        reason: `Golden Turret Map (+${delta.toFixed(1)}): melts reinforced turrets fast to cash bonus turret gold`,
+        reason: `Golden Turret Map (+${delta.toFixed(1)} tie-breaker): faster turret gold plates on reinforced towers`,
       };
     }
     return { scoreDelta: delta, badge: null, reason: null };
@@ -123,22 +125,22 @@ export function evaluateHeroMapFit(
   if (mapVariant === 'revealing_wisps') {
     if (STEALTH_AMBUSH_HEROES.has(hero.id)) {
       return {
-        scoreDelta: -2.8,
+        scoreDelta: -1.4,
         badge: 'Wisp-Exposed Risk',
-        reason: 'Revealing Wisps Map (-2.8): pickable river/jungle vision wisps expose ambush & stealth angles',
+        reason: 'Revealing Wisps Map (-1.4 tie-breaker): jungle vision wisps slightly expose bush/stealth angles',
       };
     }
     const isBen = REVEALING_WISPS_BENEFICIARIES.has(hero.id);
     const safeCarry =
       hero.roles.includes('Marksman') ||
       (hero.roles.includes('Mage') && hero.attributes.frontline <= 55);
-    let delta = (isBen ? 3.8 : 0) + (safeCarry ? 1.4 : 0);
-    delta = Math.min(5.5, Math.round(delta * 10) / 10);
-    if (delta >= 3.2) {
+    let delta = (isBen ? 1.4 : 0) + (safeCarry ? 0.5 : 0);
+    delta = Math.min(1.9, Math.round(delta * 10) / 10);
+    if (delta >= 1.4) {
       return {
         scoreDelta: delta,
         badge: 'Wisp-Safe Carry',
-        reason: `Revealing Wisps Map (+${delta.toFixed(1)}): extra jungle vision protects safe scaling & front-to-back DPS`,
+        reason: `Revealing Wisps Map (+${delta.toFixed(1)} tie-breaker): extra river vision slightly favors safe scaling`,
       };
     }
     return { scoreDelta: delta, badge: null, reason: null };
@@ -150,13 +152,13 @@ export function evaluateHeroMapFit(
       hero.powerSpikes.late >= 84 ||
       hero.tags.includes('Hypercarry') ||
       hero.tags.includes('Poke-Zone');
-    let delta = (isScaler ? 4.0 : 0) + (highLate ? 1.8 : 0);
-    delta = Math.min(6.0, Math.round(delta * 10) / 10);
-    if (delta >= 3.4) {
+    let delta = (isScaler ? 1.5 : 0) + (highLate ? 0.6 : 0);
+    delta = Math.min(2.1, Math.round(delta * 10) / 10);
+    if (delta >= 1.5) {
       return {
         scoreDelta: delta,
         badge: 'Flying Cloud Scaler',
-        reason: `Flying Cloud Map (+${delta.toFixed(1)}): respawn launchpad protects late-game scaling & high-ground defense`,
+        reason: `Flying Cloud Map (+${delta.toFixed(1)} tie-breaker): launchpad slightly helps high-ground defense & late scaling`,
       };
     }
     return { scoreDelta: delta, badge: null, reason: null };
@@ -171,13 +173,14 @@ export interface TeamMapEdgeSummary {
   mapLabel: string;
   blueMapScore: number;
   redMapScore: number;
-  blueEdgePct: number; // calibrated +/- win-probability shift (-2.8% .. +2.8%)
+  blueEdgePct: number; // subtle calibrated +/- win-probability tie-breaker (-1.0% .. +1.0%)
   favoredSide: TeamSide | 'even';
   headline: string;
 }
 
 /**
  * Computes exact pairwise-symmetric Team Map Edge between Blue and Red on the active Map Variant.
+ * Capped at +/-1.0% so map choice stays a realistic secondary factor behind counters, comp & meta.
  */
 export function computeTeamMapEdge(
   blueHeroes: Hero[],
@@ -193,9 +196,9 @@ export function computeTeamMapEdge(
   const blueMapScore = Math.round(avgScore(blueHeroes) * 10) / 10;
   const redMapScore = Math.round(avgScore(redHeroes) * 10) / 10;
   const rawDiff = blueMapScore - redMapScore;
-  const blueEdgePct = Math.max(-2.6, Math.min(2.6, Math.round(rawDiff * 0.55 * 10) / 10));
+  const blueEdgePct = Math.max(-1.0, Math.min(1.0, Math.round(rawDiff * 0.45 * 10) / 10));
   const favoredSide: TeamSide | 'even' =
-    blueEdgePct >= 0.4 ? 'blue' : blueEdgePct <= -0.4 ? 'red' : 'even';
+    blueEdgePct >= 0.3 ? 'blue' : blueEdgePct <= -0.3 ? 'red' : 'even';
 
   const headline =
     favoredSide === 'even'

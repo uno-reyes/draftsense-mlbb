@@ -1259,7 +1259,7 @@ export function getTopRecommendations(
       empMatches > 0 ? Number((empWrSum / empMatches).toFixed(1)) : undefined;
 
     const reasons: string[] = [];
-    if (mapFit?.badge && (mapFit.scoreDelta >= 3.2 || mapFit.scoreDelta <= -2.0)) {
+    if (mapFit?.badge && (mapFit.scoreDelta >= 1.4 || mapFit.scoreDelta <= -1.0)) {
       reasons.push(mapFit.badge);
     }
     if (teamReadiness) {
@@ -1549,7 +1549,7 @@ export function getSmartBanRecommendations(params: {
     }
 
     const mapBanFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
-    const mapBanBoost = mapBanFit && mapBanFit.scoreDelta >= 3.5 ? Math.round(mapBanFit.scoreDelta * 0.9) : 0;
+    const mapBanBoost = mapBanFit && mapBanFit.scoreDelta >= 1.5 ? Math.min(2, Math.round(mapBanFit.scoreDelta)) : 0;
     const finalPriorityScore = Math.min(99, priorityScore + mapBanBoost);
 
     return {
@@ -1558,7 +1558,7 @@ export function getSmartBanRecommendations(params: {
       category,
       strategyTag,
       reason:
-        mapBanBoost >= 4 && mapBanFit?.badge && category === 'must_ban'
+        mapBanBoost >= 2 && mapBanFit?.badge && category === 'must_ban'
           ? `${reason} · ${mapBanFit.badge}`
           : reason,
       banRate: st.banRate,
