@@ -2382,6 +2382,7 @@ export function App() {
                 <div className="lg:col-span-7">
                   <TacticalReport
                     report={tacticalReport}
+                    mapVariant={mapVariant}
                     deepCoach={deepCoach}
                     deepCoachLoading={deepCoachLoading}
                     deepCoachNotice={deepCoachNotice}
@@ -2808,6 +2809,7 @@ export function App() {
               <div className="space-y-4">
                 <TacticalReport
                   report={tacticalReport}
+                  mapVariant={mapVariant}
                   deepCoach={deepCoach}
                   deepCoachLoading={deepCoachLoading}
                   deepCoachNotice={deepCoachNotice}
@@ -2958,6 +2960,7 @@ export function App() {
         onClose={() => setProfileModalOpen(false)}
         heroes={heroes}
         profile={playerProfile}
+        activeMapVariant={mapVariant}
         onChangeProfile={setPlayerProfile}
         blueSlots={blueSlots}
         redSlots={redSlots}

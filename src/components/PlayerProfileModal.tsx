@@ -17,6 +17,7 @@ import type {
   Hero,
   HeroMasteryTag,
   Lane,
+  MapVariantId,
   PlayerProfile,
   TeamSide,
 } from '../types/draft';
@@ -29,6 +30,7 @@ import {
   upsertHeroMastery,
 } from '../utils/playerProfile';
 import { HeroAvatar } from './HeroAvatar';
+import { SEASON42_MAP_OPTIONS } from '../utils/mapDraftEngine';
 
 interface PlayerProfileModalProps {
   open: boolean;
@@ -42,6 +44,7 @@ interface PlayerProfileModalProps {
   mySide: TeamSide;
   myLane: Lane | 'ALL';
   blueWinProb: number;
+  activeMapVariant?: MapVariantId;
 }
 
 export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
@@ -55,6 +58,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   mySide,
   myLane,
   blueWinProb,
+  activeMapVariant = 'healing_turtle',
 }) => {
   const [tab, setTab] = useState<'pool' | 'matches'>('pool');
   const [search, setSearch] = useState('');
@@ -74,21 +78,45 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   const [logSide, setLogSide] = useState<TeamSide>(mySide);
   const [logResult, setLogResult] = useState<'win' | 'loss'>('win');
   const [logPhase, setLogPhase] = useState<'early' | 'mid' | 'late'>('mid');
+  const [logMap, setLogMap] = useState<MapVariantId>(activeMapVariant);
   const [logNote, setLogNote] = useState('');
 
   // Keep Match Log pre-fill synced to the active draft whenever modal opens
   useEffect(() => {
     if (!open) return;
     setLogSide(mySide);
+    setLogMap(activeMapVariant);
     if (defaultDraftedSlot?.heroId) {
       setLogHeroId(defaultDraftedSlot.heroId);
       setLogLane(defaultDraftedSlot.lane);
     } else if (myLane !== 'ALL') {
       setLogLane(myLane);
     }
-  }, [open, mySide, myLane, defaultDraftedSlot?.heroId, defaultDraftedSlot?.lane]);
+  }, [open, mySide, myLane, activeMapVariant, defaultDraftedSlot?.heroId, defaultDraftedSlot?.lane]);
 
   const calibration = useMemo(() => computeMatchLogCalibration(profile), [profile]);
+
+  const laneAndMapStats = useMemo(() => {
+    const byLane = new Map<Lane, { wins: number; games: number }>();
+    const byMap = new Map<MapVariantId, { wins: number; games: number }>();
+    for (const m of profile.matches) {
+      const l = byLane.get(m.myLane) ?? { wins: 0, games: 0 };
+      l.games += 1;
+      if (m.result === 'win') l.wins += 1;
+      byLane.set(m.myLane, l);
+
+      if (m.mapVariant) {
+        const mv = byMap.get(m.mapVariant) ?? { wins: 0, games: 0 };
+        mv.games += 1;
+        if (m.result === 'win') mv.wins += 1;
+        byMap.set(m.mapVariant, mv);
+      }
+    }
+    return {
+      lanes: Array.from(byLane.entries()).sort((a, b) => b[1].games - a[1].games),
+      maps: Array.from(byMap.entries()).sort((a, b) => b[1].games - a[1].games),
+    };
+  }, [profile.matches]);
 
   const poolSummary = useMemo(() => {
     const entries = Object.values(profile.heroPool);
@@ -170,6 +198,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
       predictedWinPct,
       enemyHeroIds,
       decidingPhase: logPhase,
+      mapVariant: logMap,
       note: logNote.trim() || undefined,
     });
     onChangeProfile(next);
@@ -524,6 +553,18 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                       Red
                     </button>
                   </div>
+                  <select
+                    value={logMap}
+                    onChange={(e) => setLogMap(e.target.value as MapVariantId)}
+                    className="rounded-lg bg-[#080C15] border border-slate-700 px-2 py-1.5 text-xs text-white shrink-0"
+                    title="Season 42 Map played in this match"
+                  >
+                    {SEASON42_MAP_OPTIONS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.shortLabel}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="text"
                     value={logNote}
@@ -540,6 +581,53 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   </button>
                 </div>
               </form>
+
+              {/* Personal Win-Rate Breakdown by Lane & Season 42 Map */}
+              {profile.matches.length > 0 && (
+                <div className="rounded-xl bg-[#0D1320] border border-slate-800 p-3 space-y-2">
+                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                    Your Win Rate by Lane &amp; S42 Map
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {laneAndMapStats.lanes.map(([lane, st]) => {
+                      const wr = Math.round((st.wins / st.games) * 100);
+                      return (
+                        <span
+                          key={`wr-lane-${lane}`}
+                          className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-mono-num border ${
+                            wr >= 55
+                              ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-300'
+                              : wr < 45
+                                ? 'bg-[#FF2A5F]/12 border-[#FF2A5F]/35 text-rose-300'
+                                : 'bg-slate-800/80 border-slate-700 text-slate-200'
+                          }`}
+                        >
+                          <strong>{lane}</strong> {wr}% ({st.wins}W-{st.games - st.wins}L)
+                        </span>
+                      );
+                    })}
+                    {laneAndMapStats.maps.map(([mv, st]) => {
+                      const wr = Math.round((st.wins / st.games) * 100);
+                      const label =
+                        SEASON42_MAP_OPTIONS.find((o) => o.id === mv)?.shortLabel ?? mv;
+                      return (
+                        <span
+                          key={`wr-map-${mv}`}
+                          className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-mono-num border ${
+                            wr >= 55
+                              ? 'bg-[#00E5FF]/12 border-[#00E5FF]/35 text-[#00E5FF]'
+                              : wr < 45
+                                ? 'bg-amber-500/12 border-amber-500/35 text-amber-300'
+                                : 'bg-slate-800/80 border-slate-700 text-slate-300'
+                          }`}
+                        >
+                          <strong>{label}</strong> {wr}% ({st.wins}W-{st.games - st.wins}L)
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Recent Match History */}
               {profile.matches.length === 0 ? (

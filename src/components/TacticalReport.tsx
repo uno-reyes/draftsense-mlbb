@@ -8,11 +8,13 @@ import {
   Target,
   Trophy,
 } from 'lucide-react';
-import type { DeepCoachResponse, TacticalReportData } from '../types/draft';
+import type { DeepCoachResponse, MapVariantId, TacticalReportData } from '../types/draft';
+import { getSeason42MapGameplan } from '../utils/mapDraftEngine';
 import { LANE_COLORS, LaneIcon } from './HeroAvatar';
 
 interface TacticalReportProps {
   report: TacticalReportData;
+  mapVariant?: MapVariantId;
   deepCoach: DeepCoachResponse | null;
   deepCoachLoading: boolean;
   deepCoachNotice: string | null;
@@ -24,6 +26,7 @@ interface TacticalReportProps {
 
 export const TacticalReport: React.FC<TacticalReportProps> = ({
   report,
+  mapVariant = 'healing_turtle',
   deepCoach,
   deepCoachLoading,
   deepCoachNotice,
@@ -88,6 +91,21 @@ export const TacticalReport: React.FC<TacticalReportProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Season 42 Active Map Macro Gameplan */}
+      {(() => {
+        const mapPlan = getSeason42MapGameplan(mapVariant);
+        return (
+          <div className="mt-3 rounded-lg bg-[#0D1320] border border-slate-700/70 px-3 py-2 flex flex-wrap items-center gap-2 text-xs">
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ backgroundColor: mapPlan.accent }}
+            />
+            <span className="font-bold text-white shrink-0">{mapPlan.label}:</span>
+            <span className="text-slate-300">{mapPlan.tip}</span>
+          </div>
+        );
+      })()}
 
       {/* Detected Lineup Archetypes (Blue vs Red) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">

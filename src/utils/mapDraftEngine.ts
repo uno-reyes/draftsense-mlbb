@@ -215,3 +215,40 @@ export function computeTeamMapEdge(
     headline,
   };
 }
+
+/**
+ * Concise 1-line pro macro gameplan for the active Season 42 Annual Map,
+ * displayed inside Solo-Q Verdict & 5v5 Tactical Report.
+ */
+export function getSeason42MapGameplan(mapVariant: MapVariantId = 'healing_turtle'): {
+  label: string;
+  accent: string;
+  tip: string;
+} {
+  if (mapVariant === 'golden_turret') {
+    return {
+      label: 'Golden Turret Gameplan',
+      accent: '#F5B700',
+      tip: 'Prioritize 3:00–5:00 outer turret plates & siege timings — reinforced towers drop bonus gold that snowballs early tempo.',
+    };
+  }
+  if (mapVariant === 'revealing_wisps') {
+    return {
+      label: 'Revealing Wisps Gameplan',
+      accent: '#00E5FF',
+      tip: 'Clear pickable river/jungle wisps before setting bush traps; lean on safe front-to-back teamfights and vision control.',
+    };
+  }
+  if (mapVariant === 'flying_cloud') {
+    return {
+      label: 'Flying Cloud Gameplan',
+      accent: '#38BDF8',
+      tip: 'Expect fast base respawn counter-engages via the launchpad — respect over-chasing high ground and scale cleanly to Lord.',
+    };
+  }
+  return {
+    label: 'Healing Turtle Gameplan',
+    accent: '#10B981',
+    tip: 'Contest 2:00 & 4:00 Turtle early with Mid+Roam priority — Turtle Assist heals allies and accelerates early lane pushes.',
+  };
+}

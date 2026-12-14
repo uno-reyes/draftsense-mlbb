@@ -1280,6 +1280,7 @@ export interface LoggedMatch {
   predictedWinPct: number;
   enemyHeroIds: string[];
   decidingPhase: 'early' | 'mid' | 'late';
+  mapVariant?: MapVariantId;
   note?: string;
 }
 
