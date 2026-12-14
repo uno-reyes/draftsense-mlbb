@@ -212,6 +212,7 @@ const ITEM_GOLD_COST: Record<string, number> = {
   'Malefic Roar': 2060,
   'Malefic Gun': 2060,
   'Wind of Nature': 1910,
+  'Windtalker': 1880,
   'Rose Gold Meteor': 1820,
   'Endless Battle': 2470,
   'Blade of Despair': 3010,
@@ -1016,18 +1017,11 @@ function chooseBoots(
   hero: Hero,
   lane: Lane,
   threats: ThreatProfile,
-  directLaneBoot?: 'Tough Boots' | 'Warrior Boots'
+  directLaneBoot?: 'Tough Boots' | 'Warrior Boots',
+  preferredBoots?: CuratedHeroBuildProfile['preferredBoots'],
+  roamBlessingName?: 'Conceal' | 'Favor' | 'Encourage' | 'Dire Hit'
 ): BuildItemRecommendation {
-  const roamBlessing =
-    lane === 'Roam'
-      ? hero.tags.includes('Healer') || hero.tags.includes('Shield-Sustain')
-        ? ' (Favor)'
-        : DIRE_HIT_ROAMERS.has(hero.id)
-          ? ' (Dire Hit)'
-          : hero.tags.includes('Hard-Engage') || hero.tags.includes('Pick-Off') || ['marcel', 'kalea'].includes(hero.id)
-            ? ' (Conceal)'
-            : ' (Encourage)'
-      : '';
+  const roamBlessing = lane === 'Roam' && roamBlessingName ? ` (${roamBlessingName})` : '';
   const roamIncomeNote =
     roamBlessing === ' (Conceal)' || roamBlessing === ' (Dire Hit)'
       ? ' · Patch 2.2.23: poke/damage enemy heroes to trigger bonus Roam gold'
@@ -1057,6 +1051,24 @@ function chooseBoots(
         directLaneBoot === 'Tough Boots'
           ? `Direct ${lane} lane counter: 30% CC reduction + Magic DEF vs enemy Magic laner`
           : `Direct ${lane} lane counter: stacking Physical DEF vs enemy Physical burst laner`,
+    };
+  }
+
+  // Respect curated signature preferredBoots when neither heavy-CC nor direct-lane counter forces defensive boots
+  if (preferredBoots) {
+    const bootReasonMap: Record<NonNullable<CuratedHeroBuildProfile['preferredBoots']>, string> = {
+      'Arcane Boots': `Signature +10 flat Magic PEN burst spike for ${hero.name}`,
+      'Magic Shoes': `Signature 10% CDR for faster ${hero.name} skill & Ultimate rotations`,
+      'Swift Boots': `Signature +15% Attack Speed early DPS spike for ${hero.name}`,
+      'Rapid Boots': `Signature +65 out-of-combat MS for fast river & bush rotations`,
+      'Warrior Boots': `Signature stacking Physical DEF for ${hero.name} lane trades`,
+      'Tough Boots': `Signature 30% CC reduction + Magic DEF for ${hero.name} teamfights`,
+    };
+    return {
+      name: `${preferredBoots}${roamBlessing}`,
+      slotType: 'boots',
+      category: 'Movement',
+      reason: `${bootReasonMap[preferredBoots]}${roamIncomeNote}`,
     };
   }
 
@@ -1925,7 +1937,7 @@ const MAGIC_ITEM_ALLOWED_NON_MAGES = new Set([
   'bane', 'hylos', 'minotaur', 'kaja', 'edith', 'gatotkaca', 'kimmy', 'natan',
   'esmeralda', 'julian', 'guinevere', 'silvanna', 'angela', 'mathilda',
   'floryn', 'estes', 'rafaela', 'diggie', 'carmilla', 'alice', 'joy', 'karina',
-  'gusion', 'aamon', 'harley', 'harith', 'gloo', 'belerick', 'uranus',
+  'gusion', 'aamon', 'harley', 'harith', 'gloo', 'belerick', 'uranus', 'lolita', 'faramis',
 ]);
 
 function isRangedOrKiteHero(h: Hero): boolean {
@@ -2065,9 +2077,16 @@ export function buildHeroPlan(params: {
     (a) => a.tags.includes('Healer') || ['estes', 'floryn', 'angela', 'mathilda', 'rafaela'].includes(a.id)
   );
 
-  const boots = chooseBoots(hero, lane, threats, directLaneInfo.preferredLaneBoot);
-  const { spell, spellReason } = chooseBattleSpellAndEmblem(hero, lane, threats, allyHeroes);
   const heroProfile = getHeroBuildProfile(hero, lane);
+  const boots = chooseBoots(
+    hero,
+    lane,
+    threats,
+    directLaneInfo.preferredLaneBoot,
+    heroProfile?.preferredBoots,
+    roamBlessing?.name
+  );
+  const { spell, spellReason } = chooseBattleSpellAndEmblem(hero, lane, threats, allyHeroes);
   const thunderBeltCheck = evaluateThunderBeltViability({
     hero,
     lane,
