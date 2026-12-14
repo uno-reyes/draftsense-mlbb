@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Activity,
   BarChart3,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Cpu,
   Crosshair,
@@ -33,6 +35,7 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
 }) => {
   const { blueWinProb, redWinProb, components, keyMatchups } = analysis;
   const hasAny = analysis.blueHeroCount + analysis.redHeroCount > 0;
+  const [showDeepAnalytics, setShowDeepAnalytics] = useState(false);
 
   // SVG semicircular arc math (radius 90, arc length = pi * 90 = 282.74)
   const radius = 90;
@@ -335,8 +338,36 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
         </div>
       </div>
 
+      {/* Live 0:00 -> 18:00 Moonton Power-Spike Win-Probability Curve */}
+      {powerCurve && hasAny && <MatchPowerCurveCard curve={powerCurve} compact />}
+
+      {/* Collapsible Secondary Analytics Toggle (keeps main draft board clean & breathable!) */}
+      <button
+        type="button"
+        onClick={() => setShowDeepAnalytics((v) => !v)}
+        className="w-full hud-panel rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-slate-200 hover:border-[#00E5FF]/45 transition-colors cursor-pointer"
+      >
+        <span className="inline-flex items-center gap-2">
+          <BarChart3 className="w-4 h-4 text-[#00E5FF]" />
+          <span>8-Axis Comp Radar, Skill Combos &amp; 5-Scenario Matrix</span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-[11px] text-[#00E5FF]">
+          {showDeepAnalytics ? (
+            <>
+              Hide <ChevronUp className="w-3.5 h-3.5" />
+            </>
+          ) : (
+            <>
+              Expand <ChevronDown className="w-3.5 h-3.5" />
+            </>
+          )}
+        </span>
+      </button>
+
+      {showDeepAnalytics && (
+        <>
       {/* 8-Axis Team Composition & Synergy Radar Card */}
-      <div className="hud-panel rounded-xl p-4">
+      <div className="hud-panel rounded-xl p-4 animate-fade-in-up">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
             <BarChart3 className="w-4 h-4 text-[#00E5FF]" />
@@ -363,9 +394,6 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
           hasRed={analysis.redHeroCount > 0}
         />
       </div>
-
-      {/* Live 0:00 -> 18:00 Moonton Power-Spike Win-Probability Curve */}
-      {powerCurve && hasAny && <MatchPowerCurveCard curve={powerCurve} compact />}
 
       {/* Skill Ranges, Movement Tempo, Detected Team Combos & 5-Scenario Match Predictor */}
       {analysis.combatBreakdown && hasAny && (
@@ -564,6 +592,8 @@ export const CenterAnalytics: React.FC<CenterAnalyticsProps> = ({
             })}
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

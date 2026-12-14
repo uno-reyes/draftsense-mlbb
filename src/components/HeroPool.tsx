@@ -40,7 +40,6 @@ import {
   HeroAvatar,
   LANE_COLORS,
   LaneIcon,
-  ROLE_COLORS,
   TierBadge,
 } from './HeroAvatar';
 
@@ -1792,72 +1791,50 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           </div>
         </div>
 
-        {/* 1-Tap Smart Meta & Map Quick-Filters */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mr-1">
-            Quick Filter:
-          </span>
-          {(
-            [
-              { id: 'all', label: 'All Heroes' },
-              { id: 'map_fit', label: 'S42 Map Fit' },
-              { id: 'patch_buffed', label: 'Buffed / Revamped' },
-              { id: 'flex', label: 'Multi-Lane Flex' },
-              ...(myPoolHeroIds && myPoolHeroIds.size > 0
-                ? [{ id: 'my_pool' as const, label: `My Pool (${myPoolHeroIds.size})` }]
-                : []),
-            ] as { id: 'all' | 'map_fit' | 'patch_buffed' | 'flex' | 'my_pool'; label: string }[]
-          ).map((chip) => {
-            const active = quickTagFilter === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                onClick={() => setQuickTagFilter(active && chip.id !== 'all' ? 'all' : chip.id)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50'
-                    : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
-                }`}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Role Filter + Sort + Hide Trap Toggle */}
+        {/* Compact Row 2: Quick Filter + Role Dropdown + Native Toggle + Sort + Hide Traps */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 mr-1">
-              <Filter className="w-3 h-3" />
-              Role:
-            </span>
-            <button
-              type="button"
-              onClick={() => setRoleFilter('ALL')}
-              className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
-                roleFilter === 'ALL'
-                  ? 'bg-slate-700 text-white border-slate-500'
-                  : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
-              }`}
-            >
-              All
-            </button>
-            {ROLES.map((role) => (
-              <button
-                key={role}
-                type="button"
-                onClick={() => setRoleFilter(roleFilter === role ? 'ALL' : role)}
-                className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
-                  roleFilter === role
-                    ? ROLE_COLORS[role]
-                    : 'bg-[#0D1320] text-slate-400 border-slate-800 hover:text-white'
-                }`}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0D1320] border border-slate-800 text-[11px] text-slate-300">
+              <Filter className="w-3 h-3 text-[#00E5FF]" />
+              <span className="text-slate-400">Filter:</span>
+              <select
+                value={quickTagFilter}
+                onChange={(e) =>
+                  setQuickTagFilter(
+                    e.target.value as 'all' | 'map_fit' | 'patch_buffed' | 'flex' | 'my_pool'
+                  )
+                }
+                aria-label="Quick Hero Filter"
+                className="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
               >
-                {role}
-              </button>
-            ))}
+                <option value="all" className="bg-[#0D1320]">All Heroes</option>
+                <option value="map_fit" className="bg-[#0D1320]">S42 Map Fit</option>
+                <option value="patch_buffed" className="bg-[#0D1320]">Buffed / Revamped</option>
+                <option value="flex" className="bg-[#0D1320]">Multi-Lane Flex</option>
+                {myPoolHeroIds && myPoolHeroIds.size > 0 && (
+                  <option value="my_pool" className="bg-[#0D1320]">
+                    My Pool ({myPoolHeroIds.size})
+                  </option>
+                )}
+              </select>
+            </label>
+
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0D1320] border border-slate-800 text-[11px] text-slate-300">
+              <span className="text-slate-400">Role:</span>
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value as HeroRole | 'ALL')}
+                aria-label="Filter by Hero Role"
+                className="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+              >
+                <option value="ALL" className="bg-[#0D1320]">All Roles</option>
+                {ROLES.map((role) => (
+                  <option key={role} value={role} className="bg-[#0D1320]">
+                    {role}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 ml-auto">

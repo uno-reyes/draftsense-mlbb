@@ -81,7 +81,6 @@ import {
   type SeriesFormat,
   type SeriesGameRecord,
 } from './components/SeriesTrackerBar';
-import { QuickDraftOmnibox } from './components/QuickDraftOmnibox';
 import { TeamColumn } from './components/TeamColumn';
 import { CenterAnalytics } from './components/CenterAnalytics';
 import { TacticalReport } from './components/TacticalReport';
@@ -2221,7 +2220,7 @@ export function App() {
           </Suspense>
         ) : appMode === 'soloq' ? (
           <>
-            {/* Solo-Q Logical 2-Tab Sub-Switcher (keeps Live Picking separate from Long Analytics/AI Reports!) */}
+            {/* Unified Solo-Q Top Toolbar: Sub-Tabs + S42 Map Dropdown + Live Win% */}
             <div className="hud-panel rounded-xl px-3 py-2 border border-[#F5B700]/35 flex flex-wrap items-center justify-between gap-2.5">
               <div
                 className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5"
@@ -2257,52 +2256,32 @@ export function App() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-2 text-[11px] font-mono-num">
-                <span className="text-[#00E5FF] font-bold">
-                  Blue {analysis.blueWinProb.toFixed(1)}%
-                </span>
-                <span className="text-slate-600">vs</span>
-                <span className="text-[#FF2A5F] font-bold">
-                  Red {analysis.redWinProb.toFixed(1)}%
-                </span>
-              </div>
-            </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-slate-300">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor:
+                        SEASON42_MAP_OPTIONS.find((m) => m.id === mapVariant)?.accent ?? '#10B981',
+                    }}
+                  />
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Map</span>
+                  <select
+                    value={mapVariant}
+                    onChange={(e) => setMapVariant(e.target.value as MapVariantId)}
+                    aria-label="Season 42 Annual Map"
+                    className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+                  >
+                    {SEASON42_MAP_OPTIONS.map((m) => (
+                      <option key={m.id} value={m.id} className="bg-[#0A0E17] text-slate-100">
+                        {m.shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-            {/* Season 42 Annual Map Selector Bar (Synced with Solo-Q Picks, Win% & Strategy Map) */}
-            <div className="hud-panel rounded-xl px-3 py-2 border border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">
-                  S42 Map
-                </span>
-                {SEASON42_MAP_OPTIONS.map((m) => {
-                  const active = mapVariant === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setMapVariant(m.id)}
-                      title={m.quickMechanic}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/55'
-                          : 'bg-[#0A0E17] text-slate-400 border-slate-800 hover:text-white hover:border-slate-600'
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: m.accent }}
-                      />
-                      <span>{m.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-slate-400 hidden sm:inline">
-                  {SEASON42_MAP_OPTIONS.find((m) => m.id === mapVariant)?.quickMechanic}
-                </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full font-bold border ${
+                  className={`hidden md:inline-flex px-2 py-0.5 rounded-full font-bold border ${
                     teamMapEdge.blueEdgePct > 0.25
                       ? 'bg-[#00E5FF]/12 text-[#00E5FF] border-[#00E5FF]/35'
                       : teamMapEdge.blueEdgePct < -0.25
@@ -2312,6 +2291,16 @@ export function App() {
                 >
                   {teamMapEdge.headline}
                 </span>
+
+                <div className="flex items-center gap-1.5 font-mono-num pl-1 border-l border-slate-800">
+                  <span className="text-[#00E5FF] font-bold">
+                    Blue {analysis.blueWinProb.toFixed(1)}%
+                  </span>
+                  <span className="text-slate-600">vs</span>
+                  <span className="text-[#FF2A5F] font-bold">
+                    Red {analysis.redWinProb.toFixed(1)}%
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -2443,41 +2432,86 @@ export function App() {
               onSelectStep={handleSelectSlot}
             />
 
-            {/* Season 42 Annual Map Selector Bar (Synced with 5v5 Picks, Bans, Win% & Strategy Map) */}
-            <div className="hud-panel rounded-xl px-3 py-2 border border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">
-                  S42 Map
-                </span>
-                {SEASON42_MAP_OPTIONS.map((m) => {
-                  const active = mapVariant === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setMapVariant(m.id)}
-                      title={m.quickMechanic}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/55'
-                          : 'bg-[#0A0E17] text-slate-400 border-slate-800 hover:text-white hover:border-slate-600'
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: m.accent }}
-                      />
-                      <span>{m.shortLabel}</span>
-                    </button>
-                  );
-                })}
+            {/* Unified 5v5 Arena Control Bar: Sub-Tabs + S42 Map + Series Selector */}
+            <div className="hud-panel rounded-xl px-3 py-2 border border-violet-500/35 flex flex-wrap items-center justify-between gap-2.5">
+              {/* Arena 3-Tab Switcher */}
+              <div
+                className="inline-flex flex-wrap items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5"
+                role="tablist"
+                aria-label="5v5 Arena Workspace Views"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={arenaSubTab === 'draft'}
+                  onClick={() => setArenaSubTab('draft')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                    arenaSubTab === 'draft'
+                      ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  1. Live Draft Board
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={arenaSubTab === 'comp_studio'}
+                  onClick={() => setArenaSubTab('comp_studio')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                    arenaSubTab === 'comp_studio'
+                      ? 'bg-violet-500/22 text-violet-200 border border-violet-400/55'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  2. Comp Decider
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={arenaSubTab === 'coach'}
+                  onClick={() => setArenaSubTab('coach')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                    arenaSubTab === 'coach'
+                      ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  <BrainCircuit className="w-3.5 h-3.5" />
+                  <span>3. AI Coach &amp; Report</span>
+                </button>
               </div>
-              <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-slate-400 hidden xl:inline">
-                  {SEASON42_MAP_OPTIONS.find((m) => m.id === mapVariant)?.quickMechanic}
-                </span>
+
+              {/* Inline S42 Map + Series Selector (expands full Series Tracker only when BO3/BO5/BO7 is active!) */}
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <label
+                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-slate-300"
+                  title={SEASON42_MAP_OPTIONS.find((m) => m.id === mapVariant)?.quickMechanic}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor:
+                        SEASON42_MAP_OPTIONS.find((m) => m.id === mapVariant)?.accent ?? '#10B981',
+                    }}
+                  />
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Map</span>
+                  <select
+                    value={mapVariant}
+                    onChange={(e) => setMapVariant(e.target.value as MapVariantId)}
+                    aria-label="Season 42 Annual Map"
+                    className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+                  >
+                    {SEASON42_MAP_OPTIONS.map((m) => (
+                      <option key={m.id} value={m.id} className="bg-[#0A0E17] text-slate-100">
+                        {m.shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
                 <span
-                  className={`px-2 py-0.5 rounded-full font-bold border ${
+                  className={`hidden lg:inline-flex px-2 py-0.5 rounded-full font-bold border ${
                     teamMapEdge.blueEdgePct > 0.25
                       ? 'bg-[#00E5FF]/12 text-[#00E5FF] border-[#00E5FF]/35'
                       : teamMapEdge.blueEdgePct < -0.25
@@ -2487,198 +2521,60 @@ export function App() {
                 >
                   {teamMapEdge.headline}
                 </span>
-              </div>
-            </div>
 
-            {/* Optional BO3 / BO5 Series Tracker + Optional Global Ban (Fearless Draft) + Draft Card & Build Handoff */}
-            <SeriesTrackerBar
-              seriesFormat={seriesFormat}
-              onChangeSeriesFormat={setSeriesFormat}
-              globalBanEnabled={globalBanEnabled}
-              onToggleGlobalBan={() => setGlobalBanEnabled((v) => !v)}
-              seriesGames={seriesGames}
-              globalBannedHeroIds={globalBannedHeroIds}
-              heroMap={heroMap}
-              blueSlots={blueSlots}
-              redSlots={redSlots}
-              blueBans={blueBans.slice(0, activeBanCountPerSide)}
-              redBans={redBans.slice(0, activeBanCountPerSide)}
-              analysis={analysis}
-              isDraftComplete={completedSteps >= draftSequence.length && !activeTarget}
-              onLogGameResult={handleLogSeriesGame}
-              onResetSeries={handleResetSeries}
-              onJumpToBuilds={() => {
-                setBuildsInitialFilter('all');
-                setAppMode('builds');
-              }}
-              onOpenBroadcastCard={() => setBroadcastCardOpen(true)}
-              onOpenPostGameScout={() => setPostGameModalOpen(true)}
-            />
-
-            {/* 5v5 Arena Logical 3-Tab Workspace Switcher + Always-Visible Live Comp Decider Strip */}
-            {analysis.proFramework && (
-              <div className="hud-panel rounded-xl px-3 py-2.5 border border-violet-500/35 flex flex-wrap items-center justify-between gap-2.5">
-                {/* Arena 3-Tab Switcher: Keeps Live Picking, Comp Strategy, and Deep AI Breakdown cleanly organized! */}
-                <div
-                  className="inline-flex flex-wrap items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5"
-                  role="tablist"
-                  aria-label="5v5 Arena Workspace Views"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={arenaSubTab === 'draft'}
-                    onClick={() => setArenaSubTab('draft')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                      arenaSubTab === 'draft'
-                        ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
-                        : 'text-slate-400 hover:text-white border border-transparent'
-                    }`}
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-slate-300">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Series</span>
+                  <select
+                    value={seriesFormat}
+                    onChange={(e) => setSeriesFormat(e.target.value as SeriesFormat)}
+                    aria-label="Series Format"
+                    className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
                   >
-                    1. Live Draft Board
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={arenaSubTab === 'comp_studio'}
-                    onClick={() => setArenaSubTab('comp_studio')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                      arenaSubTab === 'comp_studio'
-                        ? 'bg-violet-500/22 text-violet-200 border border-violet-400/55'
-                        : 'text-slate-400 hover:text-white border border-transparent'
-                    }`}
-                  >
-                    2. Comp Decider &amp; Contributions
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={arenaSubTab === 'coach'}
-                    onClick={() => setArenaSubTab('coach')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                      arenaSubTab === 'coach'
-                        ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55'
-                        : 'text-slate-400 hover:text-white border border-transparent'
-                    }`}
-                  >
-                    <BrainCircuit className="w-3.5 h-3.5" />
-                    <span>3. AI Coach &amp; Report</span>
-                  </button>
-                </div>
+                    <option value="single" className="bg-[#0A0E17] text-slate-100">Single</option>
+                    <option value="bo3" className="bg-[#0A0E17] text-slate-100">BO3</option>
+                    <option value="bo5" className="bg-[#0A0E17] text-slate-100">BO5</option>
+                    <option value="bo7" className="bg-[#0A0E17] text-slate-100">BO7</option>
+                  </select>
+                </label>
 
-                {/* Live 4-Phase Draft Progress Pill */}
-                <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono-num">
-                  {(['ban1', 'pick1', 'ban2', 'pick2'] as const).map((phaseId) => {
-                    const phaseSteps = draftSequence.filter((s) => s.phase === phaseId);
-                    if (phaseSteps.length === 0) return null;
-                    const doneCount = phaseSteps.filter((s) => isStepFilled(s)).length;
-                    const isCurrent =
-                      activeTarget !== null &&
-                      phaseSteps.some(
-                        (s) =>
-                          s.type === activeTarget.type &&
-                          s.side === activeTarget.side &&
-                          s.index === activeTarget.index
-                      );
-                    const isDone = doneCount === phaseSteps.length;
-                    const label =
-                      phaseId === 'ban1'
-                        ? 'Ban 1'
-                        : phaseId === 'pick1'
-                          ? 'Pick 1'
-                          : phaseId === 'ban2'
-                            ? 'Ban 2'
-                            : 'Pick 2';
-                    return (
-                      <span
-                        key={phaseId}
-                        className={`px-2 py-0.5 rounded-md border font-bold transition-all ${
-                          isCurrent
-                            ? 'bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF]/60 animate-turn-spotlight'
-                            : isDone
-                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                              : 'bg-[#0A0E17] text-slate-500 border-slate-800'
-                        }`}
-                      >
-                        {label} {doneCount}/{phaseSteps.length}
-                      </span>
-                    );
-                  })}
-                </div>
-
-                {/* Live Enemy Predicted Comp + 1-Click 5-Comp Decider Bar */}
-                <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-end">
-                  <span className="px-2 py-1 rounded-md bg-[#FF2A5F]/14 border border-[#FF2A5F]/40 text-[10.5px] font-mono-num font-bold text-rose-200">
+                {analysis.proFramework && (
+                  <span className="hidden xl:inline-flex px-2 py-1 rounded-md bg-[#FF2A5F]/14 border border-[#FF2A5F]/40 text-[10.5px] font-mono-num font-bold text-rose-200">
                     Enemy: {COMP5_SHORT[analysis.proFramework.enemyCompPrediction.predictedComp]}{' '}
                     {analysis.proFramework.enemyCompPrediction.confidencePct}%
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setDesiredComp('auto')}
-                    className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
-                      desiredComp === 'auto'
-                        ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/55'
-                        : 'bg-[#0A0E17] text-slate-400 border-slate-700 hover:text-white'
-                    }`}
-                  >
-                    Auto ({COMP5_SHORT[analysis.proFramework.activeTargetComp]})
-                  </button>
-                  {analysis.proFramework.compOptions.map((opt) => {
-                    const active = analysis.proFramework!.activeTargetComp === opt.compId;
-                    return (
-                      <button
-                        key={`strip-comp-${opt.compId}`}
-                        type="button"
-                        onClick={() => setDesiredComp(opt.compId)}
-                        title={`${opt.label} — Suitability ${opt.suitabilityPct}% · Counter vs Enemy ${opt.counterVsEnemyPct}%`}
-                        className={`px-2 py-1 rounded-md text-[10px] font-mono-num font-bold border transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/55'
-                            : 'bg-[#0A0E17] text-slate-300 border-slate-800 hover:border-slate-600'
-                        }`}
-                      >
-                        {COMP5_SHORT[opt.compId]} {opt.counterVsEnemyPct}%
-                      </button>
-                    );
-                  })}
-                </div>
+                )}
               </div>
+            </div>
+
+            {/* Expand Series Tracker ONLY when BO3/BO5/BO7 is selected or draft is complete */}
+            {(seriesFormat !== 'single' || (completedSteps >= draftSequence.length && !activeTarget)) && (
+              <SeriesTrackerBar
+                seriesFormat={seriesFormat}
+                onChangeSeriesFormat={setSeriesFormat}
+                globalBanEnabled={globalBanEnabled}
+                onToggleGlobalBan={() => setGlobalBanEnabled((v) => !v)}
+                seriesGames={seriesGames}
+                globalBannedHeroIds={globalBannedHeroIds}
+                heroMap={heroMap}
+                blueSlots={blueSlots}
+                redSlots={redSlots}
+                blueBans={blueBans.slice(0, activeBanCountPerSide)}
+                redBans={redBans.slice(0, activeBanCountPerSide)}
+                analysis={analysis}
+                isDraftComplete={completedSteps >= draftSequence.length && !activeTarget}
+                onLogGameResult={handleLogSeriesGame}
+                onResetSeries={handleResetSeries}
+                onJumpToBuilds={() => {
+                  setBuildsInitialFilter('all');
+                  setAppMode('builds');
+                }}
+                onOpenBroadcastCard={() => setBroadcastCardOpen(true)}
+                onOpenPostGameScout={() => setPostGameModalOpen(true)}
+              />
             )}
 
             {arenaSubTab === 'draft' ? (
               <>
-                {/* Blazing-Fast On-Site Draft Omnibox (Strictly Synced to Custom / Tournament Sequence + Undo) */}
-                <QuickDraftOmnibox
-                  mode="arena"
-                  mySide={mySide}
-                  sequenceTag={
-                    sequenceMode === 'tournament'
-                      ? `Tournament Lobby (${banMode}B 2-Phase)`
-                      : `Custom Lobby (${banMode}B Snake)`
-                  }
-                  activeStepLabel={
-                    activeTarget
-                      ? `${activeTarget.side === mySide ? 'YOUR' : 'ENEMY'} ${activeTarget.side.toUpperCase()} ${
-                          activeTarget.type === 'ban'
-                            ? `BAN #${activeTarget.index + 1}`
-                            : `PICK #${activeTarget.index + 1}${activeLane ? ` (${activeLane})` : ''}`
-                        }`
-                      : 'Draft Complete'
-                  }
-                  activeStepShort={
-                    activeTarget
-                      ? `${activeTarget.side === 'blue' ? 'B' : 'R'}-${activeTarget.type === 'ban' ? 'B' : 'S'}${activeTarget.index + 1}`
-                      : null
-                  }
-                  activeStepType={activeTarget?.type ?? null}
-                  activeStepIsYours={Boolean(activeTarget && activeTarget.side === mySide)}
-                  heroes={heroes}
-                  bracket={bracket}
-                  unavailableIds={new Set([...pickedHeroIds, ...bannedHeroIds])}
-                  canUndo={draftHistory.length > 0}
-                  onUndo={handleUndoDraft}
-                  onQuickCommit={handleQuickCommit}
-                />
 
                 {/* Desktop 3-Column Esports Draft Arena (Blue | Center Analytics | Red) */}
                 <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_300px] xl:grid-cols-[350px_minmax(0,1fr)_350px] gap-4 items-start">
