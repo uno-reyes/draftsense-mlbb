@@ -2264,7 +2264,10 @@ export function App() {
               isDraftComplete={completedSteps >= draftSequence.length && !activeTarget}
               onLogGameResult={handleLogSeriesGame}
               onResetSeries={handleResetSeries}
-              onJumpToBuilds={handleJumpToMyBuild}
+              onJumpToBuilds={() => {
+                setBuildsInitialFilter('all');
+                setAppMode('builds');
+              }}
               onOpenBroadcastCard={() => setBroadcastCardOpen(true)}
               onOpenPostGameScout={() => setPostGameModalOpen(true)}
             />
@@ -2318,6 +2321,46 @@ export function App() {
                     <BrainCircuit className="w-3.5 h-3.5" />
                     <span>3. AI Coach &amp; Report</span>
                   </button>
+                </div>
+
+                {/* Live 4-Phase Draft Progress Pill */}
+                <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono-num">
+                  {(['ban1', 'pick1', 'ban2', 'pick2'] as const).map((phaseId) => {
+                    const phaseSteps = draftSequence.filter((s) => s.phase === phaseId);
+                    if (phaseSteps.length === 0) return null;
+                    const doneCount = phaseSteps.filter((s) => isStepFilled(s)).length;
+                    const isCurrent =
+                      activeTarget !== null &&
+                      phaseSteps.some(
+                        (s) =>
+                          s.type === activeTarget.type &&
+                          s.side === activeTarget.side &&
+                          s.index === activeTarget.index
+                      );
+                    const isDone = doneCount === phaseSteps.length;
+                    const label =
+                      phaseId === 'ban1'
+                        ? 'Ban 1'
+                        : phaseId === 'pick1'
+                          ? 'Pick 1'
+                          : phaseId === 'ban2'
+                            ? 'Ban 2'
+                            : 'Pick 2';
+                    return (
+                      <span
+                        key={phaseId}
+                        className={`px-2 py-0.5 rounded-md border font-bold transition-all ${
+                          isCurrent
+                            ? 'bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF]/60 animate-turn-spotlight'
+                            : isDone
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                              : 'bg-[#0A0E17] text-slate-500 border-slate-800'
+                        }`}
+                      >
+                        {label} {doneCount}/{phaseSteps.length}
+                      </span>
+                    );
+                  })}
                 </div>
 
                 {/* Live Enemy Predicted Comp + 1-Click 5-Comp Decider Bar */}
@@ -2534,6 +2577,53 @@ export function App() {
           </>
         )}
       </main>
+
+      {/* Mobile / Tablet Thumb-Friendly Sticky Action Bar (On-Site Draft Ergonomics) */}
+      {(appMode === 'arena' || appMode === 'soloq') && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0A0E17]/95 backdrop-blur-md border-t border-slate-800 px-3 py-2 flex items-center justify-between gap-2 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]">
+          <div className="min-w-0 flex-1">
+            {appMode === 'arena' && activeTarget ? (
+              <div
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[10.5px] font-bold border truncate max-w-full ${
+                  activeTarget.side === mySide
+                    ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50'
+                    : 'bg-[#FF2A5F]/15 text-rose-200 border-[#FF2A5F]/50'
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-current animate-pulse shrink-0" />
+                <span className="truncate">
+                  {activeTarget.side === mySide ? 'YOUR TURN' : 'ENEMY TURN'}:{' '}
+                  {activeTarget.type.toUpperCase()} {activeTarget.index + 1}
+                </span>
+              </div>
+            ) : (
+              <span className="text-[11px] font-bold text-slate-300">
+                {appMode === 'soloq' ? `Solo-Q · ${myLane} (P${myPickOrder})` : '5v5 Draft Ready'}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleUndoDraft}
+              disabled={draftHistory.length === 0}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#121826] text-slate-200 border border-slate-700 disabled:opacity-40 cursor-pointer"
+            >
+              ↩ Undo
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBuildsInitialFilter(appMode === 'soloq' ? 'user' : 'all');
+                setAppMode('builds');
+              }}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#F5B700] text-[#0A0E17] cursor-pointer"
+            >
+              Builds →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Footer Telemetry Strip + Creator & AI Engineering Credits */}
       <footer className="border-t border-slate-800/80 bg-[#0A0E17]/95 py-4 px-4 mt-4">

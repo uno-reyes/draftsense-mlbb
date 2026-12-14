@@ -869,21 +869,16 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
         className="hidden"
       />
 
-      {/* Top Control Header: Map Type Selector + Surface Mode + Turret Stance + Share / Export */}
-      <section className="hud-panel rounded-xl p-4 border border-[#F5B700]/30 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-[#F5B700]/18 text-[#F5B700] border border-[#F5B700]/45 text-[10px] font-mono-num font-bold uppercase tracking-wider">
-                LIVE TACTICAL SIMULATOR
-              </span>
-              <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide text-white">
-                Multi-Hero What-If AI, Hero Speed Physics &amp; Land of Dawn Map
-              </h2>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Move any of the 10 heroes to trigger highest-probability autonomous reactions powered by hero skill ranges, combos, passive movement speed, vision, and all 16 Sanctum Island creeps.
-            </p>
+      {/* Compact Top Control Header (Slimmed so map appears immediately above the fold) */}
+      <section className="hud-panel rounded-xl px-3.5 py-2.5 border border-[#F5B700]/30 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-1.5 py-0.5 rounded bg-[#F5B700]/18 text-[#F5B700] border border-[#F5B700]/45 text-[9.5px] font-mono-num font-bold uppercase tracking-wider">
+              STRATEGY MAP
+            </span>
+            <h2 className="font-display text-base sm:text-lg font-bold uppercase tracking-wide text-white">
+              Land of Dawn Tactical Simulator
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

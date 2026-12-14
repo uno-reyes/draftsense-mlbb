@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRightLeft,
+  Check,
   CheckCircle2,
   Compass,
+  Copy,
   Crosshair,
   Flame,
   Layers,
   Loader2,
-  Shield,
   Sparkles,
   Swords,
   Target,
@@ -41,6 +42,11 @@ import {
   LaneIcon,
   TierBadge,
 } from './HeroAvatar';
+import {
+  EmblemCrestBadge,
+  ItemCategoryIcon,
+  SpellIconBadge,
+} from './LoadoutIcons';
 
 interface BuildsAndLaningHubProps {
   heroes: Hero[];
@@ -131,7 +137,22 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
   const [scenarioFocus, setScenarioFocus] = useState<AiBuildScenarioFocus>('balanced');
   const [archetypeOverrides, setArchetypeOverrides] = useState<Record<string, BuildArchetypeOverride>>({});
   const [expandedDetailsKeys, setExpandedDetailsKeys] = useState<Record<string, boolean>>({});
+  const [copiedLoadoutKey, setCopiedLoadoutKey] = useState<string | null>(null);
   const [viabilityHeroKey, setViabilityHeroKey] = useState<string | null>(null);
+
+  const handleCopyLoadout = (plan: HeroBuildPlan, key: string) => {
+    const itemsLine = plan.items.map((it) => `${it.name}${it.estMinuteLabel ? ` (${it.estMinuteLabel})` : ''}`).join(' → ');
+    const text = `${plan.hero.name} (${plan.lane}) | Spell: ${plan.battleSpell}${plan.roamBlessing ? ` [${plan.roamBlessing.name}]` : ''} | ${plan.emblem} | Build: ${itemsLine}`;
+    try {
+      navigator.clipboard?.writeText(text);
+    } catch {
+      // ignore clipboard restriction
+    }
+    setCopiedLoadoutKey(key);
+    window.setTimeout(() => {
+      setCopiedLoadoutKey((cur) => (cur === key ? null : cur));
+    }, 1800);
+  };
 
   // Optional Per-Hero AI Precision Build, Emblem & Battle Spell state
   const [aiAdviceByKey, setAiAdviceByKey] = useState<
@@ -325,24 +346,16 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Unified Header + Logical 3-Tab Sub-Navigation (Connected tools strictly grouped together!) */}
-      <section className="hud-panel rounded-xl p-4 border border-violet-500/35 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-violet-500/18 text-violet-200 border border-violet-400/45 text-[10px] font-mono-num font-bold uppercase tracking-wider">
-                LOADING SCREEN PREP STUDIO
-              </span>
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono-num font-bold">
-                PATCH 2.2.23 · CHASTISE PAULDRON · REWORKED DOMINANCE · WAR CRY / TEMPORAL REIGN
-              </span>
-              <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wide text-white">
-                Builds, Emblems, Spells &amp; Lane Matchups
-              </h2>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Reactive 6-item builds, 3-tier emblems &amp; battle spells factoring in all 5 teammates, enemy skills, Suppress vs Purify rules, and optional live Gemini AI precision.
-            </p>
+      {/* Compact Unified Header + 3-Tab Sub-Navigation (Slimmed so builds appear above the fold!) */}
+      <section className="hud-panel rounded-xl px-3.5 py-2.5 border border-violet-500/35 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-base sm:text-lg font-bold uppercase tracking-wide text-white">
+              Builds, Emblems &amp; Lanes
+            </h2>
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 text-[9.5px] font-mono-num font-bold">
+              PATCH 2.2.23 · 133 HEROES
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -708,10 +721,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                         </button>
 
                         <div className="flex flex-wrap items-center justify-end gap-1">
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold">
-                            <Shield className="w-3 h-3 shrink-0" />
-                            <span>{plan.battleSpell}</span>
-                          </div>
+                          <SpellIconBadge spell={plan.battleSpell} title={plan.battleSpellReason} />
                           {plan.roamBlessing && (
                             <span
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 text-[10px] font-bold"
@@ -720,14 +730,28 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                               Roam: {plan.roamBlessing.name}
                             </span>
                           )}
-                          {plan.retributionBlessing && (
-                            <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/45 text-sky-200 text-[10px] font-bold"
-                              title={plan.retributionBlessing.reason}
-                            >
-                              {plan.retributionBlessing.name}
-                            </span>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyLoadout(plan, overrideKey)}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                              copiedLoadoutKey === overrideKey
+                                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
+                                : 'bg-[#0A101E] text-slate-300 border-slate-700 hover:border-[#00E5FF]/55 hover:text-white'
+                            }`}
+                            title="Copy locked 1-line build, emblem & battle spell for Discord or squad chat"
+                          >
+                            {copiedLoadoutKey === overrideKey ? (
+                              <>
+                                <Check className="w-3 h-3" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                Copy
+                              </>
+                            )}
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -805,9 +829,7 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                       {plan.emblemSet && (
                         <>
                           <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-slate-800/80">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-violet-300">
-                              {plan.emblemSet.emblemName}
-                            </span>
+                            <EmblemCrestBadge emblemName={plan.emblemSet.emblemName} />
                             <div className="flex flex-wrap items-center gap-1 text-[9.5px]">
                               <span className="px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-200 border border-slate-700">
                                 T1: {plan.emblemSet.tier1Talent.split(' (')[0]}
@@ -1015,33 +1037,42 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
                         {plan.items.map((item, idx) => (
                           <div
                             key={`${plan.hero.id}-${item.name}`}
-                            className={`rounded-lg p-2 border flex flex-col justify-between ${
+                            className={`rounded-lg p-2 border flex flex-col justify-between transition-colors ${
                               item.slotType === 'counter'
                                 ? 'bg-[#F5B700]/[0.07] border-[#F5B700]/45'
-                                : 'bg-[#121826] border-slate-800'
+                                : 'bg-[#121826] border-slate-800 hover:border-slate-700'
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-1">
-                              <span className="text-[11.5px] font-bold text-white leading-tight">
-                                {idx + 1}. {item.name}
-                              </span>
-                              <div className="flex items-center gap-1 shrink-0">
-                                {item.estMinuteLabel && (
-                                  <span
-                                    className="font-mono-num text-[8.5px] font-bold px-1 py-0.5 rounded bg-cyan-500/12 text-cyan-300 border border-cyan-500/30"
-                                    title={item.costGold ? `Item cost: ${item.costGold}g` : undefined}
-                                  >
-                                    {item.estMinuteLabel}
+                            <div className="flex items-start gap-1.5">
+                              <ItemCategoryIcon
+                                name={item.name}
+                                category={item.category}
+                                slotType={item.slotType}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-1">
+                                  <span className="text-[11px] font-bold text-white leading-tight">
+                                    {idx + 1}. {item.name}
                                   </span>
-                                )}
-                                <span
-                                  className={`text-[8.5px] font-bold uppercase px-1 py-0.5 rounded border ${SLOT_BADGE[item.slotType].className}`}
-                                >
-                                  {SLOT_BADGE[item.slotType].label}
-                                </span>
+                                </div>
+                                <div className="flex items-center gap-1 mt-0.5">
+                                  {item.estMinuteLabel && (
+                                    <span
+                                      className="font-mono-num text-[8.5px] font-bold px-1 py-0.2 rounded bg-cyan-500/12 text-cyan-300 border border-cyan-500/30"
+                                      title={item.costGold ? `Item cost: ${item.costGold}g` : undefined}
+                                    >
+                                      {item.estMinuteLabel}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`text-[8px] font-bold uppercase px-1 py-0.2 rounded border ${SLOT_BADGE[item.slotType].className}`}
+                                  >
+                                    {SLOT_BADGE[item.slotType].label}
+                                  </span>
+                                </div>
                               </div>
                             </div>
-                            <p className="text-[9.5px] text-slate-400 mt-1 leading-snug">
+                            <p className="text-[9.5px] text-slate-400 mt-1.5 leading-snug">
                               {item.reason}
                             </p>
                           </div>

@@ -62,6 +62,34 @@
   box-shadow: 0 0 0 1px rgba(245, 183, 0, 0.48), 0 0 18px rgba(245, 183, 0, 0.14);
 }
 
+@keyframes fadeInSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes turnSpotlight {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.55), 0 0 18px rgba(0, 229, 255, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.85), 0 0 28px rgba(0, 229, 255, 0.42);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInSlideUp 0.22s ease-out both;
+}
+
+.animate-turn-spotlight {
+  animation: turnSpotlight 1.9s ease-in-out infinite;
+}
+
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
