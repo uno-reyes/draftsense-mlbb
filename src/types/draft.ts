@@ -1565,6 +1565,7 @@ export interface AiLiveDraftPrediction {
 export interface SeriesGameAdaptation {
   gameNumber: number;
   winner: TeamSide;
+  mapVariant?: MapVariantId;
   matchDuration: string;
   scoreline: string;
   enemyCarryThreat: string;

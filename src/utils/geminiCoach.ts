@@ -38,6 +38,7 @@ import { getHeroLaneCompatibility } from './laneCompatibility';
 import { estimateHeroMovementProfile } from './movementSpeed';
 import { buildHeroPlan } from './buildEngine';
 import { inferEnemyBanTells } from './predictionEngine';
+import { SEASON42_MAP_OPTIONS } from './mapDraftEngine';
 
 const STORAGE_KEY_API = 'draftsense_gemini_api_key';
 const STORAGE_KEY_MODEL = 'draftsense_gemini_model';
@@ -2394,6 +2395,7 @@ export async function analyzePostGameScreenshots(params: {
   heroes: Hero[];
   images: InlineImagePayload[];
   notes?: string;
+  mapVariant?: MapVariantId;
   globalBanEnabled?: boolean;
   globalBannedHeroIds?: Set<string>;
 }): Promise<{ data: SeriesGameAdaptation; notice?: string }> {
@@ -2405,9 +2407,12 @@ export async function analyzePostGameScreenshots(params: {
     heroes,
     images,
     notes,
+    mapVariant = 'healing_turtle',
     globalBanEnabled = false,
     globalBannedHeroIds,
   } = params;
+  const mapOpt =
+    SEASON42_MAP_OPTIONS.find((m) => m.id === mapVariant) ?? SEASON42_MAP_OPTIONS[0];
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
 
   // When Global Ban (Fearless) is ON, all heroes from earlier games + this game are LOCKED OUT in Game N+1!
@@ -2442,6 +2447,7 @@ export async function analyzePostGameScreenshots(params: {
   const fallback: SeriesGameAdaptation = {
     gameNumber,
     winner: userSide,
+    mapVariant,
     matchDuration: 'N/A',
     scoreline: 'Logged',
     enemyCarryThreat: defaultEnemyHero
@@ -2488,6 +2494,7 @@ Inspect EVERY detail visible in the attached Equipment/KDA and/or Data/Damage% s
 
 CONTEXT:
 - YOUR TEAM SIDE IN GAME ${gameNumber}: ${userSide.toUpperCase()}
+- SEASON 42 ANNUAL MAP PLAYED IN GAME ${gameNumber}: ${mapOpt.name} (${mapOpt.quickMechanic}) — factor this map's realistic secondary impact into why the game snowballed (e.g., Golden Turret plate gold, Healing Turtle assists, Revealing Wisps vision denial, or Flying Cloud high-ground defense) and avoid over-banning a hero solely because of this map if Game ${gameNumber + 1} rolls a different map.
 - BLUE ROSTER: ${blueNames || 'Read directly from screenshot'}
 - RED ROSTER: ${redNames || 'Read directly from screenshot'}
 - GLOBAL BAN (FEARLESS DRAFT) MODE: ${
@@ -2555,6 +2562,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
       data: {
         gameNumber,
         winner,
+        mapVariant,
         matchDuration: String(parsed.matchDuration || 'N/A'),
         scoreline: String(parsed.scoreline || 'Analyzed'),
         enemyCarryThreat: String(parsed.enemyCarryThreat || fallback.enemyCarryThreat),

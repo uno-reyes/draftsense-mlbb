@@ -13,10 +13,12 @@ import {
 import type {
   DraftSlot,
   Hero,
+  MapVariantId,
   SeriesGameAdaptation,
   TeamSide,
 } from '../types/draft';
 import { analyzePostGameScreenshots } from '../utils/geminiCoach';
+import { SEASON42_MAP_OPTIONS } from '../utils/mapDraftEngine';
 
 interface CompressedImage {
   label: string;
@@ -33,6 +35,7 @@ interface PostGameScoutModalProps {
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
   heroes: Hero[];
+  activeMapVariant?: MapVariantId;
   globalBanEnabled?: boolean;
   globalBannedHeroIds?: Set<string>;
   onSaveGameWithAdaptation: (winner: TeamSide, adaptation: SeriesGameAdaptation) => void;
@@ -84,6 +87,7 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
   blueSlots,
   redSlots,
   heroes,
+  activeMapVariant = 'healing_turtle',
   globalBanEnabled = false,
   globalBannedHeroIds,
   onSaveGameWithAdaptation,
@@ -96,6 +100,7 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
   const [result, setResult] = useState<SeriesGameAdaptation | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedWinner, setSelectedWinner] = useState<TeamSide>(userSide);
+  const [selectedMap, setSelectedMap] = useState<MapVariantId>(activeMapVariant);
 
   useEffect(() => {
     if (!open) return;
@@ -106,7 +111,8 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
     setResult(null);
     setNotice(null);
     setSelectedWinner(userSide);
-  }, [open, gameNumber, userSide]);
+    setSelectedMap(activeMapVariant);
+  }, [open, gameNumber, userSide, activeMapVariant]);
 
   const addFiles = async (files: FileList | File[]) => {
     setErrorMsg(null);
@@ -172,6 +178,7 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
         heroes,
         images: images.map((im) => ({ mimeType: im.mimeType, data: im.data })),
         notes,
+        mapVariant: selectedMap,
         globalBanEnabled,
         globalBannedHeroIds,
       });
@@ -233,6 +240,39 @@ export const PostGameScoutModal: React.FC<PostGameScoutModalProps> = ({
         </div>
 
         <div className="p-4 space-y-4">
+          {/* Season 42 Map Played Selector (Pre-synced from Draft Board — since MLBB scoreboards don't display the map name!) */}
+          <div className="rounded-xl bg-[#0D1320] border border-slate-800 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-bold text-slate-300">
+              Game {gameNumber} Map Played:
+              <span className="ml-1.5 text-[10px] font-normal text-slate-500">
+                (auto-synced from draft — adjust if different)
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {SEASON42_MAP_OPTIONS.map((m) => {
+                const active = selectedMap === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setSelectedMap(m.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/55'
+                        : 'bg-[#0A0E17] text-slate-400 border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: m.accent }}
+                    />
+                    <span>{m.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Upload / Drop / Paste Zone */}
           <div
             onDragOver={(e) => e.preventDefault()}

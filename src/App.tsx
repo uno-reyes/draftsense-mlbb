@@ -3053,6 +3053,7 @@ export function App() {
             blueSlots={blueSlots}
             redSlots={redSlots}
             heroes={heroes}
+            activeMapVariant={mapVariant}
             globalBanEnabled={globalBanEnabled}
             globalBannedHeroIds={globalBannedHeroIds}
             onSaveGameWithAdaptation={(winner, adaptation) =>
