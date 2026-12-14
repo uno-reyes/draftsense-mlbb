@@ -1857,6 +1857,38 @@ export function App() {
     }
   };
 
+  // Auto-persist 5v5 & Solo-Q workspaces to localStorage (MUST be declared before any early return!)
+  useEffect(() => {
+    if (!dataset || typeof window === 'undefined') return;
+    workspaceStoreRef.current[draftContext] = {
+      blueBans: [...blueBans],
+      redBans: [...redBans],
+      blueSlots: blueSlots.map((s) => ({ ...s })),
+      redSlots: redSlots.map((s) => ({ ...s })),
+      activeTarget: activeTarget ? { ...activeTarget } : null,
+      soloTarget: soloTarget ? { ...soloTarget } : null,
+      activePresetLabel,
+      history: [],
+    };
+    try {
+      window.localStorage.setItem(
+        WORKSPACE_STORAGE_KEY,
+        JSON.stringify({
+          draftContext,
+          mySide,
+          myPickOrder,
+          myLane,
+          workspaces: {
+            arena: { ...workspaceStoreRef.current.arena, history: [] },
+            soloq: { ...workspaceStoreRef.current.soloq, history: [] },
+          },
+        })
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [dataset, draftContext, blueSlots, redSlots, blueBans, redBans, activeTarget, soloTarget, activePresetLabel, mySide, myPickOrder, myLane]);
+
   if (loadError) {
     return (
       <div className="min-h-screen esports-grid-bg flex items-center justify-center p-6">
@@ -1977,37 +2009,6 @@ export function App() {
       window.setTimeout(() => setHeaderShareCopied(false), 2200);
     }
   };
-
-  useEffect(() => {
-    if (!dataset || typeof window === 'undefined') return;
-    workspaceStoreRef.current[draftContext] = {
-      blueBans: [...blueBans],
-      redBans: [...redBans],
-      blueSlots: blueSlots.map((s) => ({ ...s })),
-      redSlots: redSlots.map((s) => ({ ...s })),
-      activeTarget: activeTarget ? { ...activeTarget } : null,
-      soloTarget: soloTarget ? { ...soloTarget } : null,
-      activePresetLabel,
-      history: [],
-    };
-    try {
-      window.localStorage.setItem(
-        WORKSPACE_STORAGE_KEY,
-        JSON.stringify({
-          draftContext,
-          mySide,
-          myPickOrder,
-          myLane,
-          workspaces: {
-            arena: { ...workspaceStoreRef.current.arena, history: [] },
-            soloq: { ...workspaceStoreRef.current.soloq, history: [] },
-          },
-        })
-      );
-    } catch {
-      // Ignore quota errors
-    }
-  }, [dataset, draftContext, blueSlots, redSlots, blueBans, redBans, activeTarget, soloTarget, activePresetLabel, mySide, myPickOrder, myLane]);
 
   const hasAnyPicks = analysis.blueHeroCount + analysis.redHeroCount > 0;
 
