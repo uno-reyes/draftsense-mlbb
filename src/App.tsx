@@ -202,6 +202,7 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [appMode, setAppMode] = useState<AppMode>('arena');
+  const [draftContext, setDraftContext] = useState<'arena' | 'soloq'>('arena');
   const [bracket, setBracket] = useState<RankBracket>('mythical_glory');
   const [banMode, setBanMode] = useState<BanMode>(10);
   const [sequenceMode, setSequenceMode] = useState<DraftSequenceMode>('custom');
@@ -295,16 +296,87 @@ export function App() {
   const [headerShareCopied, setHeaderShareCopied] = useState(false);
 
   // 1-Click Undo Stack for fast on-site / live lobby drafting (Ctrl+Z supported — restores exact turn!)
-  const [draftHistory, setDraftHistory] = useState<
-    {
-      blueSlots: DraftSlot[];
-      redSlots: DraftSlot[];
-      blueBans: (string | null)[];
-      redBans: (string | null)[];
-      activeTarget: ActiveTarget;
-      soloTarget: ActiveTarget;
-    }[]
-  >([]);
+  type DraftHistoryEntry = {
+    blueSlots: DraftSlot[];
+    redSlots: DraftSlot[];
+    blueBans: (string | null)[];
+    redBans: (string | null)[];
+    activeTarget: ActiveTarget;
+    soloTarget: ActiveTarget;
+  };
+  const [draftHistory, setDraftHistory] = useState<DraftHistoryEntry[]>([]);
+
+  // Completely independent workspaces for 5v5 Draft Arena vs Solo-Q Copilot
+  // so 5v5 scrims/tournaments and Solo-Q lobbies NEVER overwrite each other!
+  type DraftWorkspaceSnapshot = {
+    blueBans: (string | null)[];
+    redBans: (string | null)[];
+    blueSlots: DraftSlot[];
+    redSlots: DraftSlot[];
+    activeTarget: ActiveTarget;
+    soloTarget: ActiveTarget;
+    activePresetLabel: string | null;
+    history: DraftHistoryEntry[];
+  };
+  const createEmptyWorkspace = (forContext: 'arena' | 'soloq'): DraftWorkspaceSnapshot => {
+    const bSlots = createInitialSlots();
+    const rSlots = createInitialSlots();
+    return {
+      blueBans: createInitialBans(),
+      redBans: createInitialBans(),
+      blueSlots: bSlots,
+      redSlots: rSlots,
+      activeTarget: { type: 'ban', side: 'blue', index: 0 },
+      soloTarget:
+        forContext === 'soloq'
+          ? findNextSoloTarget('blue', 3, bSlots, rSlots)
+          : { type: 'pick', side: 'blue', index: 0 },
+      activePresetLabel: null,
+      history: [],
+    };
+  };
+  const workspaceStoreRef = useRef<Record<'arena' | 'soloq', DraftWorkspaceSnapshot>>({
+    arena: createEmptyWorkspace('arena'),
+    soloq: createEmptyWorkspace('soloq'),
+  });
+
+  const switchDraftContext = (
+    nextContext: 'arena' | 'soloq'
+  ): { blueSlots: DraftSlot[]; redSlots: DraftSlot[] } => {
+    if (nextContext === draftContext) {
+      return { blueSlots, redSlots };
+    }
+    // 1. Save outgoing workspace snapshot
+    workspaceStoreRef.current[draftContext] = {
+      blueBans: [...blueBans],
+      redBans: [...redBans],
+      blueSlots: blueSlots.map((s) => ({ ...s })),
+      redSlots: redSlots.map((s) => ({ ...s })),
+      activeTarget: activeTarget ? { ...activeTarget } : null,
+      soloTarget: soloTarget ? { ...soloTarget } : null,
+      activePresetLabel,
+      history: draftHistory,
+    };
+    // 2. Restore incoming workspace snapshot
+    const incoming = workspaceStoreRef.current[nextContext];
+    aiRequestIdRef.current += 1;
+    setDraftContext(nextContext);
+    setBlueBans([...incoming.blueBans]);
+    setRedBans([...incoming.redBans]);
+    setBlueSlots(incoming.blueSlots.map((s) => ({ ...s })));
+    setRedSlots(incoming.redSlots.map((s) => ({ ...s })));
+    setActiveTarget(incoming.activeTarget ? { ...incoming.activeTarget } : null);
+    setSoloTarget(incoming.soloTarget ? { ...incoming.soloTarget } : null);
+    setActivePresetLabel(incoming.activePresetLabel);
+    setDraftHistory(incoming.history);
+    setManualLaneOverrideTurnKey(null);
+    setAiDraftPrediction(null);
+    setAiDraftNotice(null);
+    setAiDraftLoading(false);
+    setDeepCoach(null);
+    setDeepCoachNotice(null);
+    return { blueSlots: incoming.blueSlots, redSlots: incoming.redSlots };
+  };
 
   const pushDraftHistory = () => {
     setDraftHistory((prev) => [
@@ -373,6 +445,7 @@ export function App() {
             const decoded = decodePlaybookShareParam(shareParam, loadedMap);
             if (decoded) {
               setAppMode(decoded.appMode);
+              setDraftContext(decoded.appMode === 'soloq' ? 'soloq' : 'arena');
               setBracket(decoded.bracket);
               setBanMode(decoded.banMode);
               setBlueSlots(decoded.blueSlots);
@@ -1251,7 +1324,7 @@ export function App() {
   const handleClearPick = (side: TeamSide, index: number) => {
     pushDraftHistory();
     const isOwnLockedSoloSlot =
-      side === mySide && index === myPickOrder - 1 && myLane !== 'ALL';
+      draftContext === 'soloq' && side === mySide && index === myPickOrder - 1 && myLane !== 'ALL';
     const nextLaneAuto = isOwnLockedSoloSlot ? false : true;
     const targetSlots = side === 'blue' ? blueSlots : redSlots;
     const oppSlots = side === 'blue' ? redSlots : blueSlots;
@@ -1282,7 +1355,7 @@ export function App() {
   };
 
   const handleQuickFill = () => {
-    if (appMode === 'soloq') {
+    if (draftContext === 'soloq') {
       handleSimulateSoloLobby();
       return;
     }
@@ -1542,8 +1615,8 @@ export function App() {
     aiRequestIdRef.current += 1;
     let freshBlue = createInitialSlots();
     let freshRed = createInitialSlots();
-    // Preserve the user's chosen Solo-Q lane lock on their own pick slot after Clear Lobby!
-    if (myLane !== 'ALL') {
+    // Preserve the user's chosen Solo-Q lane lock ONLY when resetting the Solo-Q workspace!
+    if (draftContext === 'soloq' && myLane !== 'ALL') {
       const idx = myPickOrder - 1;
       const alignMyLane = (slots: DraftSlot[]): DraftSlot[] => {
         const curLane = slots[idx]?.lane;
@@ -1828,15 +1901,46 @@ export function App() {
       <Header
         appMode={appMode}
         onAppModeChange={(m) => {
-          setAppMode(m);
+          if (m === 'arena') {
+            switchDraftContext('arena');
+            setAppMode('arena');
+            return;
+          }
           if (m === 'soloq') {
-            const slotsForMySide = mySide === 'blue' ? blueSlots : redSlots;
+            const restored = switchDraftContext('soloq');
+            setAppMode('soloq');
+            let bSlots = restored.blueSlots.map((s) => ({ ...s }));
+            let rSlots = restored.redSlots.map((s) => ({ ...s }));
+            const slotsForMySide = mySide === 'blue' ? bSlots : rSlots;
             const mySlot = slotsForMySide[myPickOrder - 1];
             if (myLane !== 'ALL' && mySlot && !mySlot.heroId && mySlot.lane !== myLane) {
-              handleChangeSlotLane(mySide, myPickOrder - 1, myLane);
+              const curLane = mySlot.lane;
+              const swapIdx = slotsForMySide.findIndex((s, i) => i !== myPickOrder - 1 && s.lane === myLane);
+              const updated = slotsForMySide.map((s, i) => {
+                if (i === myPickOrder - 1) return { ...s, lane: myLane, laneAuto: false };
+                if (i === swapIdx && curLane) return { ...s, lane: curLane };
+                return s;
+              });
+              if (mySide === 'blue') {
+                bSlots = updated;
+                setBlueSlots(bSlots);
+              } else {
+                rSlots = updated;
+                setRedSlots(rSlots);
+              }
             }
-            setSoloTarget(findNextSoloTarget(mySide, myPickOrder, blueSlots, redSlots));
+            setSoloTarget(findNextSoloTarget(mySide, myPickOrder, bSlots, rSlots));
+            return;
           }
+          if (m === 'builds') {
+            if (draftContext === 'soloq') {
+              const ownSlots = mySide === 'blue' ? blueSlots : redSlots;
+              setBuildsInitialFilter(ownSlots[myPickOrder - 1]?.heroId ? 'user' : 'all');
+            } else {
+              setBuildsInitialFilter('all');
+            }
+          }
+          setAppMode(m);
         }}
         bracket={bracket}
         onBracketChange={(b) => {
@@ -1920,6 +2024,16 @@ export function App() {
               heroes={heroes}
               heroMap={heroMap}
               bracket={bracket}
+              draftContext={draftContext}
+              onSwitchDraftContext={(ctx) => {
+                const restored = switchDraftContext(ctx);
+                if (ctx === 'soloq') {
+                  const ownSlots = mySide === 'blue' ? restored.blueSlots : restored.redSlots;
+                  setBuildsInitialFilter(ownSlots[myPickOrder - 1]?.heroId ? 'user' : 'all');
+                } else {
+                  setBuildsInitialFilter('all');
+                }
+              }}
               blueSlots={blueSlots}
               redSlots={redSlots}
               bannedHeroIds={bannedHeroIds}
@@ -1927,7 +2041,7 @@ export function App() {
                 .slice(0, activeBanCountPerSide)
                 .filter((x): x is string => Boolean(x))}
               userSide={mySide}
-              userSlotIndex={myPickOrder - 1}
+              userSlotIndex={draftContext === 'soloq' ? myPickOrder - 1 : null}
               initialBuildFilter={buildsInitialFilter}
               onQuickFill={handleQuickFill}
               onApplyPredictedLanes={handleApplyPredictedLanes}
@@ -1945,10 +2059,12 @@ export function App() {
           >
             <StrategyPlaybookHub
               heroMap={heroMap}
+              draftContext={draftContext}
+              onSwitchDraftContext={(ctx) => switchDraftContext(ctx)}
               blueSlots={blueSlots}
               redSlots={redSlots}
               allySide={mySide}
-              userSlotIndex={myPickOrder - 1}
+              userSlotIndex={draftContext === 'soloq' ? myPickOrder - 1 : null}
               blueWinProb={analysis.blueWinProb}
               powerCurve={powerCurve}
               initialSimState={sharedSimState}

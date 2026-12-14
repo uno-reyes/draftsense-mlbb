@@ -94,6 +94,8 @@ import { HeroAvatar, LANE_COLORS, LaneIcon } from './HeroAvatar';
 
 interface StrategyPlaybookHubProps {
   heroMap: Map<string, Hero>;
+  draftContext?: 'arena' | 'soloq';
+  onSwitchDraftContext?: (ctx: 'arena' | 'soloq') => void;
   blueSlots: DraftSlot[];
   redSlots: DraftSlot[];
   allySide: TeamSide;
@@ -156,6 +158,8 @@ function buildInitialBranches(
 
 export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
   heroMap,
+  draftContext = 'arena',
+  onSwitchDraftContext,
   blueSlots,
   redSlots,
   allySide,
@@ -883,6 +887,36 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onSwitchDraftContext && (
+              <div
+                className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80"
+                role="group"
+                aria-label="Draft Source Workspace"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSwitchDraftContext('arena')}
+                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    draftContext === 'arena'
+                      ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  5v5 Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSwitchDraftContext('soloq')}
+                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    draftContext === 'soloq'
+                      ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  Solo-Q Lobby
+                </button>
+              </div>
+            )}
             {!hasDrafted && (
               <button
                 type="button"
@@ -890,7 +924,7 @@ export const StrategyPlaybookHub: React.FC<StrategyPlaybookHubProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#00E5FF] text-[#0A0E17] hover:brightness-110 cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5 fill-current" />
-                Fill 5v5 Meta Heroes
+                {draftContext === 'soloq' ? 'Simulate Solo-Q Lobby' : 'Fill 5v5 Meta Heroes'}
               </button>
             )}
 
