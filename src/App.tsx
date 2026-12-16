@@ -2169,6 +2169,7 @@ export function App() {
             }
           >
             <PatchMetaLab
+              heroes={heroes}
               onJumpToDraft={() => {
                 switchDraftContext('arena');
                 setAppMode('arena');

@@ -1,30 +1,51 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
+  BarChart3,
   BrainCircuit,
   Compass,
   Flame,
   Loader2,
   MessageSquare,
+  Radar,
   Send,
   Sparkles,
   TrendingDown,
   TrendingUp,
+  Zap,
 } from 'lucide-react';
+import type { Hero, Lane } from '../types/draft';
 import {
+  ARCHETYPE_SHIFT_MATRIX,
+  EMERGING_S43_METAS,
   LAST_THREE_PATCHES,
+  NEXT_PATCH_FORECASTS,
   PATCH_DISCUSSION_PROMPTS,
+  ROLE_POWER_SHIFT_MATRIX,
   THREE_PATCH_MOONTON_DIRECTION,
+  computeS43BreakoutHeroes,
   type PatchReleaseSummary,
 } from '../data/patchHistory';
 import { getSavedGeminiConfig } from '../utils/geminiCoach';
 
 interface PatchMetaLabProps {
+  heroes?: Hero[];
   onJumpToDraft?: () => void;
 }
 
+type LabIntelView = 'breakout' | 'matrix' | 'forecast';
+const LANE_FILTERS: (Lane | 'ALL')[] = ['ALL', 'EXP', 'Jungle', 'Mid', 'Gold', 'Roam'];
+
 function buildLocalPatchAnswer(question: string): string {
   const q = question.toLowerCase();
+  if (q.includes('next') || q.includes('2.2.34') || q.includes('forecast') || q.includes('hotfix') || q.includes('roam')) {
+    return [
+      '• Patch 2.2.34 Hotfix Watch (86%): Expect a Day-14 trim on Dori (#134) S2 CD or +30% MS kite duration once Mythical Glory+ players master outer-ring spacing.',
+      '• Stacking Jungle Blessing Cap (78%): 5m Jungle Protection + permanent Stacking Adaptive ATK is pushing Joy, Lancelot, and Freya into S+ snowball territory — expect stack-per-assist tuning.',
+      '• Roam Economy Compensation (73%): Gold (2.2.23), EXP (S43), and Jungle (S43) all got buffed while Lv1 invade was nerfed — Roam passive gold/EXP ticks are next in line for a buff.',
+      '• Meta Calibration: If Masha or Atlas dip below 47.5% WR in MPL, Moonton typically gives a small base-stat cushion one patch later.',
+    ].join('\n');
+  }
   if (q.includes('dori')) {
     return [
       '• Dori (#134) Drafting Identity: No Lv4 ultimate — she spikes right at Lv2–3 with spammable S2 (Banner Twirl) ring poke + Merry Mark detonations + 30% MS kiting.',
@@ -40,11 +61,12 @@ function buildLocalPatchAnswer(question: string): string {
       '• Biggest Jungler Winners: Lancelot, Joy (S2 7s CD buff), Freya (S2 70% creep buff), Ling, and Suyou.',
     ].join('\n');
   }
-  if (q.includes('exp') || q.includes('sleeper') || q.includes('winner')) {
+  if (q.includes('exp') || q.includes('sleeper') || q.includes('winner') || q.includes('excel') || q.includes('meta')) {
     return [
-      '• EXP Lane Renaissance: Higher EXP yield + stronger skill-level scaling means Fighters actually match Jungler levels at 4:00–8:00 Turtle/Lord fights.',
-      '• Top S43 Sleeper Winners: Ruby (fluidity + EXP scaling), Freya (70% creep clear flex EXP/Jungle), Mathilda (huge S1 365–665 dmg buff), Franco (2% passive regen + 95 mana Hook), and Popol & Kupa (S2 slow cleanse + S1 damage spike).',
-      '• Watch Out for Nerfs: Masha (mobility/stat nerf), Gloo, and Atlas lose raw priority.',
+      '• #1 Emerging S43 Meta: Protected Carry-Jungle Tempo (Joy / Lancelot / Freya + Mathilda + Ruby/Lukas) — 5m Jungle Protection + Stacking Blessings dominate 4:00–12:00 Turtle/Lord fights.',
+      '• #2 Emerging S43 Meta: Dori Outer-Ring Zone Control + EXP Co-Carry Bruisers (Ruby, Freya, Yu Zhong, Lukas) who now match Jungler levels via S43 EXP yield & skill-scaling buffs.',
+      '• Top Breakout Heroes: Direct S43 buffs (Dori, Joy, Freya, Lancelot, Ruby, Mathilda, Popol & Kupa, Franco) + Indirect Battlefield winners (Ling, Suyou, Lukas, Yu Zhong, Zhuxin, Karrie).',
+      '• Watch Out for Nerfs: Masha, Gloo, Atlas, and Lv1 invade roamers lose early priority.',
     ].join('\n');
   }
   return [
@@ -56,20 +78,31 @@ function buildLocalPatchAnswer(question: string): string {
   ].join('\n');
 }
 
-export const PatchMetaLab: React.FC<PatchMetaLabProps> = ({ onJumpToDraft }) => {
+export const PatchMetaLab: React.FC<PatchMetaLabProps> = ({ heroes = [], onJumpToDraft }) => {
+  const [intelView, setIntelView] = useState<LabIntelView>('breakout');
+  const [laneFilter, setLaneFilter] = useState<Lane | 'ALL'>('ALL');
   const [selectedPatchId, setSelectedPatchId] = useState<PatchReleaseSummary['id']>('s43');
   const [question, setQuestion] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [discussionHistory, setDiscussionHistory] = useState<
     { q: string; a: string; source: 'gemini' | 'builtin'; model?: string }[]
   >([]);
+  const discussionRef = useRef<HTMLElement | null>(null);
 
   const activePatch =
     LAST_THREE_PATCHES.find((p) => p.id === selectedPatchId) ?? LAST_THREE_PATCHES[0];
 
-  const askPatchAnalyst = async (rawPrompt: string) => {
+  const breakoutHeroes = useMemo(
+    () => computeS43BreakoutHeroes(heroes, laneFilter, 9),
+    [heroes, laneFilter]
+  );
+
+  const askPatchAnalyst = async (rawPrompt: string, scrollToChat = false) => {
     const cleanQ = rawPrompt.trim();
     if (!cleanQ || aiLoading) return;
+    if (scrollToChat) {
+      discussionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
     setQuestion('');
     setAiLoading(true);
     try {
@@ -78,10 +111,18 @@ export const PatchMetaLab: React.FC<PatchMetaLabProps> = ({ onJumpToDraft }) => 
         (p) =>
           `${p.version} (${p.date}): ${p.headline} Winners: ${p.winners.join(', ')}. Losers: ${p.losers.join(', ')}.`
       ).join('\n');
+      const roleShiftSummary = ROLE_POWER_SHIFT_MATRIX.map(
+        (r) => `${r.lane}: S42=${r.s42Score} -> 2.2.23=${r.p2223Score} -> S43=${r.s43Score} (${r.headline})`
+      ).join(' | ');
+      const forecastSummary = NEXT_PATCH_FORECASTS.map(
+        (f) => `${f.title} (${f.likelihoodPct}% likely)`
+      ).join('; ');
 
       const fullPrompt = `You are a top MPL esports head coach & MLBB patch analyst. Answer the user's question concisely in 4-5 sharp bullet points (plain text bullets, NO markdown tables, NO JSON).
 3-PATCH CONTEXT:
 ${contextSummary}
+ROLE POWER SHIFTS (S42 -> 2.2.23 -> S43): ${roleShiftSummary}
+NEXT-PATCH FORECASTS (2.2.34): ${forecastSummary}
 
 USER QUESTION: ${cleanQ}`;
 
@@ -101,7 +142,6 @@ USER QUESTION: ${cleanQ}`;
       } | null;
 
       if (res.ok && data?.ok && data.text) {
-        // Unwrap accidental JSON if model returned JSON due to jsonMode
         let answerText = data.text.trim();
         if (answerText.startsWith('{') || answerText.startsWith('[')) {
           try {
@@ -152,10 +192,10 @@ USER QUESTION: ${cleanQ}`;
               </span>
             </div>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-wide">
-              Patch Meta Lab &amp; 3-Patch Moonton Direction
+              Patch Meta Lab — Breakout Predictor &amp; 3-Patch Trajectory
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Track today&apos;s Season 43 battlefield rework, Hero #134 <strong>Dori</strong>, every buff/nerf, and how the last 3 major patches (<strong>S42 → 2.2.23 → S43</strong>) are reshaping ranked &amp; MPL drafting.
+              Predict which <strong>Season 43 metas &amp; heroes will excel</strong>, track the <strong>3-patch Role Power Shift (S42 → 2.2.23 → S43)</strong>, and see <strong>what Moonton will likely nerf or buff next</strong>.
             </p>
           </div>
 
@@ -174,10 +214,12 @@ USER QUESTION: ${cleanQ}`;
         {/* New Hero #134 Dori Quick Card */}
         <div className="mt-4 rounded-xl bg-[#0B101D]/90 border border-amber-400/35 p-3.5 grid grid-cols-1 lg:grid-cols-3 gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/50 flex items-center justify-center font-display font-extrabold text-amber-300 text-sm">
-                DR
-              </span>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/dori-avatar.svg"
+                alt="Dori"
+                className="w-9 h-9 rounded-lg border border-amber-400/60 shrink-0"
+              />
               <div>
                 <div className="text-sm font-bold text-white">
                   NEW HERO #134: Dori <span className="text-amber-300 text-xs font-semibold">· Shepherd of Smiles</span>
@@ -206,34 +248,443 @@ USER QUESTION: ${cleanQ}`;
         </div>
       </section>
 
-      {/* What MLBB Wants to Bring: 3-Patch Trajectory Synthesis */}
-      <section className="hud-panel rounded-xl p-4 space-y-3 border border-violet-500/30">
-        <div className="flex items-center gap-2">
-          <Compass className="w-4 h-4 text-violet-300" />
-          <h3 className="font-display text-base font-bold uppercase tracking-wider text-white">
-            Last 3 Patches Trajectory — What MLBB Is Pushing the Meta Toward
-          </h3>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {THREE_PATCH_MOONTON_DIRECTION.map((pillar) => (
-            <div
-              key={pillar.title}
-              className="rounded-xl bg-[#0D1320] border border-slate-800 p-3.5 space-y-1.5"
+      {/* Interactive Meta Intelligence Hub (3 Clean Sub-Tabs) */}
+      <section className="hud-panel rounded-xl p-4 space-y-4 border border-violet-500/30">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <Radar className="w-4 h-4 text-[#00E5FF]" />
+            <h3 className="font-display text-base font-bold uppercase tracking-wider text-white">
+              Season 43 Meta Intelligence &amp; Forecasting
+            </h3>
+          </div>
+          <div className="inline-flex flex-wrap rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5">
+            <button
+              type="button"
+              onClick={() => setIntelView('breakout')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                intelView === 'breakout'
+                  ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
             >
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: pillar.accent }}
-                />
-                <h4 className="text-xs sm:text-sm font-bold text-white">{pillar.title}</h4>
+              <Zap className="w-3.5 h-3.5" />
+              <span>S43 Breakout Meta &amp; Heroes</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIntelView('matrix')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                intelView === 'matrix'
+                  ? 'bg-violet-500/25 text-violet-200 border border-violet-400/55'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>3-Patch Role &amp; Archetype Matrix</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIntelView('forecast')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                intelView === 'forecast'
+                  ? 'bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/55'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>What Moonton Does Next (2.2.34)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* SUB-TAB 1: Emerging S43 Meta Comps + Live Data-Driven Breakout Heroes */}
+        {intelView === 'breakout' && (
+          <div className="space-y-4">
+            {/* Emerging S43 Meta Comps */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Predicted Meta Comps Popping Up in Season 43
+                </div>
+                <span className="text-[10.5px] text-slate-400">
+                  Modeled on 5m Jungle Shield · Stacking Blessings · EXP Scaling · Dori #134
+                </span>
               </div>
-              <p className="text-[11.5px] text-slate-300 leading-relaxed">{pillar.trend}</p>
-              <div className="text-[11px] text-cyan-200/95 bg-[#00E5FF]/8 border border-[#00E5FF]/25 rounded-lg px-2.5 py-1.5">
-                <strong>Draft Takeaway:</strong> {pillar.draftTakeaway}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {EMERGING_S43_METAS.map((meta) => (
+                  <div
+                    key={meta.id}
+                    className="rounded-xl bg-[#0D1320] border border-slate-800 p-3.5 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: meta.accent }}
+                        />
+                        <h4 className="text-xs sm:text-sm font-bold text-white">{meta.name}</h4>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[9.5px] font-extrabold uppercase ${
+                          meta.tierPrediction === 'S+ Breakout'
+                            ? 'bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/45'
+                            : meta.tierPrediction === 'S-Tier Core'
+                              ? 'bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40'
+                              : 'bg-violet-500/20 text-violet-200 border border-violet-400/40'
+                        }`}
+                      >
+                        {meta.tierPrediction}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                      <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-mono-num">
+                        Peak: {meta.peakWindow}
+                      </span>
+                      {meta.coreShell.map((heroLabel) => (
+                        <span
+                          key={heroLabel}
+                          className="px-1.5 py-0.5 rounded bg-slate-800/90 text-cyan-200 font-semibold"
+                        >
+                          {heroLabel}
+                        </span>
+                      ))}
+                    </div>
+
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      <strong className="text-white">Why it rises:</strong> {meta.whyItPopsUp}
+                    </p>
+                    <div className="text-[11px] text-rose-200/90 bg-[#FF2A5F]/8 border border-[#FF2A5F]/25 rounded-lg px-2.5 py-1.5">
+                      <strong>Counterplay:</strong> {meta.howToCounter}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          ))}
-        </div>
+
+            {/* Live Data-Driven Heroes Predicted to Excel in S43 */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                    Heroes Predicted to Excel in Season 43 (Direct Buffs + Indirect Battlefield Winners)
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Computed from live MG+ &amp; MPL stats combined with S43 Jungle/EXP/Comeback battlefield weights.
+                  </p>
+                </div>
+                <div className="inline-flex flex-wrap rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5">
+                  {LANE_FILTERS.map((lf) => (
+                    <button
+                      key={lf}
+                      type="button"
+                      onClick={() => setLaneFilter(lf)}
+                      className={`px-2 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
+                        laneFilter === lf
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
+                          : 'text-slate-400 hover:text-white border border-transparent'
+                      }`}
+                    >
+                      {lf === 'ALL' ? 'All Lanes' : lf}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                {breakoutHeroes.map((item) => (
+                  <div
+                    key={`${item.hero.id}-${item.primaryLane}`}
+                    className="rounded-xl bg-[#0B101D] border border-slate-800 hover:border-[#00E5FF]/45 transition-colors p-3 flex flex-col justify-between gap-2"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {item.hero.avatarUrl ? (
+                            <img
+                              src={item.hero.avatarUrl}
+                              alt={item.hero.name}
+                              className="w-9 h-9 rounded-lg object-cover border border-slate-700 shrink-0"
+                            />
+                          ) : (
+                            <span className="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-bold text-white shrink-0">
+                              {item.hero.initials}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-white truncate">{item.hero.name}</span>
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono-num font-extrabold bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/40">
+                                {item.projectedTier}
+                              </span>
+                            </div>
+                            <div className="text-[10.5px] text-slate-400 font-mono-num">
+                              {item.primaryLane} · MG+ {item.hero.stats.mythical_glory.winRate.toFixed(1)}% WR
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div className="text-sm font-mono-num font-extrabold text-[#00E5FF]">
+                            {item.breakoutScore}
+                          </div>
+                          <div className="text-[9px] uppercase tracking-wider text-slate-400">S43 Index</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase ${
+                            item.category === 'new'
+                              ? 'bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/45'
+                              : item.category === 'direct_buff'
+                                ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-400/40'
+                                : 'bg-sky-500/18 text-sky-300 border border-sky-400/40'
+                          }`}
+                        >
+                          {item.categoryLabel}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] text-slate-300 leading-snug">{item.whyExcel}</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      onClick={() =>
+                        void askPatchAnalyst(
+                          `Why will ${item.hero.name} (${item.primaryLane}) excel in Season 43, what is their best S43 draft pairing, and how do you counter them?`,
+                          true
+                        )
+                      }
+                      className="w-full py-1.5 rounded-lg text-[10.5px] font-bold bg-[#0D1320] border border-slate-700/80 text-slate-200 hover:border-[#00E5FF]/60 hover:text-[#00E5FF] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Ask AI: Draft &amp; Counter {item.hero.name} in S43
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-TAB 2: 3-Patch Role & Archetype Power Shift Matrix */}
+        {intelView === 'matrix' && (
+          <div className="space-y-4">
+            {/* 5-Lane Power Shift Matrix */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                5-Lane Power Trajectory (Season 42 → Patch 2.2.23 → Season 43)
+              </div>
+              <div className="grid grid-cols-1 gap-2.5">
+                {ROLE_POWER_SHIFT_MATRIX.map((row) => {
+                  const delta = row.s43Score - row.s42Score;
+                  return (
+                    <div
+                      key={row.lane}
+                      className="rounded-xl bg-[#0D1320] border border-slate-800 p-3 grid grid-cols-1 lg:grid-cols-[170px_1fr_240px] gap-3 items-center"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-display font-bold text-white uppercase">{row.lane}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono-num font-extrabold ${
+                              delta > 12
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                                : delta > 0
+                                  ? 'bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/35'
+                                  : 'bg-[#FF2A5F]/18 text-rose-300 border border-[#FF2A5F]/40'
+                            }`}
+                          >
+                            {delta >= 0 ? `+${delta}` : delta}
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-semibold text-slate-300 mt-0.5">{row.headline}</div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-3 gap-2 text-[10.5px] font-mono-num">
+                          <div>
+                            <div className="flex justify-between text-slate-400 mb-0.5">
+                              <span>S42</span>
+                              <span>{row.s42Score}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                              <div className="h-full bg-slate-500 rounded-full" style={{ width: `${row.s42Score}%` }} />
+                            </div>
+                          </div>
+                          <div>
+                            <div className="flex justify-between text-slate-400 mb-0.5">
+                              <span>2.2.23</span>
+                              <span>{row.p2223Score}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                              <div className="h-full bg-violet-400 rounded-full" style={{ width: `${row.p2223Score}%` }} />
+                            </div>
+                          </div>
+                          <div>
+                            <div className="flex justify-between text-[#00E5FF] font-bold mb-0.5">
+                              <span>S43</span>
+                              <span>{row.s43Score}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  delta >= 0 ? 'bg-gradient-to-r from-[#00E5FF] to-emerald-400' : 'bg-[#FF2A5F]'
+                                }`}
+                                style={{ width: `${row.s43Score}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-300 leading-snug">{row.keyDriver}</p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="text-[9.5px] uppercase tracking-wider font-bold text-slate-400">
+                          S43 Lane Leaders
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {row.s43Leaders.map((name) => (
+                            <span
+                              key={name}
+                              className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-900 border border-slate-700 text-slate-200"
+                            >
+                              {name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Archetype Power Shifts */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                Team Comp Archetype Shifts Across Last 3 Patches
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                {ARCHETYPE_SHIFT_MATRIX.map((arch) => (
+                  <div
+                    key={arch.archetype}
+                    className="rounded-xl bg-[#0B101D] border border-slate-800 p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">{arch.archetype}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono-num font-extrabold shrink-0 ${
+                          arch.direction === 'up'
+                            ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-400/40'
+                            : 'bg-[#FF2A5F]/18 text-rose-300 border border-[#FF2A5F]/40'
+                        }`}
+                      >
+                        {arch.deltaLabel}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-snug">{arch.reason}</p>
+                    <div className="text-[10.5px] text-cyan-200/90 font-semibold">
+                      Core Shell: {arch.exampleShell}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 4 Moonton Direction Pillars */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              {THREE_PATCH_MOONTON_DIRECTION.map((pillar) => (
+                <div
+                  key={pillar.title}
+                  className="rounded-xl bg-[#0D1320] border border-slate-800 p-3 space-y-1.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: pillar.accent }} />
+                    <h4 className="text-xs font-bold text-white">{pillar.title}</h4>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">{pillar.trend}</p>
+                  <div className="text-[10.5px] text-cyan-200/95 bg-[#00E5FF]/8 border border-[#00E5FF]/25 rounded-lg px-2.5 py-1.5">
+                    <strong>Draft Takeaway:</strong> {pillar.draftTakeaway}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* SUB-TAB 3: "What Moonton Will Likely Do Next" (Patch 2.2.34 Forecast) */}
+        {intelView === 'forecast' && (
+          <div className="space-y-3">
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Based on Moonton&apos;s 3-patch balancing cadence (<strong>S42 Annual Maps → 2.2.23 Gold Economy → S43 Jungle/EXP Rework</strong>), here are the <strong>5 highest-probability adjustments</strong> coming in the next follow-up patch (<strong>2.2.34+</strong>):
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {NEXT_PATCH_FORECASTS.map((fc) => (
+                <div
+                  key={fc.id}
+                  className="rounded-xl bg-[#0D1320] border border-slate-800 p-3.5 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <span
+                          className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
+                            fc.category === 'Hotfix Nerf Watch'
+                              ? 'bg-[#FF2A5F]/18 text-rose-300 border border-[#FF2A5F]/40'
+                              : fc.category === 'Compensation Buff'
+                                ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-400/40'
+                                : 'bg-[#F5B700]/18 text-[#F5B700] border border-[#F5B700]/40'
+                          }`}
+                        >
+                          {fc.category}
+                        </span>
+                        <h4 className="text-xs sm:text-sm font-bold text-white">{fc.title}</h4>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-mono-num font-extrabold text-[#F5B700]">
+                          {fc.likelihoodPct}%
+                        </div>
+                        <div className="text-[9px] uppercase text-slate-400">Likely</div>
+                      </div>
+                    </div>
+
+                    <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#F5B700] to-[#00E5FF]"
+                        style={{ width: `${fc.likelihoodPct}%` }}
+                      />
+                    </div>
+
+                    <p className="text-[11px] text-slate-300 leading-relaxed">{fc.rationale}</p>
+
+                    <div className="flex flex-wrap gap-1">
+                      {fc.affectedHeroes.map((h) => (
+                        <span
+                          key={h}
+                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-900 border border-slate-700 text-slate-200"
+                        >
+                          {h}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={aiLoading}
+                    onClick={() => void askPatchAnalyst(fc.aiDebatePrompt, true)}
+                    className="w-full py-1.5 rounded-lg text-[11px] font-bold bg-[#00E5FF]/12 border border-[#00E5FF]/35 text-[#00E5FF] hover:bg-[#00E5FF]/20 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Debate This Forecast with AI
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Interactive 3-Patch Explorer + Live AI Patch Discussion Split */}
@@ -355,7 +806,10 @@ USER QUESTION: ${cleanQ}`;
         </section>
 
         {/* Right: Interactive AI Patch & Meta Discussion */}
-        <section className="hud-panel rounded-xl p-4 space-y-3 border border-[#00E5FF]/30">
+        <section
+          ref={discussionRef}
+          className="hud-panel rounded-xl p-4 space-y-3 border border-[#00E5FF]/30"
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-[#00E5FF]" />
@@ -365,12 +819,12 @@ USER QUESTION: ${cleanQ}`;
             </div>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00E5FF]/12 text-[#00E5FF] border border-[#00E5FF]/35">
               <BrainCircuit className="w-3 h-3" />
-              S43 Context Loaded
+              S43 + 3-Patch Context
             </span>
           </div>
 
           <p className="text-[11.5px] text-slate-400">
-            Ask how today&apos;s patch or the last 3 patches shape drafts, lane priority, Dori counters, or MPL tournament comps.
+            Debate emerging S43 metas, sleeper heroes, Dori counters, or next-patch 2.2.34 forecasts with live Gemini AI.
           </p>
 
           {/* 1-Tap Pro Discussion Prompts */}
@@ -401,7 +855,7 @@ USER QUESTION: ${cleanQ}`;
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask about S43 meta, Dori counters, EXP/Jungle shifts..."
+              placeholder="Ask about S43 breakout heroes, Dori counters, or 2.2.34..."
               className="flex-1 px-3 py-2 rounded-lg bg-[#0A0E17] border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"
             />
             <button
@@ -415,10 +869,10 @@ USER QUESTION: ${cleanQ}`;
           </form>
 
           {/* Discussion Feed */}
-          <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
             {discussionHistory.length === 0 ? (
               <div className="rounded-xl bg-[#0B101D] border border-dashed border-slate-800 p-5 text-center text-xs text-slate-400">
-                Tap any discussion topic above or ask your own question to analyze how Season 43 &amp; the last 3 patches reshape the meta.
+                Tap any breakout hero, next-patch forecast, or prompt above to discuss how Season 43 reshapes the meta.
               </div>
             ) : (
               discussionHistory.map((item, idx) => (
