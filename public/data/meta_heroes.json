@@ -8232,8 +8232,8 @@
         "Tank"
       ],
       "lanes": [
-        "Roam",
-        "EXP"
+        "EXP",
+        "Roam"
       ],
       "damageType": "Physical",
       "accentColor": "#10B981",
@@ -8959,9 +8959,9 @@
         "Fighter"
       ],
       "lanes": [
-        "Roam",
         "EXP",
-        "Jungle"
+        "Jungle",
+        "Roam"
       ],
       "damageType": "Physical",
       "accentColor": "#F59E0B",
@@ -12708,7 +12708,6 @@
       ],
       "lanes": [
         "EXP",
-        "Roam",
         "Jungle"
       ],
       "damageType": "Physical",

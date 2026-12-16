@@ -32,9 +32,9 @@ export const TOURNAMENT_FLEX_META: Record<string, Partial<Record<Lane, Tournamen
     Jungle: { pct: 76, note: 'Utility Jungle flex — wall-leap ganks & objective disruption.' },
   },
   gloo: {
-    EXP: { pct: 93, note: 'Dominant MPL EXP lane bully with heavy HP regen & wave proxy.' },
-    Roam: { pct: 88, note: 'MPL Roam flex — splits enemy backline & forces awkward focus.' },
-    Jungle: { pct: 74, note: 'Tank-jungle flex — strong objective sustain & dive attach.' },
+    EXP: { pct: 87, note: 'S43 Nerfed: Still playable EXP lane bully, slightly toned down vs S43 fighters.' },
+    Roam: { pct: 79, note: 'S43 Nerfed: Situational Roam flex — less dominant than pre-S43.' },
+    Jungle: { pct: 68, note: 'Niche tank-jungle flex.' },
   },
   hylos: {
     Roam: { pct: 93, note: 'Top MPL Roam wall — Glorious Pathway team engage & invade.' },
@@ -55,9 +55,9 @@ export const TOURNAMENT_FLEX_META: Record<string, Partial<Record<Lane, Tournamen
     Roam: { pct: 89, note: 'MPL Roam meta — Lv.1 passive speed harass & Raging Sandstorm engage.' },
   },
   hilda: {
-    Roam: { pct: 91, note: 'Pro invade Roam — bush regen terrorizes enemy jungler at Lv.1.' },
-    EXP: { pct: 89, note: 'MPL EXP flex — oppressive early 1v1 & fast Mid-river rotate.' },
-    Jungle: { pct: 72, note: 'Invade-style Jungle flex — strong early duels, weaker late scaling.' },
+    EXP: { pct: 91, note: 'S43 Primary Lane: EXP yield buff favors her oppressive 1v1 & fast Mid-river rotate.' },
+    Roam: { pct: 74, note: 'S43 Shift: 5-minute Jungle Protection heavily weakens Lv1 invade Roam cheese.' },
+    Jungle: { pct: 70, note: 'Invade-style Jungle flex — weaker late scaling vs S43 carry junglers.' },
   },
   badang: {
     EXP: { pct: 91, note: 'MPL EXP staple — Thunder Belt stacks + S2 wall-pin lockdown.' },
@@ -74,9 +74,9 @@ export const TOURNAMENT_FLEX_META: Record<string, Partial<Record<Lane, Tournamen
     Jungle: { pct: 73, note: 'Surprise Assassin Jungle flex — pick-off tempo.' },
   },
   jawhead: {
-    Roam: { pct: 88, note: 'Pro pick-off Roam — Ejector toss secures early kills.' },
-    EXP: { pct: 86, note: 'Strong Lv.1–4 EXP bully with burst shield trades.' },
-    Jungle: { pct: 82, note: 'Fast-clear tempo Jungler with early gank threat.' },
+    EXP: { pct: 89, note: 'S43 Primary Lane: Strong Lv1–4 EXP bully benefiting from S43 EXP yield & skill scaling.' },
+    Jungle: { pct: 85, note: 'Fast-clear tempo Jungler with S43 Stacking Blessing snowball.' },
+    Roam: { pct: 76, note: 'S43 Shift: 5m Jungle Protection cuts Lv1 invade, though mid-game Ejector pick-offs remain playable.' },
   },
   grock: {
     Roam: { pct: 91, note: 'MPL Roam — CC-immune wall clear & Guardian Barrier traps.' },
@@ -96,8 +96,8 @@ export const TOURNAMENT_FLEX_META: Record<string, Partial<Record<Lane, Tournamen
     EXP: { pct: 78, note: 'Situational Double-Frontline EXP flex into physical lanes.' },
   },
   atlas: {
-    Roam: { pct: 90, note: 'High-impact AoE Wombo setter when Diggie is banned.' },
-    EXP: { pct: 76, note: 'Double-tank EXP flex — survives lane to force 5v5 Turtle sets.' },
+    Roam: { pct: 84, note: 'S43 Nerfed: Still a strong AoE Wombo setter when Diggie is banned, but lower priority.' },
+    EXP: { pct: 68, note: 'S43 Nerf Drop-Off: Double-tank EXP flex struggles into buffed S43 EXP fighters.' },
   },
   lolita: {
     Roam: { pct: 93, note: 'Counter-draft queen — reflects Chang-e, Granger, Moskov, Kimmy.' },
@@ -142,9 +142,9 @@ export const TOURNAMENT_FLEX_META: Record<string, Partial<Record<Lane, Tournamen
   },
   // === PRO GOLD / MID / EXP / JUNGLE MULTI-LANE FLEXES ===
   ruby: {
-    EXP: { pct: 93, note: 'MPL EXP staple — infinite spell-vamp sustain & CC peel.' },
+    EXP: { pct: 95, note: 'S43 Buffed: Fluidity buff + EXP Lane yield & skill scaling make Ruby a premier EXP staple.' },
     Gold: { pct: 89, note: 'Signature MPL Gold Lane flex — destroys assassin dive & bullies MM.' },
-    Roam: { pct: 87, note: 'Pro Roam flex — Flicker Ult hook setup & constant peel.' },
+    Roam: { pct: 86, note: 'Pro Roam flex — Flicker Ult hook setup & constant peel.' },
   },
   harith: {
     Gold: { pct: 94, note: 'S-Tier MPL Gold Lane Mage — dashes, shields, & melts turrets.' },
@@ -205,8 +205,8 @@ export const TOURNAMENT_FLEX_META: Record<string, Partial<Record<Lane, Tournamen
     Gold: { pct: 78, note: 'Anti-MM Gold lane burst flex.' },
   },
   joy: {
-    Jungle: { pct: 94, note: 'S-Tier MPL Assassin Jungle — Electriﬁed Beats backline wipe.' },
-    EXP: { pct: 87, note: 'MPL EXP flex — fast wave cut & unstoppable backline flank.' },
+    Jungle: { pct: 96, note: 'S43 Buffed: S2 7s CD + 5m Jungle Protection & Stacking Adaptive ATK make Joy S+ Jungle.' },
+    EXP: { pct: 89, note: 'MPL EXP flex — fast wave cut & unstoppable backline flank.' },
     Mid: { pct: 80, note: 'Pro assassin-mid flex.' },
   },
   julian: {
@@ -234,8 +234,8 @@ export const TOURNAMENT_FLEX_META: Record<string, Partial<Record<Lane, Tournamen
     Roam: { pct: 88, note: 'Pro Roam flex — teamwide second-life save in 5v5 clashes.' },
   },
   mathilda: {
-    Roam: { pct: 95, note: 'S-Tier MPL Roam — Guiding Wind taxi saves & engages.' },
-    Mid: { pct: 81, note: 'Pro Mid flex — burst Soul Bloom + Guiding Wind jungle tempo.' },
+    Roam: { pct: 96, note: 'S43 Buffed: Huge S1 damage buff (365–665) + Guiding Wind taxi makes her top S43 Roam.' },
+    Mid: { pct: 85, note: 'S43 Buffed Mid Flex: Stronger S1 burst Soul Bloom + fast jungle skirmish tempo.' },
   },
   selena: {
     Roam: { pct: 88, note: 'Pick-Off Roam — Abyssal Arrow vision & 3s stun catch.' },
@@ -243,9 +243,26 @@ export const TOURNAMENT_FLEX_META: Record<string, Partial<Record<Lane, Tournamen
     Jungle: { pct: 79, note: 'Early snowball Assassin Jungle flex.' },
   },
   masha: {
-    EXP: { pct: 89, note: 'Split-push & late-game carry-deletion EXP.' },
-    Roam: { pct: 83, note: 'Pro anti-MM Roam flex — triple HP bar backline assassin.' },
-    Jungle: { pct: 80, note: 'Fast Lord-melting Jungle flex.' },
+    EXP: { pct: 86, note: 'S43 Nerfed: Still playable as split-push EXP scaler, but needs gold & levels now.' },
+    Jungle: { pct: 78, note: 'Situational Lord-melting Jungle flex — relies on Stacking Blessings to scale.' },
+    Roam: { pct: 56, note: 'S43 Nerf Drop-Off: Mobility & base stat nerfs gutted low-gold Masha Roam viability.' },
+  },
+  freya: {
+    Jungle: { pct: 94, note: 'S43 Buffed: S2 70% creep scaling + 5m Jungle Protection & Stacking Blessings.' },
+    EXP: { pct: 91, note: 'S43 Buffed: EXP Lane yield & skill-scaling buff turn Freya into a mid-game raid boss.' },
+    Gold: { pct: 81, note: 'Situational anti-dive Gold flex — S43 pushes her primarily to Jungle & EXP.' },
+  },
+  popol_and_kupa: {
+    Gold: { pct: 93, note: 'S43 Buffed: S1 spear/Kupa damage spike + S2 slow-cleanse shield + 810 GPM Gold Lane.' },
+    Jungle: { pct: 91, note: 'S43 Buffed: Fast objective clear + 5m Jungle Protection & Stacking Adaptive ATK.' },
+    Roam: { pct: 66, note: 'Niche trap-vision Roam — S43 damage buffs strongly favor Gold & Jungle.' },
+  },
+  dori: {
+    Mid: { pct: 94, note: 'S43 New Hero #134: Primary Mid Lane outer-ring poke/stun & +30% MS kite mage.' },
+    Roam: { pct: 68, note: 'Niche S43 Flex: Lv2–3 S2 ring slow & S1 knockback peel, but scales best with Mid gold.' },
+  },
+  franco: {
+    Roam: { pct: 91, note: 'S43 Buffed: 2x passive regen + cheaper 95-mana Hook — premier suppress vs carry junglers.' },
   },
   helcurt: {
     Roam: { pct: 88, note: 'MPL Pick-Off Roam — Dark Night Falls vision denial + burst.' },
