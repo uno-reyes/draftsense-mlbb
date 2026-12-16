@@ -4,6 +4,7 @@ import {
   Bookmark,
   Check,
   Clock,
+  Flame,
   KeyRound,
   Layers,
   Link2,
@@ -188,6 +189,22 @@ export const Header: React.FC<HeaderProps> = ({
               <MapIcon className="w-3.5 h-3.5" />
               <span className="xl:hidden">Map</span>
               <span className="hidden xl:inline">Strategy Map</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={appMode === 'patch'}
+              onClick={() => onAppModeChange('patch')}
+              className={`inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                appMode === 'patch'
+                  ? 'bg-amber-500/22 text-amber-200 border border-amber-400/55 shadow-[0_0_12px_rgba(245,183,0,0.2)]'
+                  : 'text-slate-400 hover:text-slate-100 border border-transparent'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5" />
+              <span className="xl:hidden">Patch</span>
+              <span className="hidden xl:inline">Patch Meta Lab</span>
             </button>
           </nav>
 

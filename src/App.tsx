@@ -114,6 +114,11 @@ const SavedDraftsModal = lazy(() =>
     default: m.SavedDraftsModal,
   }))
 );
+const PatchMetaLab = lazy(() =>
+  import('./components/PatchMetaLab').then((m) => ({
+    default: m.PatchMetaLab,
+  }))
+);
 const EnemyScoutModal = lazy(() =>
   import('./components/EnemyScoutModal').then((m) => ({
     default: m.EnemyScoutModal,
@@ -2154,7 +2159,23 @@ export function App() {
         key={appMode}
         className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4 animate-fade-in-up"
       >
-        {appMode === 'builds' ? (
+        {appMode === 'patch' ? (
+          <Suspense
+            fallback={
+              <div className="hud-panel rounded-xl p-10 flex items-center justify-center gap-2 text-sm text-slate-300">
+                <Loader2 className="w-5 h-5 text-[#F5B700] animate-spin" />
+                Loading Season 43 Patch Meta Lab...
+              </div>
+            }
+          >
+            <PatchMetaLab
+              onJumpToDraft={() => {
+                switchDraftContext('arena');
+                setAppMode('arena');
+              }}
+            />
+          </Suspense>
+        ) : appMode === 'builds' ? (
           <Suspense
             fallback={
               <div className="hud-panel rounded-xl p-10 flex items-center justify-center gap-2 text-sm text-slate-300">

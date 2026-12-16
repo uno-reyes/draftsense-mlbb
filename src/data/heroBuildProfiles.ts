@@ -1325,9 +1325,19 @@ export const CURATED_HERO_BUILD_PROFILES: Record<string, CuratedHeroBuildProfile
     tier2: 'Bargain Hunter (-5% Item Cost)',
     tier3: 'Lethal Ignition (3-Hit Burst Burn)',
   },
+  // S43 New Hero (#134): Max S2 Banner Twirl -> S3 Starlit Parade -> S1 Timid Courage; weave casts to detonate Merry Mark & chain +30% MS kite.
+  dori: {
+    subArchetype: 'mage_burn_dps',
+    coreItems: ['Genius Wand', 'Glowing Wand', 'Wishing Lantern'],
+    preferredBoots: 'Arcane Boots',
+    emblemName: 'Mage Emblem',
+    tier1: 'Thrill (+16 Adaptive Attack)',
+    tier2: 'Bargain Hunter (-5% Item Cost)',
+    tier3: 'Lethal Ignition (3-Hit Burst Burn)',
+  },
 };
 
-/** Heroes with no mana bar (energy, rage, or cooldown-only) across the 133-hero roster */
+/** Heroes with no mana bar (energy, rage, or cooldown-only) across the 134-hero roster */
 export const NO_MANA_HERO_IDS = new Set<string>([
   'alice', 'alucard', 'argus', 'arlott', 'badang', 'balmond', 'beatrix', 'benedetta', 'chou', 'cici',
   'dyrroth', 'edith', 'fanny', 'fredrinn', 'freya', 'gatotkaca', 'granger', 'guinevere',

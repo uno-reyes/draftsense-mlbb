@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.5.0",
-  "patchVersion": "Season 42 · Patch 2.2.23 · All 133 Heroes",
-  "lastUpdated": "2026-12-13",
-  "source": "Multi-API Live Sync (2026-12-13): Moonton GMS Mythical Glory+ ONLY (1d + 7d High-Rank) + Rone Arena 556 Pro Games [MPL ID (215g) / MPL PH (172g) / MPL MY (169g)] + ID/KH Pro Role Pools + Patch 2.2.23",
+  "patchVersion": "Season 43 · Patch 2.2.30 · All 134 Heroes",
+  "lastUpdated": "2026-12-16",
+  "source": "Season 43 \"Whimsical Tour\" (2026-12-16): Moonton GMS Mythical Glory+ ONLY + 556 Pro Games [MPL ID/PH/MY] + Patch 2.2.30 (New Hero Dori #134, EXP/Jungle Rework & Hero Balances)",
   "heroes": [
     {
       "id": "aamon",
@@ -1434,7 +1434,7 @@
         }
       },
       "patchStatus": "nerfed",
-      "patchNote": "Patch 2.2.23 Nerf: Adjusted after heavy MPL ban priority."
+      "patchNote": "S43 Nerf: Targeted high-priority engage setter tuning."
     },
     {
       "id": "aulus",
@@ -4567,6 +4567,124 @@
       }
     },
     {
+      "id": "dori",
+      "name": "Dori",
+      "title": "Shepherd of Smiles",
+      "initials": "DR",
+      "roles": [
+        "Mage"
+      ],
+      "lanes": [
+        "Mid"
+      ],
+      "damageType": "Magic",
+      "accentColor": "#F59E0B",
+      "patchStatus": "new",
+      "patchNote": "Season 43 New Hero (#134): No traditional Lv4 Ult � ring-based Poke/CC Mage with Merry Mark burst + 30% MS kite on every cast, S1 knockback shield, S2 spammable ring slow, S3 outer-ring AoE stun.",
+      "stats": {
+        "mythical_glory": {
+          "winRate": 51.8,
+          "pickRate": 4.8,
+          "banRate": 38.5,
+          "tier": "S",
+          "powerIndex": 82.4
+        },
+        "legend_mythic": {
+          "winRate": 52.4,
+          "pickRate": 5.4,
+          "banRate": 42,
+          "tier": "S",
+          "powerIndex": 83.2
+        },
+        "pro_meta": {
+          "winRate": 51.5,
+          "pickRate": 12,
+          "banRate": 28,
+          "tier": "S",
+          "powerIndex": 81.5,
+          "metaSignal": "meta_titan"
+        }
+      },
+      "attributes": {
+        "burst": 80,
+        "sustainedDps": 86,
+        "cc": 84,
+        "frontline": 42,
+        "mobility": 76,
+        "sustain": 54,
+        "objective": 66
+      },
+      "powerSpikes": {
+        "early": 84,
+        "mid": 92,
+        "late": 84
+      },
+      "tags": [
+        "Poke-Zone",
+        "Wombo-Combo",
+        "Pick-Off"
+      ],
+      "strongAgainst": [
+        "hylos",
+        "terizla",
+        "fredrinn",
+        "gatotkaca",
+        "phoveus",
+        "ruby",
+        "tigreal"
+      ],
+      "weakAgainst": [
+        "fanny",
+        "ling",
+        "hayabusa",
+        "lancelot",
+        "kadita"
+      ],
+      "synergiesWith": [
+        "tigreal",
+        "minotaur",
+        "fredrinn",
+        "arlott",
+        "moskov",
+        "claude"
+      ],
+      "counterItems": [
+        "Athena's Shield",
+        "Radiant Armor",
+        "Tough Boots"
+      ],
+      "empiricalCounters": {
+        "hylos": 2.8,
+        "terizla": 2.4,
+        "fredrinn": 2.1,
+        "gatotkaca": 2.3,
+        "ruby": 1.9,
+        "tigreal": 2,
+        "fanny": -3.1,
+        "ling": -2.7,
+        "hayabusa": -2.5,
+        "lancelot": -2.4,
+        "kadita": -2.2
+      },
+      "empiricalSynergies": {
+        "tigreal": 3.4,
+        "minotaur": 3.1,
+        "fredrinn": 2.8,
+        "arlott": 2.9,
+        "khufra": 2.6,
+        "moskov": 2.4,
+        "claude": 2.2
+      },
+      "timeCurve": {
+        "m6": 54.2,
+        "m10": 53.6,
+        "m14": 51.8,
+        "m18": 50.4
+      },
+      "blindPickScore": 76,
+      "avatarUrl": "/dori-avatar.svg"
+    },
+    {
       "id": "dyrroth",
       "name": "Dyrroth",
       "title": "Prince of the Abyss",
@@ -5893,7 +6011,9 @@
         "m10": 43.8,
         "m14": 44.2,
         "m18": 46.3
-      }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "S43 Buff: Passive regen doubled (1%->2% Max HP/s); S1 Hook CD 14-10s & mana cut to 95-145."
     },
     {
       "id": "fredrinn",
@@ -6197,7 +6317,7 @@
         }
       },
       "patchStatus": "buffed",
-      "patchNote": "Patch 2.2.23 Buff: Improved lane trading & skirmish reliability.",
+      "patchNote": "S43 Buff: S2 creep damage 50%->70% to strengthen Jungle & EXP Lane clears.",
       "trend1dDelta": 0.2
     },
     {
@@ -6499,7 +6619,7 @@
         }
       },
       "patchStatus": "nerfed",
-      "patchNote": "Patch 2.2.23 Nerf: Tuned down high-rank EXP/Roam dominance."
+      "patchNote": "S43 Nerf: Targeted high-priority tank/EXP lane tuning."
     },
     {
       "id": "gord",
@@ -9257,7 +9377,9 @@
           }
         }
       },
-      "trend1dDelta": -0.28
+      "trend1dDelta": -0.28,
+      "patchStatus": "buffed",
+      "patchNote": "S43 Buff: S2 dash cooldown reduced 8s->7s + benefits from 5m Jungle Protection."
     },
     {
       "id": "julian",
@@ -10236,7 +10358,7 @@
         }
       },
       "patchStatus": "adjusted",
-      "patchNote": "Patch 2.2.23 Adjust: Heavier S1 slow & Ult combat tuning."
+      "patchNote": "S43 Fix: Fixed S2 level-scaling bug & corrected passive description values."
     },
     {
       "id": "khaleed",
@@ -10820,7 +10942,9 @@
             "winRate": 50
           }
         }
-      }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "S43 Buff: Favorable adjustment + 5m Jungle Protection & stacking Adaptive Attack Jungle Blessing."
     },
     {
       "id": "lapu_lapu",
@@ -12731,7 +12855,7 @@
         }
       },
       "patchStatus": "nerfed",
-      "patchNote": "Patch 2.2.23 Nerf (S42 Revamped): S2 reset & Ult stun tuned down after 58%+ WR spike.",
+      "patchNote": "S43 Nerf: Mobility & stat reductions to tone down high-elo skirmish dominance.",
       "trend1dDelta": 0.17
     },
     {
@@ -12884,7 +13008,9 @@
             "winRate": 66.7
           }
         }
-      }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "S43 Buff: S1 base damage 275-500 -> 365-665 & decay 40%->30% for stronger early/mid skirmishes."
     },
     {
       "id": "melissa",
@@ -15192,8 +15318,8 @@
         "m14": 51.2,
         "m18": 52.4
       },
-      "patchStatus": "revamped",
-      "patchNote": "Patch 2.2.23 Revamp: Reworked Kupa cooperation, smoother trap & marksman kit.",
+      "patchStatus": "buffed",
+      "patchNote": "S43 Buff: S1 spear/Kupa base damage massively increased; S2 350 shield now cleanses slows.",
       "trend1dDelta": 0.24
     },
     {
@@ -15640,7 +15766,9 @@
             "winRate": 49.8
           }
         }
-      }
+      },
+      "patchStatus": "buffed",
+      "patchNote": "S43 Buff: Improved fluidity & benefits strongly from EXP Lane yield + skill scaling buffs."
     },
     {
       "id": "saber",

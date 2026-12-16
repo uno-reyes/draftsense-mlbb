@@ -20,7 +20,7 @@ export type BanMode = 6 | 10;
 
 export type DraftSequenceMode = 'custom' | 'tournament' | 'ranked';
 
-export type AppMode = 'arena' | 'soloq' | 'builds' | 'strategy';
+export type AppMode = 'arena' | 'soloq' | 'builds' | 'strategy' | 'patch';
 
 export type MapVariantId =
   | 'healing_turtle'

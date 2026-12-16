@@ -461,7 +461,7 @@ function chooseRetributionBlessing(
   if (TANK_JUNGLERS.has(hero.id) || (hero.roles[0] === 'Tank' && hero.attributes.frontline >= 80)) {
     return {
       name: 'Bloody Retribution',
-      reason: `Scales off ${hero.name}'s Max HP — steals enemy HP during Turtle/Lord contests & skirmishes.`,
+      reason: `S43 Buffed Retribution + Stacking Max HP Blessing — scales off ${hero.name}'s Max HP during Turtle/Lord contests.`,
     };
   }
   const highMobilityEnemies = enemyHeroes.filter((e) => e.attributes.mobility >= 82);
@@ -473,13 +473,13 @@ function chooseRetributionBlessing(
       name: 'Ice Retribution',
       reason:
         highMobilityEnemies.length >= 2
-          ? `Steals Movement Speed to lock down mobile enemies (${highMobilityEnemies.slice(0, 2).map((e) => e.name).join(' & ')}).`
-          : `Steals target Movement Speed for sticky chase & safe kite/escape after dives.`,
+          ? `S43 Stacking Adaptive ATK Blessing — steals MS to lock down mobile enemies (${highMobilityEnemies.slice(0, 2).map((e) => e.name).join(' & ')}).`
+          : `S43 Stacking Adaptive ATK Blessing — steals target MS for sticky chase & safe kite/escape after dives.`,
     };
   }
   return {
     name: 'Flame Retribution',
-    reason: `Steals enemy Adaptive ATK/Magic Power to win 1v1 river duels & burst carries faster.`,
+    reason: `S43 Buffed Retribution + Stacking Adaptive ATK Blessing — wins 1v1 river duels & bursts carries faster.`,
   };
 }
 
