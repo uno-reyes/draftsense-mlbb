@@ -135,12 +135,35 @@ function normToken(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+/** Collapse accidental double-tapped letters ("freyaa" -> "freya", "lancellot" -> "lancelot") */
+function squashRepeats(s: string): string {
+  return s.replace(/(.)\1+/g, '$1');
+}
+
+/** Physical QWERTY key coordinates for fat-finger adjacent-key typo weighting */
+const QWERTY_POS: Record<string, [number, number]> = {
+  q: [0, 0], w: [0, 1], e: [0, 2], r: [0, 3], t: [0, 4], y: [0, 5], u: [0, 6], i: [0, 7], o: [0, 8], p: [0, 9],
+  a: [1, 0.3], s: [1, 1.3], d: [1, 2.3], f: [1, 3.3], g: [1, 4.3], h: [1, 5.3], j: [1, 6.3], k: [1, 7.3], l: [1, 8.3],
+  z: [2, 0.8], x: [2, 1.8], c: [2, 2.8], v: [2, 3.8], b: [2, 4.8], n: [2, 5.8], m: [2, 6.8],
+};
+
+function isAdjacentQwerty(a: string, b: string): boolean {
+  const pa = QWERTY_POS[a];
+  const pb = QWERTY_POS[b];
+  if (!pa || !pb) return false;
+  const dr = pa[0] - pb[0];
+  const dc = pa[1] - pb[1];
+  return dr * dr + dc * dc <= 2.1;
+}
+
 /**
- * Fast bounded Damerau-Levenshtein distance (max 2) for true typo tolerance
- * (e.g. "lancelto" -> Lancelot, "moscov" -> Moskov, "tigrel" -> Tigreal, "mathlda" -> Mathilda).
+ * Keyboard-aware Damerau-Levenshtein distance:
+ *  - Adjacent QWERTY fat-finger substitution ("frsmco" -> "franco", "jpy" -> "joy") costs 0.55
+ *  - Adjacent character transposition ("lancelto" -> "lancelot", "droy" -> "dori") costs 0.60
+ *  - Standard insert/delete/sub costs 1.0
  */
-function boundedEditDistance(a: string, b: string, maxDist = 2): number {
-  if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+function qwertyTypoDistance(a: string, b: string, maxDist = 2.4): number {
+  if (Math.abs(a.length - b.length) > Math.ceil(maxDist) + 1) return maxDist + 1;
   const la = a.length;
   const lb = b.length;
   const dp: number[][] = Array.from({ length: la + 1 }, () => new Array(lb + 1).fill(0));
@@ -150,10 +173,12 @@ function boundedEditDistance(a: string, b: string, maxDist = 2): number {
   for (let i = 1; i <= la; i++) {
     let rowMin = maxDist + 1;
     for (let j = 1; j <= lb; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      const ca = a[i - 1];
+      const cb = b[j - 1];
+      const subCost = ca === cb ? 0 : isAdjacentQwerty(ca, cb) ? 0.55 : 1.0;
+      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + subCost);
+      if (i > 1 && j > 1 && ca === b[j - 2] && a[i - 2] === cb) {
+        val = Math.min(val, dp[i - 2][j - 2] + 0.6);
       }
       dp[i][j] = val;
       if (val < rowMin) rowMin = val;
@@ -165,19 +190,23 @@ function boundedEditDistance(a: string, b: string, maxDist = 2): number {
 
 /**
  * Scores how closely a typed shorthand token matches a hero (0 = no match, 100 = exact alias/name).
- * Supports exact aliases ("yz", "yss", "pk", "xb", "134"), prefixes, word-starts,
- * typo-tolerant Damerau-Levenshtein distance, and subsequence fuzzy matches.
+ * Supports exact aliases ("yz", "yss", "pk", "xb", "134"), repeated-letter fixes ("freyaa"),
+ * QWERTY fat-finger typos ("frsmco", "jpy", "droy", "lancelto", "moscov"), and subsequence fuzzy matches.
  */
 export function scoreHeroQuery(hero: Hero, rawQuery: string): number {
   const q = normToken(rawQuery);
   if (!q) return 0;
 
+  const qSq = squashRepeats(q);
   const normId = normToken(hero.id);
   const normName = normToken(hero.name);
+  const nameSq = squashRepeats(normName);
   const aliases = (HERO_ALIASES[hero.id] ?? []).map(normToken);
 
   if (normName === q || normId === q || aliases.includes(q)) return 100;
+  if (nameSq === qSq && q.length >= 3) return 97;
   if (normName.startsWith(q) || normId.startsWith(q)) return 94 - Math.min(10, normName.length - q.length);
+  if (nameSq.startsWith(qSq) && qSq.length >= 3) return 91 - Math.min(8, nameSq.length - qSq.length);
   if (aliases.some((a) => a.startsWith(q))) return 90;
 
   // Word-start match for multi-word heroes ("zhong" -> Yu Zhong, "kupa" -> Popol and Kupa, "yi" -> Luo Yi)
@@ -185,14 +214,25 @@ export function scoreHeroQuery(hero: Hero, rawQuery: string): number {
   if (nameWords.some((w) => w.startsWith(q))) return 85;
   if (normName.includes(q)) return 76;
 
-  // Typo-tolerant Damerau-Levenshtein match on full name or prefix (e.g. "lancelto", "moscov", "tigrel")
-  if (q.length >= 4) {
-    const maxDist = q.length >= 6 ? 2 : 1;
-    const distFull = boundedEditDistance(q, normName, maxDist);
-    if (distFull <= maxDist) return 72 - distFull * 8;
-    const prefix = normName.slice(0, Math.min(normName.length, q.length + 1));
-    const distPref = boundedEditDistance(q, prefix, 1);
-    if (distPref <= 1) return 68;
+  // QWERTY-aware typo tolerance on 3+ char queries (full name, squashed name, prefix, or multi-word token)
+  if (q.length >= 3) {
+    const maxDist = q.length >= 7 ? 2.4 : q.length >= 5 ? 1.85 : 1.15;
+    let bestDist = qwertyTypoDistance(q, normName, maxDist);
+    if (qSq !== q || nameSq !== normName) {
+      bestDist = Math.min(bestDist, qwertyTypoDistance(qSq, nameSq, maxDist));
+    }
+    if (normName.length > q.length) {
+      const pref = normName.slice(0, Math.min(normName.length, q.length + 1));
+      bestDist = Math.min(bestDist, qwertyTypoDistance(q, pref, Math.min(1.6, maxDist)));
+    }
+    for (const w of nameWords) {
+      if (w.length >= 3) {
+        bestDist = Math.min(bestDist, qwertyTypoDistance(q, w, Math.min(1.6, maxDist)));
+      }
+    }
+    if (bestDist <= maxDist) {
+      return Math.max(46, Math.round(74 - bestDist * 11));
+    }
   }
 
   // Subsequence fuzzy match (e.g. "pnd" or "grg" or "mta") for typo-tolerant fast live typing!
@@ -206,6 +246,33 @@ export function scoreHeroQuery(hero: Hero, rawQuery: string): number {
     }
   }
   return 0;
+}
+
+/**
+ * Returns top "Did you mean...?" hero rescue suggestions when a user makes a heavy keyboard typo.
+ */
+export function getDidYouMeanHeroes(heroes: Hero[], rawQuery: string, limit = 3): Hero[] {
+  const q = normToken(rawQuery);
+  if (q.length < 2) return [];
+  const qSq = squashRepeats(q);
+  const scored: { hero: Hero; dist: number }[] = [];
+
+  for (const h of heroes) {
+    const name = normToken(h.name);
+    const nameSq = squashRepeats(name);
+    const d1 = qwertyTypoDistance(q, name, 3.2);
+    const d2 = qwertyTypoDistance(qSq, nameSq, 3.2);
+    const pref = name.slice(0, Math.min(name.length, q.length + 1));
+    const d3 = qwertyTypoDistance(q, pref, 2.5);
+    const best = Math.min(d1, d2, d3);
+    if (best <= 3.0) {
+      scored.push({ hero: h, dist: best });
+    }
+  }
+  return scored
+    .sort((a, b) => a.dist - b.dist || a.hero.name.localeCompare(b.hero.name))
+    .slice(0, limit)
+    .map((x) => x.hero);
 }
 
 /**

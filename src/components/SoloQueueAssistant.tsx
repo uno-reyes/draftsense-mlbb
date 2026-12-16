@@ -47,7 +47,11 @@ import {
 import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
 import { getSeason42MapGameplan } from '../utils/mapDraftEngine';
 import { generateAiSoloQPickAdvice } from '../utils/geminiCoach';
-import { scoreSmartHeroSearch, type QuickInputAction } from '../utils/quickHeroParser';
+import {
+  getDidYouMeanHeroes,
+  scoreSmartHeroSearch,
+  type QuickInputAction,
+} from '../utils/quickHeroParser';
 import {
   DAMAGE_BADGE,
   HeroAvatar,
@@ -1887,6 +1891,43 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
             );
           })}
         </div>
+        {filteredPickerHeroes.length === 0 && pickerSearch.trim().length >= 2 && (() => {
+          const suggestions = getDidYouMeanHeroes(heroes, pickerSearch, 4);
+          return (
+            <div className="text-center py-4 space-y-2">
+              <div className="text-xs text-slate-400">
+                No exact match for <span className="text-white font-semibold">&ldquo;{pickerSearch}&rdquo;</span>.
+              </div>
+              {suggestions.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <span className="text-xs text-amber-300 font-semibold">Did you mean:</span>
+                  {suggestions.map((sug) => {
+                    const taken = pickedHeroIds.has(sug.id) || bannedHeroIds.has(sug.id);
+                    return (
+                      <button
+                        key={`sq-dym-${sug.id}`}
+                        type="button"
+                        disabled={taken || !soloTarget}
+                        onClick={() => {
+                          if (!taken && soloTarget) {
+                            onAssignHeroToTarget(sug.id);
+                            setPickerSearch('');
+                          } else {
+                            setPickerSearch(sug.name);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/45 hover:bg-[#00E5FF] hover:text-[#0A0E17] transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <HeroAvatar hero={sug} size="xs" />
+                        <span>{sug.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </section>
     </div>
   );

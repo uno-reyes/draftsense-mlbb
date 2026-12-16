@@ -33,7 +33,7 @@ import type {
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
 import { isTrapPick } from '../utils/draftCalculator';
-import { scoreSmartHeroSearch } from '../utils/quickHeroParser';
+import { getDidYouMeanHeroes, scoreSmartHeroSearch } from '../utils/quickHeroParser';
 import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
 import { evaluateHeroMapFit } from '../utils/mapDraftEngine';
 import {
@@ -2116,8 +2116,41 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       </div>
 
       {filteredHeroes.length === 0 && (
-        <div className="text-center py-8 text-sm text-slate-400">
-          No heroes match the current search and filter criteria.
+        <div className="text-center py-6 space-y-2.5">
+          <div className="text-sm text-slate-400">
+            No exact heroes match <span className="text-white font-semibold">&ldquo;{search}&rdquo;</span>.
+          </div>
+          {search.trim().length >= 2 && (() => {
+            const suggestions = getDidYouMeanHeroes(heroes, search, 4);
+            if (suggestions.length === 0) return null;
+            return (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="text-xs text-amber-300 font-semibold">Did you mean:</span>
+                {suggestions.map((sug) => {
+                  const unavailable = pickedHeroIds.has(sug.id) || bannedHeroIds.has(sug.id);
+                  return (
+                    <button
+                      key={`dym-${sug.id}`}
+                      type="button"
+                      disabled={unavailable}
+                      onClick={() => {
+                        if (activeTarget && !unavailable) {
+                          onSelectHero(sug.id);
+                          setSearch('');
+                        } else {
+                          setSearch(sug.name);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/45 hover:bg-[#00E5FF] hover:text-[#0A0E17] transition-colors cursor-pointer disabled:opacity-40"
+                    >
+                      <HeroAvatar hero={sug} size="xs" />
+                      <span>{sug.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       )}
     </section>
