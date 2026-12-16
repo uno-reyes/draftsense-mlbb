@@ -1092,8 +1092,8 @@ export function App() {
     setActivePresetLabel(null);
     invalidateDeepCoach();
 
-    // Advance soloTarget smoothly to the next empty pre-turn slot
-    if (!overrideTarget && target.type === 'pick') {
+    // Always advance soloTarget smoothly to the next empty slot in exact 1-2-2-2-2-1 turn order!
+    if (target.type === 'pick') {
       setSoloTarget(
         findNextSoloTarget(mySide, myPickOrder, nextBlueSlots, nextRedSlots)
       );
