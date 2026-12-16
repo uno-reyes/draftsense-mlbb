@@ -237,3 +237,17 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #334566;
 }
+
+/* Broadcast UX Polish: subtle card elevation + one-thumb mobile dock glass */
+.card-interactive {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px -10px rgba(0, 229, 255, 0.22);
+}
+.mobile-dock-glass {
+  background: rgba(10, 14, 23, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}

@@ -76,6 +76,7 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
 }) => {
   const [copiedCard, setCopiedCard] = useState(false);
   const [showGlobalPool, setShowGlobalPool] = useState(false);
+  const [showSeriesHistory, setShowSeriesHistory] = useState(false);
 
   const blueWins = seriesGames.filter((g) => g.winner === 'blue').length;
   const redWins = seriesGames.filter((g) => g.winner === 'red').length;
@@ -219,6 +220,22 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
               {seriesGames.length > 0 && (
                 <button
                   type="button"
+                  onClick={() => setShowSeriesHistory((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#00E5FF]/12 border border-[#00E5FF]/40 text-[10px] font-mono-num font-bold text-cyan-200 hover:bg-[#00E5FF]/20 cursor-pointer"
+                  title="Inspect Game-by-Game Series Memory & recurring picks across this BO3/BO5/BO7"
+                >
+                  <span>Series Log ({seriesGames.length})</span>
+                  {showSeriesHistory ? (
+                    <ChevronUp className="w-3 h-3" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" />
+                  )}
+                </button>
+              )}
+
+              {seriesGames.length > 0 && (
+                <button
+                  type="button"
                   onClick={onResetSeries}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-[#0A0E17] border border-slate-700 text-slate-400 hover:text-white cursor-pointer"
                   title="Reset BO3/BO5 series score and Global Ban pool"
@@ -354,6 +371,98 @@ export const SeriesTrackerBar: React.FC<SeriesTrackerBarProps> = ({
           )}
         </div>
       )}
+
+      {/* Expandable BO3/BO5/BO7 Series Memory Timeline & Tendency Summary */}
+      {seriesFormat !== 'single' && showSeriesHistory && seriesGames.length > 0 && (() => {
+        const heroFreq = new Map<string, number>();
+        const allMustBans = new Set<string>();
+        for (const g of seriesGames) {
+          for (const id of [...g.blueHeroIds, ...g.redHeroIds]) {
+            heroFreq.set(id, (heroFreq.get(id) ?? 0) + 1);
+          }
+          if (g.adaptation?.mustBanNextGameNames) {
+            for (const n of g.adaptation.mustBanNextGameNames) allMustBans.add(n);
+          }
+        }
+        const recurring = [...heroFreq.entries()]
+          .filter(([, cnt]) => cnt >= 2)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 6);
+
+        return (
+          <div className="pt-2 border-t border-slate-800/80 space-y-2 text-[10.5px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono-num font-bold uppercase text-[#00E5FF]">
+                Series Memory Timeline (Auto-Saved Across Refresh)
+              </span>
+              {recurring.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-[9.5px] font-bold uppercase text-amber-300">Recurring Picks:</span>
+                  {recurring.map(([id, cnt]) => (
+                    <span
+                      key={`rec-${id}`}
+                      className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-amber-200 font-semibold"
+                    >
+                      {heroMap.get(id)?.name ?? id} ×{cnt}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+              {seriesGames.map((g) => (
+                <div
+                  key={`sg-${g.gameNumber}`}
+                  className="rounded-lg bg-[#0A101E] border border-slate-800 p-2 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-mono-num font-bold text-white">Game {g.gameNumber}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase ${
+                        g.winner === 'blue'
+                          ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/40'
+                          : 'bg-[#FF2A5F]/20 text-rose-200 border border-[#FF2A5F]/40'
+                      }`}
+                    >
+                      {g.winner === 'blue' ? 'Blue Won' : 'Red Won'}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-300 truncate">
+                    <span className="text-[#00E5FF] font-semibold">B:</span>{' '}
+                    {g.blueHeroIds.map((id) => heroMap.get(id)?.name ?? id).join(', ') || '—'}
+                  </div>
+                  <div className="text-[10px] text-slate-300 truncate">
+                    <span className="text-[#FF2A5F] font-semibold">R:</span>{' '}
+                    {g.redHeroIds.map((id) => heroMap.get(id)?.name ?? id).join(', ') || '—'}
+                  </div>
+                  {g.adaptation?.draftPivotNextGame && (
+                    <div className="text-[9.5px] text-violet-200 bg-violet-500/10 border border-violet-400/25 rounded px-1.5 py-0.5 truncate">
+                      Scout: {g.adaptation.draftPivotNextGame}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {allMustBans.size > 0 && (
+              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                <span className="text-[9.5px] font-mono-num font-bold uppercase text-rose-300">
+                  Cumulative Series Target-Bans:
+                </span>
+                {[...allMustBans].map((name) => (
+                  <span
+                    key={`cum-ban-${name}`}
+                    className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/18 border border-[#FF2A5F]/45 text-rose-100 font-bold text-[10px]"
+                  >
+                    {name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Expandable Global-Banned (Fearless) Hero Chips */}
       {seriesFormat !== 'single' && globalBanEnabled && showGlobalPool && globalBannedNames.length > 0 && (

@@ -144,6 +144,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
 }) => {
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerLane, setPickerLane] = useState<Lane | 'ALL'>('ALL');
+  const [compareHeroId, setCompareHeroId] = useState<string | null>(null);
   const [aiPickAdvice, setAiPickAdvice] = useState<{
     data: AiSoloQPickAdvice;
     notice?: string;
@@ -151,6 +152,8 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   const [aiPickLoading, setAiPickLoading] = useState(false);
   const [autoAiSoloQ, setAutoAiSoloQ] = useState(false);
   const aiSoloReqRef = useRef(0);
+  const recsSectionRef = useRef<HTMLDivElement | null>(null);
+  const pickerSearchInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeBanPerSide = banMode / 2;
   const enemySide: TeamSide = mySide === 'blue' ? 'red' : 'blue';
@@ -1221,8 +1224,8 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
 
         {/* Center: Pick-Order Smart Recommendations + Role Ban Advice + Bans Strip */}
         <section className="space-y-3.5">
-          {/* Top 6 Recommendations For YOU */}
-          <div className="hud-panel rounded-xl p-4 border border-[#F5B700]/30">
+          {/* Top 5 + 1 Crazy Pick Recommendations For YOU */}
+          <div ref={recsSectionRef} className="hud-panel rounded-xl p-4 border border-[#F5B700]/30">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wider text-white flex items-center gap-2">
@@ -1367,13 +1370,117 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
               </div>
             )}
 
+            {/* 1-Tap Head-to-Head Compare Drawer (#1 vs Selected Alternative or Crazy Pick) */}
+            {compareHeroId && recommendations[0] && (() => {
+              const pickA = recommendations[0];
+              const pickB =
+                recommendations.find((r) => r.hero.id === compareHeroId) ??
+                (wildCardPick?.hero.id === compareHeroId ? wildCardPick : null);
+              if (!pickB || pickB.hero.id === pickA.hero.id) return null;
+              const isCrazy = wildCardPick?.hero.id === pickB.hero.id;
+              const winDiff = Number(((pickB.winProbDelta ?? 0) - (pickA.winProbDelta ?? 0)).toFixed(1));
+              const ctrDiff = pickB.counterScore - pickA.counterScore;
+              const safeDiff = pickB.blindSafetyScore - pickA.blindSafetyScore;
+              const verdictText =
+                winDiff >= 0.8
+                  ? `${pickB.hero.name} swings win rate higher (+${winDiff.toFixed(1)}% edge) — great punish pick.`
+                  : ctrDiff >= 8
+                    ? `${pickB.hero.name} has a sharper direct counter edge (+${ctrDiff} Ctr), while ${pickA.hero.name} is steadier overall.`
+                    : safeDiff >= 8
+                      ? `${pickB.hero.name} is safer blind (+${safeDiff}% Blind Safe) if enemy counters are still open.`
+                      : `${pickA.hero.name} leads overall (${pickA.totalScore} vs ${pickB.totalScore}); lock ${pickB.hero.name} if you prefer ${pickB.hero.damageType} damage or its spike curve.`;
+
+              return (
+                <div className="mb-3 rounded-xl bg-gradient-to-r from-[#0A1324] via-[#10182B] to-[#171128] border border-[#00E5FF]/45 p-3 space-y-2.5 animate-fade-in-up">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-mono-num font-extrabold uppercase tracking-wider text-[#00E5FF]">
+                      Head-to-Head Pick Compare · #1 vs {isCrazy ? 'Crazy Pick ★' : pickB.hero.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCompareHeroId(null)}
+                      className="text-[10.5px] font-bold text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800/80 cursor-pointer"
+                    >
+                      Close ×
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {[
+                      { rec: pickA, label: '#1 TOP PICK', accent: '#F5B700' },
+                      { rec: pickB, label: isCrazy ? 'CRAZY PICK ★' : 'ALTERNATIVE', accent: isCrazy ? '#E879F9' : '#00E5FF' },
+                    ].map(({ rec, label, accent }) => (
+                      <div
+                        key={`cmp-${rec.hero.id}`}
+                        className="rounded-lg bg-[#0B101D]/90 border border-slate-700/80 p-2.5 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <HeroAvatar hero={rec.hero} size="sm" ringColor={accent} />
+                            <div className="min-w-0">
+                              <div className="text-[9px] font-mono-num font-extrabold uppercase" style={{ color: accent }}>
+                                {label}
+                              </div>
+                              <div className="text-xs font-bold text-white truncate">
+                                {rec.hero.name} <span className="text-slate-400 font-normal">({rec.hero.damageType})</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right font-mono-num shrink-0">
+                            <div className="text-xs font-extrabold text-emerald-300">
+                              {(rec.winProbDelta ?? 0) >= 0 ? `+${(rec.winProbDelta ?? 0).toFixed(1)}%` : `${(rec.winProbDelta ?? 0).toFixed(1)}%`} Win
+                            </div>
+                            <div className="text-[10px] text-slate-400">{rec.totalScore}/99</div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-1 text-[9.5px] font-mono-num text-center">
+                          <div className="rounded bg-slate-900/90 py-1">
+                            <div className="text-slate-400">Early</div>
+                            <div className="font-bold text-white">{rec.hero.powerSpikes.early}</div>
+                          </div>
+                          <div className="rounded bg-slate-900/90 py-1">
+                            <div className="text-slate-400">Mid</div>
+                            <div className="font-bold text-[#00E5FF]">{rec.hero.powerSpikes.mid}</div>
+                          </div>
+                          <div className="rounded bg-slate-900/90 py-1">
+                            <div className="text-slate-400">Late</div>
+                            <div className="font-bold text-[#F5B700]">{rec.hero.powerSpikes.late}</div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onAssignHeroToTarget(rec.hero.id, {
+                              type: 'pick',
+                              side: mySide,
+                              index: mySlotIndex,
+                            });
+                            setCompareHeroId(null);
+                          }}
+                          className="w-full py-1 rounded text-[10.5px] font-bold bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40 hover:bg-[#00E5FF] hover:text-[#0A0E17] transition-colors cursor-pointer"
+                        >
+                          Lock {rec.hero.name}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="text-[11px] text-cyan-100/95 bg-[#00E5FF]/10 border border-[#00E5FF]/25 rounded-lg px-2.5 py-1.5">
+                    <strong className="text-[#00E5FF]">Verdict:</strong> {verdictText}
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {recommendations.map((rec, idx) => {
                 const st = rec.hero.stats[bracket];
                 return (
                   <div
                     key={rec.hero.id}
-                    className="rounded-xl bg-[#0D1320]/95 border border-slate-700/85 hover:border-[#F5B700]/70 p-3 flex flex-col justify-between transition-all"
+                    className="card-interactive rounded-xl bg-[#0D1320]/95 border border-slate-700/85 hover:border-[#F5B700]/70 p-3 flex flex-col justify-between transition-all"
                   >
                     <div>
                       <div className="flex items-start gap-2.5">
@@ -1488,19 +1595,37 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAssignHeroToTarget(rec.hero.id, {
-                          type: 'pick',
-                          side: mySide,
-                          index: mySlotIndex,
-                        })
-                      }
-                      className="mt-2.5 w-full py-1.5 rounded-lg text-xs font-bold bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/45 hover:bg-[#00E5FF] hover:text-[#0A0E17] transition-colors cursor-pointer"
-                    >
-                      Lock {rec.hero.name} As My Pick
-                    </button>
+                    <div className="mt-2.5 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAssignHeroToTarget(rec.hero.id, {
+                            type: 'pick',
+                            side: mySide,
+                            index: mySlotIndex,
+                          })
+                        }
+                        className="flex-1 py-1.5 rounded-lg text-xs font-bold bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/45 hover:bg-[#00E5FF] hover:text-[#0A0E17] transition-colors cursor-pointer"
+                      >
+                        Lock {rec.hero.name}
+                      </button>
+                      {idx > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCompareHeroId((prev) => (prev === rec.hero.id ? null : rec.hero.id))
+                          }
+                          className={`px-2 py-1.5 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer shrink-0 ${
+                            compareHeroId === rec.hero.id
+                              ? 'bg-[#F5B700] text-[#0A0E17] border-[#F5B700]'
+                              : 'bg-[#0A0E17] text-slate-300 border-slate-700 hover:border-[#F5B700]/60 hover:text-white'
+                          }`}
+                          title="Compare side-by-side against #1 Pick"
+                        >
+                          vs #1
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -1512,7 +1637,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                 return (
                   <div
                     key={`wildcard-${wc.hero.id}`}
-                    className="rounded-xl bg-gradient-to-br from-fuchsia-950/55 via-[#131026] to-[#0D1320] border-2 border-fuchsia-400/65 hover:border-fuchsia-300 p-3 flex flex-col justify-between transition-all shadow-[0_0_24px_rgba(217,70,239,0.16)]"
+                    className="card-interactive rounded-xl bg-gradient-to-br from-fuchsia-950/55 via-[#131026] to-[#0D1320] border-2 border-fuchsia-400/65 hover:border-fuchsia-300 p-3 flex flex-col justify-between transition-all shadow-[0_0_24px_rgba(217,70,239,0.16)]"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1.5 mb-2">
@@ -1601,19 +1726,35 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAssignHeroToTarget(wc.hero.id, {
-                          type: 'pick',
-                          side: mySide,
-                          index: mySlotIndex,
-                        })
-                      }
-                      className="mt-2.5 w-full py-1.5 rounded-lg text-xs font-bold bg-fuchsia-500/25 text-fuchsia-100 border border-fuchsia-400/60 hover:bg-fuchsia-400 hover:text-[#0A0E17] transition-colors cursor-pointer"
-                    >
-                      Lock Crazy Pick: {wc.hero.name}
-                    </button>
+                    <div className="mt-2.5 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAssignHeroToTarget(wc.hero.id, {
+                            type: 'pick',
+                            side: mySide,
+                            index: mySlotIndex,
+                          })
+                        }
+                        className="flex-1 py-1.5 rounded-lg text-xs font-bold bg-fuchsia-500/25 text-fuchsia-100 border border-fuchsia-400/60 hover:bg-fuchsia-400 hover:text-[#0A0E17] transition-colors cursor-pointer"
+                      >
+                        Lock Crazy Pick: {wc.hero.name}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCompareHeroId((prev) => (prev === wc.hero.id ? null : wc.hero.id))
+                        }
+                        className={`px-2 py-1.5 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer shrink-0 ${
+                          compareHeroId === wc.hero.id
+                            ? 'bg-fuchsia-400 text-[#0A0E17] border-fuchsia-300'
+                            : 'bg-[#121024] text-fuchsia-200 border-fuchsia-400/45 hover:border-fuchsia-300'
+                        }`}
+                        title="Compare Crazy Pocket Pick side-by-side against #1 Pick"
+                      >
+                        vs #1
+                      </button>
+                    </div>
                   </div>
                 );
               })()}
@@ -1832,10 +1973,23 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
             <div className="relative min-w-[210px] flex-1 max-w-sm">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                ref={pickerSearchInputRef}
                 type="text"
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
-                placeholder="Type any hero name (e.g. Lukas, Kalea, Hirara, Fanny)..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && pickerSearch.trim() && soloTarget) {
+                    const firstAvail = filteredPickerHeroes.find(
+                      (h) => !pickedHeroIds.has(h.id) && !bannedHeroIds.has(h.id)
+                    );
+                    if (firstAvail) {
+                      e.preventDefault();
+                      onAssignHeroToTarget(firstAvail.id);
+                      setPickerSearch('');
+                    }
+                  }
+                }}
+                placeholder='Smart Search: hero, alias ("yz","xb"), typo, "s43", or "vs fanny" · Enter locks...'
                 className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"
               />
             </div>
@@ -1978,6 +2132,39 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
           );
         })()}
       </section>
+
+      {/* One-Thumb Mobile Quick-Draft Dock (< md screens) */}
+      <div className="md:hidden fixed bottom-3 left-3 right-3 z-40 mobile-dock-glass rounded-2xl border border-[#00E5FF]/35 px-2.5 py-2 flex items-center justify-between gap-2 shadow-[0_8px_30px_rgba(0,0,0,0.65)]">
+        <button
+          type="button"
+          onClick={() => {
+            pickerSearchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            window.setTimeout(() => pickerSearchInputRef.current?.focus(), 220);
+          }}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold bg-[#00E5FF]/18 text-[#00E5FF] border border-[#00E5FF]/45"
+        >
+          <Search className="w-3.5 h-3.5" />
+          <span>Search Hero</span>
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            recsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold bg-[#F5B700]/18 text-[#F5B700] border border-[#F5B700]/45"
+        >
+          <Crown className="w-3.5 h-3.5" />
+          <span>Top 5 + ★</span>
+        </button>
+        <button
+          type="button"
+          disabled={!canUndo}
+          onClick={onUndo}
+          className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 text-slate-200 border border-slate-700 disabled:opacity-40"
+        >
+          Undo
+        </button>
+      </div>
     </div>
   );
 };

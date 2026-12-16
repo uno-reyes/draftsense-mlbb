@@ -293,9 +293,54 @@ export function App() {
   const [autoSwitchLane, setAutoSwitchLane] = useState(true);
   const [manualLaneOverrideTurnKey, setManualLaneOverrideTurnKey] = useState<string | null>(null);
   const [lastActionNotice, setLastActionNotice] = useState<string | null>(null);
-  const [seriesFormat, setSeriesFormat] = useState<SeriesFormat>('single');
-  const [globalBanEnabled, setGlobalBanEnabled] = useState<boolean>(false);
-  const [seriesGames, setSeriesGames] = useState<SeriesGameRecord[]>([]);
+  const [seriesFormat, setSeriesFormat] = useState<SeriesFormat>(() => {
+    try {
+      const raw = localStorage.getItem('draftsense_series_memory_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { seriesFormat?: SeriesFormat };
+        if (parsed.seriesFormat && ['single', 'bo3', 'bo5', 'bo7'].includes(parsed.seriesFormat)) {
+          return parsed.seriesFormat;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'single';
+  });
+  const [globalBanEnabled, setGlobalBanEnabled] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('draftsense_series_memory_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { globalBanEnabled?: boolean };
+        return Boolean(parsed.globalBanEnabled);
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  });
+  const [seriesGames, setSeriesGames] = useState<SeriesGameRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem('draftsense_series_memory_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { seriesGames?: SeriesGameRecord[] };
+        if (Array.isArray(parsed.seriesGames)) return parsed.seriesGames;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'draftsense_series_memory_v1',
+        JSON.stringify({ seriesFormat, globalBanEnabled, seriesGames })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [seriesFormat, globalBanEnabled, seriesGames]);
   const [buildsInitialFilter, setBuildsInitialFilter] = useState<'all' | 'user' | undefined>(
     undefined
   );
