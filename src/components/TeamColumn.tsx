@@ -65,7 +65,8 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
 }) => {
   const isBlue = side === 'blue';
   const effectiveIsUserSide = isUserSide ?? isBlue;
-  const accentHex = isBlue ? '#00E5FF' : '#FF2A5F';
+  // Always color Your Team (left) Cyan & Enemy Team (right) Crimson — just like real MLBB Ranked!
+  const accentHex = effectiveIsUserSide ? '#00E5FF' : '#FF2A5F';
   const visibleBans = bans.slice(0, banMode / 2);
 
   const pickedCount = slots.filter((s) => Boolean(s.heroId)).length;
@@ -90,13 +91,13 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
             : 'ring-2 ring-[#FF2A5F]/75 border-[#FF2A5F]/70 shadow-[0_0_24px_rgba(255,42,95,0.2)]'
           : ''
       }`}
-      aria-label={isBlue ? 'Allied Blue Team Draft' : 'Enemy Red Team Draft'}
+      aria-label={effectiveIsUserSide ? 'Your Team Draft' : 'Enemy Team Draft'}
     >
       {/* Top Edge Accent Bar */}
       <div
         className="h-1 w-full"
         style={{
-          background: isBlue
+          background: effectiveIsUserSide
             ? 'linear-gradient(90deg, #00E5FF 0%, rgba(0,229,255,0.2) 100%)'
             : 'linear-gradient(270deg, #FF2A5F 0%, rgba(255,42,95,0.2) 100%)',
         }}
