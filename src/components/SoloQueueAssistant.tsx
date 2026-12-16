@@ -797,7 +797,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                   mySide === 'blue' ? 'text-[#00E5FF]' : 'text-[#FF2A5F]'
                 }`}
               >
-                {mySide === 'blue' ? 'Blue (Left · 1st)' : 'Red (Right · 2nd)'}
+                {mySide === 'blue' ? '1st Pick (Blue)' : '2nd Pick (Red)'}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -1146,69 +1146,54 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
       {/* Main 3-Column Solo-Q Workspace: Blue Side (Left) | Smart Recommendations | Red Side (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-[295px_minmax(0,1fr)_295px] xl:grid-cols-[320px_minmax(0,1fr)_320px] gap-4 items-start">
         {/* Left: Blue Side (Always Left like MLBB Lobby — Your Team when Blue, Enemy when Red!) */}
-        <section
-          className={`hud-panel rounded-xl p-3 space-y-2 ${
-            mySide === 'blue' ? 'border border-[#00E5FF]/45' : 'border border-slate-800'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-slate-800">
-            <h3 className="font-display text-base font-bold uppercase tracking-wider text-[#00E5FF] flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#00E5FF]" />
-              {mySide === 'blue' ? 'My Team (Blue)' : 'Enemy (Blue)'}
-            </h3>
-            <div className="flex items-center gap-1.5">
-              {mySide === 'blue' ? (
-                onAutoSolveAllyLanes && (
+          {/* Left: ALWAYS YOUR TEAM (just like MLBB Ranked — Blue 1st Pick or Red 2nd Pick!) */}
+          <section className="hud-panel rounded-xl p-3 space-y-2 border border-[#00E5FF]/45">
+            <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-slate-800">
+              <h3 className="font-display text-base font-bold uppercase tracking-wider text-[#00E5FF] flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#00E5FF]" />
+                {mySide === 'blue' ? 'My Team (1st Pick · Blue)' : 'My Team (2nd Pick · Red)'}
+              </h3>
+              <div className="flex items-center gap-1.5">
+                {onAutoSolveAllyLanes && (
                   <button
                     type="button"
                     onClick={onAutoSolveAllyLanes}
                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00E5FF]/15 border border-[#00E5FF]/45 text-[9.5px] font-bold text-cyan-200 hover:bg-[#00E5FF]/25 cursor-pointer"
-                    title="Auto-predict all Blue teammate lanes around your locked lane (you can still manually adjust any dropdown)"
+                    title="Auto-predict all teammate lanes around your locked lane (you can still manually adjust any dropdown)"
                   >
                     <Sparkles className="w-2.5 h-2.5" />
                     Auto Lanes
                   </button>
-                )
-              ) : (
-                <button
-                  type="button"
-                  onClick={onAutoSolveEnemyLanes}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/18 border border-violet-400/45 text-[9.5px] font-bold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
-                  title="Re-solve Enemy Blue lanes automatically with AI"
-                >
-                  <Sparkles className="w-2.5 h-2.5" />
-                  Auto Lanes
-                </button>
+                )}
+                <span className="text-[10px] font-mono-num text-slate-400">
+                  {allySlots.filter((s) => s.heroId).length}/5
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {allySlots.map((slot, idx) =>
+                renderSlotCard(slot, idx, mySide, idx === mySlotIndex)
               )}
-              <span className="text-[10px] font-mono-num text-slate-400">
-                {blueSlots.filter((s) => s.heroId).length}/5
-              </span>
             </div>
-          </div>
 
-          <div className="space-y-2">
-            {blueSlots.map((slot, idx) =>
-              renderSlotCard(slot, idx, 'blue', mySide === 'blue' && idx === mySlotIndex)
-            )}
-          </div>
-
-          {mySide === 'blue' && myWarnings.length > 0 && (
-            <div className="pt-2 space-y-1.5">
-              {myWarnings.slice(0, 3).map((w) => (
-                <div
-                  key={w.id}
-                  className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 px-2.5 py-1.5 text-[10.5px] text-rose-200 flex items-start gap-1.5"
-                >
-                  <ShieldAlert className="w-3.5 h-3.5 text-[#FF2A5F] shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold">{w.title}: </span>
-                    <span className="opacity-85">{w.detail}</span>
+            {myWarnings.length > 0 && (
+              <div className="pt-2 space-y-1.5">
+                {myWarnings.slice(0, 3).map((w) => (
+                  <div
+                    key={w.id}
+                    className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 px-2.5 py-1.5 text-[10.5px] text-rose-200 flex items-start gap-1.5"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 text-[#FF2A5F] shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold">{w.title}: </span>
+                      <span className="opacity-85">{w.detail}</span>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+                ))}
+              </div>
+            )}
+          </section>
 
         {/* Center: Pick-Order Smart Recommendations + Role Ban Advice + Bans Strip */}
         <section className="space-y-3.5">
@@ -1649,69 +1634,34 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
           </div>
         </section>
 
-        {/* Right: Red Side (Always Right like MLBB Lobby — Your Team when Red, Enemy when Blue!) */}
-        <section
-          className={`hud-panel rounded-xl p-3 space-y-2 ${
-            mySide === 'red' ? 'border border-[#FF2A5F]/50' : 'border border-slate-800'
-          }`}
-        >
+        {/* Right: ALWAYS ENEMY TEAM (just like MLBB Ranked — Red 2nd Pick or Blue 1st Pick!) */}
+        <section className="hud-panel rounded-xl p-3 space-y-2 border border-[#FF2A5F]/40">
           <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-slate-800">
             <h3 className="font-display text-base font-bold uppercase tracking-wider text-[#FF2A5F] flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#FF2A5F]" />
-              {mySide === 'red' ? 'My Team (Red)' : 'Enemy (Red)'}
+              {enemySide === 'red' ? 'Enemy (2nd Pick · Red)' : 'Enemy (1st Pick · Blue)'}
             </h3>
             <div className="flex items-center gap-1.5">
-              {mySide === 'red' ? (
-                onAutoSolveAllyLanes && (
-                  <button
-                    type="button"
-                    onClick={onAutoSolveAllyLanes}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00E5FF]/15 border border-[#00E5FF]/45 text-[9.5px] font-bold text-cyan-200 hover:bg-[#00E5FF]/25 cursor-pointer"
-                    title="Auto-predict all Red teammate lanes around your locked lane (you can still manually adjust any dropdown)"
-                  >
-                    <Sparkles className="w-2.5 h-2.5" />
-                    Auto Lanes
-                  </button>
-                )
-              ) : (
-                <button
-                  type="button"
-                  onClick={onAutoSolveEnemyLanes}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/18 border border-violet-400/45 text-[9.5px] font-bold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
-                  title="Reset all enemy slots to AI Auto-Lane and re-solve their most likely lanes live"
-                >
-                  <Sparkles className="w-2.5 h-2.5" />
-                  Auto Lanes
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={onAutoSolveEnemyLanes}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/18 border border-violet-400/45 text-[9.5px] font-bold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
+                title="Reset all enemy slots to AI Auto-Lane and re-solve their most likely lanes live"
+              >
+                <Sparkles className="w-2.5 h-2.5" />
+                Auto Lanes
+              </button>
               <span className="text-[10px] font-mono-num text-slate-400">
-                {redSlots.filter((s) => s.heroId).length}/5
+                {enemySlots.filter((s) => s.heroId).length}/5
               </span>
             </div>
           </div>
 
           <div className="space-y-2">
-            {redSlots.map((slot, idx) =>
-              renderSlotCard(slot, idx, 'red', mySide === 'red' && idx === mySlotIndex)
+            {enemySlots.map((slot, idx) =>
+              renderSlotCard(slot, idx, enemySide, false)
             )}
           </div>
-
-          {mySide === 'red' && myWarnings.length > 0 && (
-            <div className="pt-2 space-y-1.5">
-              {myWarnings.slice(0, 3).map((w) => (
-                <div
-                  key={w.id}
-                  className="rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 px-2.5 py-1.5 text-[10.5px] text-rose-200 flex items-start gap-1.5"
-                >
-                  <ShieldAlert className="w-3.5 h-3.5 text-[#FF2A5F] shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold">{w.title}: </span>
-                    <span className="opacity-85">{w.detail}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </section>
       </div>
 

@@ -2576,22 +2576,22 @@ export function App() {
             {arenaSubTab === 'draft' ? (
               <>
 
-                {/* Desktop 3-Column Esports Draft Arena (Blue | Center Analytics | Red) */}
+                {/* Desktop 3-Column Esports Draft Arena (ALWAYS Your Team Left | Center Analytics | Enemy Team Right — just like MLBB!) */}
                 <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_300px] xl:grid-cols-[350px_minmax(0,1fr)_350px] gap-4 items-start">
                   <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
                     <TeamColumn
-                      side="blue"
-                      isUserSide={mySide === 'blue'}
-                      slots={blueSlots}
-                      bans={blueBans}
+                      side={mySide}
+                      isUserSide={true}
+                      slots={mySide === 'blue' ? blueSlots : redSlots}
+                      bans={mySide === 'blue' ? blueBans : redBans}
                       banMode={banMode}
                       heroMap={heroMap}
                       bracket={bracket}
                       activeTarget={activeTarget}
-                      archetype={tacticalReport.blueArchetype}
-                      warnings={analysis.blueWarnings}
-                      damageMix={analysis.blueDamageMix}
-                      winProb={analysis.blueWinProb}
+                      archetype={mySide === 'blue' ? tacticalReport.blueArchetype : tacticalReport.redArchetype}
+                      warnings={mySide === 'blue' ? analysis.blueWarnings : analysis.redWarnings}
+                      damageMix={mySide === 'blue' ? analysis.blueDamageMix : analysis.redDamageMix}
+                      winProb={mySide === 'blue' ? analysis.blueWinProb : analysis.redWinProb}
                       enemyPositionForecasts={analysis.proFramework?.enemyPositionForecasts}
                       onSelectSlot={handleSelectSlot}
                       onClearPick={handleClearPick}
@@ -2610,18 +2610,18 @@ export function App() {
 
                   <div className={mobileTab === 'draft' ? 'block' : 'hidden lg:block'}>
                     <TeamColumn
-                      side="red"
-                      isUserSide={mySide === 'red'}
-                      slots={redSlots}
-                      bans={redBans}
+                      side={mySide === 'blue' ? 'red' : 'blue'}
+                      isUserSide={false}
+                      slots={mySide === 'blue' ? redSlots : blueSlots}
+                      bans={mySide === 'blue' ? redBans : blueBans}
                       banMode={banMode}
                       heroMap={heroMap}
                       bracket={bracket}
                       activeTarget={activeTarget}
-                      archetype={tacticalReport.redArchetype}
-                      warnings={analysis.redWarnings}
-                      damageMix={analysis.redDamageMix}
-                      winProb={analysis.redWinProb}
+                      archetype={mySide === 'blue' ? tacticalReport.redArchetype : tacticalReport.blueArchetype}
+                      warnings={mySide === 'blue' ? analysis.redWarnings : analysis.blueWarnings}
+                      damageMix={mySide === 'blue' ? analysis.redDamageMix : analysis.blueDamageMix}
+                      winProb={mySide === 'blue' ? analysis.redWinProb : analysis.blueWinProb}
                       enemyPositionForecasts={analysis.proFramework?.enemyPositionForecasts}
                       onSelectSlot={handleSelectSlot}
                       onClearPick={handleClearPick}

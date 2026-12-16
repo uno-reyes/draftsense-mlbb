@@ -220,7 +220,11 @@ export async function POST(request: Request): Promise<Response> {
     mode = body.testOnly ? 'test' : 'coach';
     const customKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
     const serverKeys = getServerApiKeys();
-    const keysToTry = customKey ? [customKey] : serverKeys;
+    const keysToTry = customKey
+      ? body.testOnly
+        ? [customKey]
+        : Array.from(new Set([customKey, ...serverKeys]))
+      : serverKeys;
 
     if (keysToTry.length === 0) {
       outcome = 'no_key';

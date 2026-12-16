@@ -267,7 +267,11 @@ async function invokeCoachBackendOrDirect(params: {
     if (direct.ok) {
       return { ...direct, usedServerKey: false };
     }
-    return { ok: false, error: direct.error };
+    // When explicitly testing a custom key in settings, surface its exact error.
+    // Otherwise, fall through to the working server-side /api/coach key so AI stays live!
+    if (params.testOnly) {
+      return { ok: false, error: direct.error };
+    }
   }
 
   // 2. Otherwise call the Vercel Serverless Function (/api/coach) backed by encrypted GEMINI_API_KEY!
