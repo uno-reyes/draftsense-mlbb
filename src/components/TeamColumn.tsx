@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Ban, Plus, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, Ban, Plus, ShieldAlert, Sparkles, X } from 'lucide-react';
 import type {
   ActiveTarget,
   BanMode,
@@ -41,7 +41,8 @@ interface TeamColumnProps {
   onSelectSlot: (target: ActiveTarget) => void;
   onClearPick: (side: TeamSide, index: number) => void;
   onClearBan: (side: TeamSide, index: number) => void;
-  onChangeSlotLane: (side: TeamSide, index: number, lane: Lane) => void;
+  onChangeSlotLane: (side: TeamSide, index: number, lane: Lane | 'AUTO') => void;
+  onAutoSolveLanes?: () => void;
 }
 
 export const TeamColumn: React.FC<TeamColumnProps> = ({
@@ -62,6 +63,7 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
   onClearPick,
   onClearBan,
   onChangeSlotLane,
+  onAutoSolveLanes,
 }) => {
   const isBlue = side === 'blue';
   const effectiveIsUserSide = isUserSide ?? isBlue;
@@ -144,12 +146,23 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
+            <p className="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
               <span
                 className="inline-block w-1.5 h-1.5 rounded-full"
                 style={{ backgroundColor: archetype.accent }}
               />
-              {archetype.shortLabel}
+              <span>{archetype.shortLabel}</span>
+              {effectiveIsUserSide && onAutoSolveLanes && (
+                <button
+                  type="button"
+                  onClick={onAutoSolveLanes}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00E5FF]/15 border border-[#00E5FF]/45 text-[9.5px] font-bold text-cyan-200 hover:bg-[#00E5FF]/25 cursor-pointer"
+                  title="AI auto-predicts the optimal lane for all 5 of your team's picks (you can still manually adjust any slot)"
+                >
+                  <Sparkles className="w-2.5 h-2.5" />
+                  AI Predict Lanes
+                </button>
+              )}
             </p>
           </div>
 
@@ -317,7 +330,7 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
               }`}
             >
               <div className="flex items-center gap-2.5">
-                {/* Lane Selector (Your Team ONLY) vs AI-Predicted / Unknown Lane Badge (Enemy Side ALWAYS) */}
+                {/* Lane Selector (Your Team: supports AI AUTO-Predict + manual override!) vs AI-Predicted Lane Badge (Enemy Side) */}
                 {effectiveIsUserSide ? (
                   <div
                     className="shrink-0"
@@ -327,17 +340,33 @@ export const TeamColumn: React.FC<TeamColumnProps> = ({
                       Select Lane
                     </label>
                     <div
-                      className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 ${LANE_COLORS[slot.lane]}`}
+                      className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 ${
+                        slot.laneAuto
+                          ? 'bg-[#00E5FF]/14 text-cyan-200 border-[#00E5FF]/45'
+                          : LANE_COLORS[slot.lane]
+                      }`}
+                      title={
+                        slot.laneAuto
+                          ? `AI Auto-Lane Predictor active: ${slot.lane} (pick any lane manually to lock)`
+                          : `Locked lane: ${slot.lane} (choose AUTO (AI) to let AI predict)`
+                      }
                     >
-                      <LaneIcon lane={slot.lane} className="w-3.5 h-3.5 shrink-0" />
+                      {slot.laneAuto ? (
+                        <Sparkles className="w-3 h-3 text-[#00E5FF] shrink-0" />
+                      ) : (
+                        <LaneIcon lane={slot.lane} className="w-3.5 h-3.5 shrink-0" />
+                      )}
                       <select
                         id={`lane-${side}-${idx}`}
-                        value={slot.lane}
+                        value={slot.laneAuto ? 'AUTO' : slot.lane}
                         onChange={(e) =>
-                          onChangeSlotLane(side, idx, e.target.value as Lane)
+                          onChangeSlotLane(side, idx, e.target.value as Lane | 'AUTO')
                         }
                         className="bg-transparent text-[10px] font-bold uppercase tracking-wider focus:outline-none cursor-pointer pr-0.5"
                       >
+                        <option value="AUTO" className="bg-[#121826] text-cyan-200">
+                          {hero ? `AI:${slot.lane}` : 'AUTO (AI)'}
+                        </option>
                         {LANES.map((lane) => (
                           <option
                             key={lane}

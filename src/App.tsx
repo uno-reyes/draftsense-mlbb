@@ -2597,6 +2597,19 @@ export function App() {
                       onClearPick={handleClearPick}
                       onClearBan={handleClearBan}
                       onChangeSlotLane={handleChangeSlotLane}
+                      onAutoSolveLanes={() => {
+                        const targetSlots = mySide === 'blue' ? blueSlots : redSlots;
+                        const oppSlots = mySide === 'blue' ? redSlots : blueSlots;
+                        const resolved = resolveAutoSlotLanes(
+                          targetSlots.map((s) => ({ ...s, laneAuto: true })),
+                          heroMap,
+                          oppSlots,
+                          bracket
+                        );
+                        if (mySide === 'blue') setBlueSlots(resolved);
+                        else setRedSlots(resolved);
+                        invalidateDeepCoach();
+                      }}
                     />
                   </div>
 
@@ -2627,6 +2640,19 @@ export function App() {
                       onClearPick={handleClearPick}
                       onClearBan={handleClearBan}
                       onChangeSlotLane={handleChangeSlotLane}
+                      onAutoSolveLanes={() => {
+                        const targetSlots = mySide === 'blue' ? blueSlots : redSlots;
+                        const oppSlots = mySide === 'blue' ? redSlots : blueSlots;
+                        const resolved = resolveAutoSlotLanes(
+                          targetSlots.map((s) => ({ ...s, laneAuto: true })),
+                          heroMap,
+                          oppSlots,
+                          bracket
+                        );
+                        if (mySide === 'blue') setBlueSlots(resolved);
+                        else setRedSlots(resolved);
+                        invalidateDeepCoach();
+                      }}
                     />
                   </div>
                 </div>
