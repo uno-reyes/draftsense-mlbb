@@ -33,6 +33,7 @@ import type {
 } from '../types/draft';
 import { LANES } from '../data/metaLoader';
 import { isTrapPick } from '../utils/draftCalculator';
+import { scoreSmartHeroSearch } from '../utils/quickHeroParser';
 import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
 import { evaluateHeroMapFit } from '../utils/mapDraftEngine';
 import {
@@ -202,11 +203,12 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
   }, [heroes, evalLane, bracket]);
 
   const filteredHeroes = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
+    const searchScores = new Map<string, number>();
 
     const list = heroes.filter((hero) => {
       if (hideTraps && isTrapPick(hero, bracket)) return false;
-      // All 133 heroes remain playable in EVERY lane unless user explicitly toggles "Native Only"!
+      // All 134 heroes remain playable in EVERY lane unless user explicitly toggles "Native Only"!
       if (laneFilter !== 'ALL' && onlyNativeLane && !hero.lanes.includes(laneFilter)) {
         return false;
       }
@@ -228,24 +230,20 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
       }
       if (q) {
         const compat = compatMap.get(hero.id);
-        const hay = [
-          hero.name,
-          hero.title,
-          ...hero.roles,
-          ...hero.lanes,
-          ...hero.tags,
-          hero.damageType,
-          compat?.tierLabel ?? '',
-          compat?.proNote ?? '',
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
+        const extraText = `${compat?.tierLabel ?? ''} ${compat?.proNote ?? ''}`;
+        const hit = scoreSmartHeroSearch(hero, q, heroes, extraText);
+        if (hit.score <= 0) return false;
+        searchScores.set(hero.id, hit.score);
       }
       return true;
     });
 
     return [...list].sort((a, b) => {
+      if (q) {
+        const saQ = searchScores.get(a.id) ?? 0;
+        const sbQ = searchScores.get(b.id) ?? 0;
+        if (sbQ !== saQ) return sbQ - saQ;
+      }
       const sa = a.stats[bracket];
       const sb = b.stats[bracket];
       if (sortBy === 'laneFit' || (laneFilter !== 'ALL' && sortBy === 'tier')) {
@@ -603,7 +601,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value.replace(/^\/+/, ''))}
             onKeyDown={handleSpeedDraftSubmit}
-            placeholder="Speed-Draft: press '/' to search, Enter to lock hero instantly..."
+            placeholder='Smart Search (/): hero, alias ("yz","xb"), typo, "s43", or "vs fanny" · Enter locks...'
             className="w-full pl-9 pr-32 py-2 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00E5FF]"
           />
           {firstAvailableMatch ? (

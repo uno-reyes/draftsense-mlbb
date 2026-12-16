@@ -2647,7 +2647,8 @@
         "zhuxin",
         "valir",
         "diggie",
-        "alpha"
+        "alpha",
+        "dori"
       ],
       "synergiesWith": [
         "floryn",
@@ -2677,7 +2678,8 @@
         "leomord": -2.23,
         "popol_and_kupa": -2.38,
         "johnson": 2.53,
-        "marcel": -2.58
+        "marcel": -2.58,
+        "dori": -2.3
       },
       "blindPickScore": 72,
       "empiricalSynergies": {
@@ -5507,7 +5509,8 @@
         "novaria",
         "yve",
         "granger",
-        "bruno"
+        "bruno",
+        "dori"
       ],
       "weakAgainst": [
         "khufra",
@@ -5546,7 +5549,8 @@
         "xavier": 2.16,
         "faramis": -2.15,
         "bane": -2.05,
-        "hirara": 1.81
+        "hirara": 1.81,
+        "dori": 3.4
       },
       "blindPickScore": 37,
       "empiricalSynergies": {
@@ -6087,7 +6091,8 @@
         "alpha",
         "zhuxin",
         "baxia",
-        "diggie"
+        "diggie",
+        "dori"
       ],
       "synergiesWith": [
         "angela",
@@ -6120,7 +6125,8 @@
         "aurora": -1.61,
         "edith": -2.64,
         "baxia": -2.73,
-        "saber": 2.67
+        "saber": 2.67,
+        "dori": -2.4
       },
       "blindPickScore": 73,
       "empiricalSynergies": {
@@ -8001,7 +8007,8 @@
         "yve",
         "vexana",
         "novaria",
-        "granger"
+        "granger",
+        "dori"
       ],
       "weakAgainst": [
         "khufra",
@@ -8043,7 +8050,8 @@
         "lolita": -1.8,
         "baxia": -2.31,
         "yin": -1.78,
-        "zhuxin": 2.27
+        "zhuxin": 2.27,
+        "dori": 2.9
       },
       "blindPickScore": 62,
       "empiricalSynergies": {
@@ -8586,7 +8594,8 @@
         "alpha",
         "zhuxin",
         "edith",
-        "claude"
+        "claude",
+        "dori"
       ],
       "synergiesWith": [
         "zhuxin",
@@ -8624,7 +8633,8 @@
         "valentina": 2.14,
         "estes": -2.71,
         "lukas": 2.55,
-        "argus": 1.99
+        "argus": 1.99,
+        "dori": -2.8
       },
       "blindPickScore": 55,
       "empiricalSynergies": {
@@ -9284,7 +9294,8 @@
         "beatrix",
         "granger",
         "layla",
-        "miya"
+        "miya",
+        "dori"
       ],
       "weakAgainst": [
         "minsitthar",
@@ -9333,7 +9344,8 @@
         "khaleed": 2.61,
         "guinevere": 2.47,
         "lolita": 2.8,
-        "lylia": 2.45
+        "lylia": 2.45,
+        "dori": 2.3
       },
       "blindPickScore": 62,
       "empiricalSynergies": {
@@ -9575,7 +9587,8 @@
         "lunox",
         "layla",
         "hanabi",
-        "miya"
+        "miya",
+        "dori"
       ],
       "weakAgainst": [
         "faramis",
@@ -9609,7 +9622,8 @@
         "valentina": -1.72,
         "wanwan": -2.34,
         "faramis": -1.78,
-        "hylos": -1.94
+        "hylos": -1.94,
+        "dori": 2.5
       },
       "blindPickScore": 75,
       "empiricalSynergies": {
@@ -10867,7 +10881,8 @@
         "pharsa",
         "yve",
         "novaria",
-        "xavier"
+        "xavier",
+        "dori"
       ],
       "weakAgainst": [
         "phoveus",
@@ -10904,7 +10919,8 @@
         "cici": -2,
         "chip": 2.96,
         "gatotkaca": 2.1,
-        "eudora": 1.91
+        "eudora": 1.91,
+        "dori": 2.8
       },
       "blindPickScore": 37,
       "empiricalSynergies": {
@@ -11146,7 +11162,10 @@
         "Poke-Zone"
       ],
       "strongAgainst": [
-        "hanabi"
+        "hanabi",
+        "miya",
+        "lesley",
+        "irithel"
       ],
       "weakAgainst": [
         "fanny",
@@ -11561,7 +11580,8 @@
         "layla",
         "hanabi",
         "novaria",
-        "aurora"
+        "aurora",
+        "dori"
       ],
       "weakAgainst": [
         "khufra",
@@ -11598,7 +11618,8 @@
         "novaria": 2.66,
         "gord": 2.59,
         "faramis": -2.55,
-        "cyclops": -2.87
+        "cyclops": -2.87,
+        "dori": 3.1
       },
       "blindPickScore": 58,
       "empiricalSynergies": {
@@ -13239,7 +13260,8 @@
         "lunox",
         "valentina",
         "luo_yi",
-        "alpha"
+        "alpha",
+        "dori"
       ],
       "synergiesWith": [
         "karrie",
@@ -13269,7 +13291,8 @@
         "kimmy": -1.92,
         "carmilla": -1.82,
         "gloo": -1.91,
-        "natan": -1.8
+        "natan": -1.8,
+        "dori": -2
       },
       "blindPickScore": 79,
       "empiricalSynergies": {
@@ -16717,7 +16740,8 @@
         "lunox",
         "zhuxin",
         "claude",
-        "alpha"
+        "alpha",
+        "dori"
       ],
       "synergiesWith": [
         "luo_yi",
@@ -16749,7 +16773,8 @@
         "yve": -3.25,
         "lesley": -1.81,
         "gord": -1.98,
-        "faramis": 1.86
+        "faramis": 1.86,
+        "dori": -2.6
       },
       "blindPickScore": 61,
       "empiricalSynergies": {
@@ -16992,7 +17017,8 @@
         "wanwan",
         "karrie",
         "benedetta",
-        "luo_yi"
+        "luo_yi",
+        "dori"
       ],
       "synergiesWith": [
         "vexana",
@@ -17024,7 +17050,8 @@
         "julian": 1.74,
         "lolita": 2.55,
         "alucard": 2.4,
-        "valir": -2.46
+        "valir": -2.46,
+        "dori": -2.2
       },
       "blindPickScore": 45,
       "empiricalSynergies": {

@@ -47,7 +47,7 @@ import {
 import { getHeroLaneCompatibility } from '../utils/laneCompatibility';
 import { getSeason42MapGameplan } from '../utils/mapDraftEngine';
 import { generateAiSoloQPickAdvice } from '../utils/geminiCoach';
-import type { QuickInputAction } from '../utils/quickHeroParser';
+import { scoreSmartHeroSearch, type QuickInputAction } from '../utils/quickHeroParser';
 import {
   DAMAGE_BADGE,
   HeroAvatar,
@@ -449,25 +449,24 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
   }, [heroes, targetEvalLane, bracket]);
 
   const filteredPickerHeroes = useMemo(() => {
-    const q = pickerSearch.trim().toLowerCase();
+    const q = pickerSearch.trim();
+    const searchScores = new Map<string, number>();
     return heroes
       .filter((h) => {
         if (!q) return true;
         const compat = pickerCompatMap.get(h.id);
-        return [
-          h.name,
-          h.title,
-          ...h.roles,
-          ...h.lanes,
-          ...h.tags,
-          compat?.tierLabel ?? '',
-          compat?.proNote ?? '',
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(q);
+        const extraText = `${compat?.tierLabel ?? ''} ${compat?.proNote ?? ''}`;
+        const hit = scoreSmartHeroSearch(h, q, heroes, extraText);
+        if (hit.score <= 0) return false;
+        searchScores.set(h.id, hit.score);
+        return true;
       })
       .sort((a, b) => {
+        if (q) {
+          const saQ = searchScores.get(a.id) ?? 0;
+          const sbQ = searchScores.get(b.id) ?? 0;
+          if (sbQ !== saQ) return sbQ - saQ;
+        }
         if (pickerLane !== 'ALL') {
           const ca = pickerCompatMap.get(a.id)?.compatibilityPct ?? 50;
           const cb = pickerCompatMap.get(b.id)?.compatibilityPct ?? 50;
