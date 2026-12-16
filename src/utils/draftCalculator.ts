@@ -961,6 +961,70 @@ export function calculateDraftAnalysis(
  *   - Mid Draft (2-3 enemies revealed): balanced Meta + Counter + Synergy + Blind Safety
  *   - Late Counter Slots (4-5 enemies revealed): doubles weight on Direct Empirical Hard Counters!
  */
+/**
+ * Season 43 ("Whimsical Tour" · Patch 2.2.30) live balance & battlefield modifier:
+ *  - Direct S43 hero buffs/new hero (+2.4..+2.8) & nerfs (-3.0)
+ *  - Indirect S43 battlefield rules: 5m Jungle Protection + Stacking Jungle Blessings,
+ *    EXP Lane yield & skill-level scaling buff, and Lv1 invade cheese reduction.
+ * Kept calibrated (-3.0..+3.5) so empirical counters & team comp math remain primary.
+ */
+const S43_DIRECT_BUFF_IDS = new Set([
+  'joy',
+  'lancelot',
+  'freya',
+  'ruby',
+  'mathilda',
+  'popol_and_kupa',
+  'franco',
+]);
+const S43_DIRECT_NERF_IDS = new Set(['masha', 'gloo', 'atlas']);
+const S43_LV1_INVADE_ROAM_IDS = new Set(['hilda', 'jawhead']);
+
+export function evaluateSeason43PatchFit(
+  hero: Hero,
+  lane: Lane
+): { scoreDelta: number; badge: string | null } {
+  let scoreDelta = 0;
+  let badge: string | null = null;
+
+  if (hero.id === 'dori') {
+    scoreDelta += 2.5;
+    badge = 'S43 New #134';
+  } else if (S43_DIRECT_BUFF_IDS.has(hero.id)) {
+    scoreDelta += 2.6;
+    badge = 'S43 Buffed';
+  } else if (hero.id === 'karrie') {
+    scoreDelta += 1.4;
+    badge = 'S43 S2 Fix';
+  } else if (S43_DIRECT_NERF_IDS.has(hero.id)) {
+    scoreDelta -= 3.0;
+    badge = 'S43 Nerfed';
+  }
+
+  // Indirect S43 battlefield rules
+  if (
+    lane === 'Jungle' &&
+    (hero.roles.includes('Assassin') || hero.attributes.mobility >= 78) &&
+    hero.powerSpikes.mid >= 82
+  ) {
+    scoreDelta += 1.5;
+    if (!badge) badge = 'S43 5m Shield + Stacks';
+  } else if (
+    lane === 'EXP' &&
+    hero.roles.includes('Fighter') &&
+    hero.powerSpikes.mid >= 80 &&
+    !S43_DIRECT_NERF_IDS.has(hero.id)
+  ) {
+    scoreDelta += 1.3;
+    if (!badge) badge = 'S43 EXP Scaling Buff';
+  } else if (lane === 'Roam' && S43_LV1_INVADE_ROAM_IDS.has(hero.id)) {
+    scoreDelta -= 1.6;
+    if (!badge) badge = 'S43 5m Jungle Shield';
+  }
+
+  return { scoreDelta: clamp(scoreDelta, -3.5, 3.8), badge };
+}
+
 export function getTopRecommendations(
   targetSide: TeamSide,
   targetSlotIndex: number,
@@ -1245,6 +1309,7 @@ export function getTopRecommendations(
 
     const mapFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
     const mapFitDelta = mapFit ? mapFit.scoreDelta : 0;
+    const s43PatchFit = evaluateSeason43PatchFit(candidate, targetLane);
 
     const totalScore = clamp(
       Math.round(
@@ -1254,7 +1319,8 @@ export function getTopRecommendations(
           mastery.scoreDelta +
           teamReadinessDelta +
           laneFitAdjustment +
-          mapFitDelta -
+          mapFitDelta +
+          s43PatchFit.scoreDelta -
           trapPenalty
       ),
       1,
@@ -1265,6 +1331,9 @@ export function getTopRecommendations(
       empMatches > 0 ? Number((empWrSum / empMatches).toFixed(1)) : undefined;
 
     const reasons: string[] = [];
+    if (s43PatchFit.badge && s43PatchFit.scoreDelta >= 2.0) {
+      reasons.push(s43PatchFit.badge);
+    }
     if (mapFit?.badge && (mapFit.scoreDelta >= 1.4 || mapFit.scoreDelta <= -1.0)) {
       reasons.push(mapFit.badge);
     }

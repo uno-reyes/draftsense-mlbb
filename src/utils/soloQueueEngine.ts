@@ -16,6 +16,7 @@ import type {
 import {
   clamp,
   evaluateHeroMatchup,
+  evaluateSeason43PatchFit,
   evaluateTeamComposition,
   getHeroMetaScore,
   isTrapPick,
@@ -234,7 +235,11 @@ export function getSoloQRecommendations(params: {
   limit?: number;
   playerProfile?: PlayerProfile | null;
   mapVariant?: MapVariantId;
-}): { context: SoloQPickContext; recommendations: SoloQRecommendation[] } {
+}): {
+  context: SoloQPickContext;
+  recommendations: SoloQRecommendation[];
+  wildCardPick: SoloQRecommendation | null;
+} {
   const {
     side,
     pickOrder,
@@ -244,7 +249,7 @@ export function getSoloQRecommendations(params: {
     bannedIds,
     heroes,
     bracket,
-    limit = 6,
+    limit = 5,
     playerProfile,
     mapVariant,
   } = params;
@@ -541,6 +546,7 @@ export function getSoloQRecommendations(params: {
     const trapPenalty = trap ? (isSurgicalOffMetaCounter ? 10 : 28) : 0;
     const mapFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
     const mapFitDelta = mapFit ? mapFit.scoreDelta : 0;
+    const s43PatchFit = evaluateSeason43PatchFit(candidate, effectiveLane);
 
     const totalScore = clamp(
       Math.round(
@@ -549,7 +555,8 @@ export function getSoloQRecommendations(params: {
           pickOrderFlexLift +
           laneFitAdj +
           mastery.scoreDelta +
-          mapFitDelta -
+          mapFitDelta +
+          s43PatchFit.scoreDelta -
           trapPenalty
       ),
       1,
@@ -571,6 +578,9 @@ export function getSoloQRecommendations(params: {
     }
 
     const reasons: string[] = [];
+    if (s43PatchFit.badge && s43PatchFit.scoreDelta >= 2.0) {
+      reasons.push(s43PatchFit.badge);
+    }
     if (mapFit?.badge && (mapFit.scoreDelta >= 1.4 || mapFit.scoreDelta <= -1.0)) {
       reasons.push(mapFit.badge);
     }
@@ -641,9 +651,80 @@ export function getSoloQRecommendations(params: {
   }
 
   results.sort((a, b) => b.totalScore - a.totalScore || b.counterScore - a.counterScore);
+  const topRecommendations = results.slice(0, limit);
+  const topIds = new Set(topRecommendations.map((r) => r.hero.id));
+
+  // Select 1 "Crazy / Dark-Horse Pocket Pick" — an unrecognized low-pick-rate sleeper or off-meta flex
+  // that isn't in the Top 5 yet secretly fits/counters THIS exact draft!
+  const wildCardCandidates = results
+    .filter((r) => {
+      if (topIds.has(r.hero.id)) return false;
+      if (r.totalScore < 50) return false;
+      if (r.isTrap && r.counterScore < 68) return false;
+      const st = r.hero.stats[bracket];
+      const isLowRecognition = st.pickRate <= 6.0 && st.banRate <= 15.0;
+      const isOffMetaFlex =
+        Boolean(r.recommendedLane) && !r.hero.lanes.includes(r.recommendedLane!);
+      return isLowRecognition || isOffMetaFlex;
+    })
+    .map((r) => {
+      const st = r.hero.stats[bracket];
+      const isOffMetaFlex =
+        Boolean(r.recommendedLane) && !r.hero.lanes.includes(r.recommendedLane!);
+      const rarityBonus = Math.max(0, 6.5 - Math.min(6.5, st.pickRate)) * 2.1;
+      const flexSurprise = isOffMetaFlex ? 7.5 : 0;
+      const s43Bonus =
+        r.hero.patchStatus === 'new' || r.hero.patchStatus === 'buffed' ? 5.5 : 0;
+      const crazyScore =
+        r.counterScore * 0.42 +
+        r.synergyScore * 0.24 +
+        r.blindSafetyScore * 0.14 +
+        r.totalScore * 0.2 +
+        rarityBonus +
+        flexSurprise +
+        s43Bonus;
+
+      const wildCardTag = isOffMetaFlex
+        ? `OFF-META ${r.recommendedLane} FLEX`
+        : st.pickRate <= 2.5
+          ? `HIDDEN SLEEPER · ${st.pickRate.toFixed(1)}% PICK`
+          : `DARK HORSE · ${st.pickRate.toFixed(1)}% PICK`;
+
+      const whyParts: string[] = [];
+      if (r.countersMatched.length > 0) {
+        whyParts.push(`surprise hard-counters ${r.countersMatched.slice(0, 2).join(' & ')}`);
+      }
+      if (r.fillsGap) {
+        whyParts.push(`quietly fixes ${r.fillsGap.toLowerCase()}`);
+      }
+      if (r.hero.patchStatus === 'new' || r.hero.patchStatus === 'buffed') {
+        whyParts.push('boosted in Season 43 Patch 2.2.30');
+      }
+      if (whyParts.length === 0) {
+        whyParts.push(
+          isOffMetaFlex
+            ? `unexpected ${r.recommendedLane} angle (${r.laneCompatPct ?? 72}% fit) that catches opponents off-guard`
+            : `strong ${r.synergyScore} team fit & ${r.blindSafetyScore}% blind safety that nobody expects`
+        );
+      }
+
+      return {
+        rec: {
+          ...r,
+          wildCardTag,
+          wildCardReason: `Unrecognized pocket angle (${st.pickRate.toFixed(1)}% PR) — ${whyParts.join('; ')}.`,
+        },
+        crazyScore,
+      };
+    })
+    .sort((a, b) => b.crazyScore - a.crazyScore);
+
+  const wildCardPick = wildCardCandidates[0]?.rec ?? null;
+
   return {
     context: effectiveContext,
-    recommendations: results.slice(0, limit),
+    recommendations: topRecommendations,
+    wildCardPick,
   };
 }
 

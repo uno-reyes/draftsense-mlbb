@@ -1066,6 +1066,8 @@ export interface SoloQRecommendation {
   laneCompatLabel?: string;
   isTournamentFlex?: boolean;
   recommendedLane?: Lane;
+  wildCardTag?: string;
+  wildCardReason?: string;
 }
 
 export interface SoloQBanSuggestion {

@@ -170,7 +170,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
     return set;
   }, [blueBans, redBans, activeBanPerSide]);
 
-  const { context, recommendations } = useMemo(
+  const { context, recommendations, wildCardPick } = useMemo(
     () =>
       getSoloQRecommendations({
         side: mySide,
@@ -181,7 +181,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         bannedIds: bannedHeroIds,
         heroes,
         bracket,
-        limit: 6,
+        limit: 5,
         playerProfile,
         mapVariant,
       }),
@@ -1203,7 +1203,7 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
               <div>
                 <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wider text-white flex items-center gap-2">
                   <Crown className="w-4 h-4 text-[#F5B700]" />
-                  Best Picks For You —{' '}
+                  Top 5 Best Picks + 1 Crazy Pick —{' '}
                   <span className="text-[#F5B700]">
                     S{myPickOrder} {myLane === 'ALL' ? 'Flex' : myLane}
                   </span>
@@ -1466,6 +1466,105 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                   </div>
                 );
               })}
+
+              {/* 6th Card: 1 CRAZY / DARK-HORSE POCKET PICK (Suitable but unrecognized!) */}
+              {wildCardPick && (() => {
+                const wc = wildCardPick;
+                const st = wc.hero.stats[bracket];
+                return (
+                  <div
+                    key={`wildcard-${wc.hero.id}`}
+                    className="rounded-xl bg-gradient-to-br from-fuchsia-950/55 via-[#131026] to-[#0D1320] border-2 border-fuchsia-400/65 hover:border-fuchsia-300 p-3 flex flex-col justify-between transition-all shadow-[0_0_24px_rgba(217,70,239,0.16)]"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1.5 mb-2">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase tracking-wider bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/55">
+                          <Sparkles className="w-3 h-3 text-fuchsia-300" />
+                          CRAZY POCKET PICK
+                        </span>
+                        <span className="text-[9.5px] font-mono-num font-bold text-fuchsia-300/90 uppercase">
+                          {wc.wildCardTag ?? 'OFF-RADAR SLEEPER'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-start gap-2.5">
+                        <div className="relative">
+                          <HeroAvatar hero={wc.hero} size="md" ringColor="#E879F9" />
+                          <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-fuchsia-400 text-[#0A0E17] text-[10px] font-mono-num font-extrabold flex items-center justify-center shadow">
+                            ★
+                          </span>
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-display font-bold text-base text-white truncate">
+                              {wc.hero.name}
+                            </span>
+                            <span className="font-mono-num text-sm font-extrabold text-fuchsia-300">
+                              {wc.totalScore}
+                              <span className="text-[10px] text-slate-400">/99</span>
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <TierBadge tier={st.tier} compact />
+                            {wc.laneCompatPct !== undefined && (
+                              <span className="text-[9px] font-mono-num font-bold px-1.5 py-0.5 rounded border bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/45">
+                                {wc.laneCompatPct}% {wc.recommendedLane ?? (myLane === 'ALL' ? 'Flex' : myLane)}
+                              </span>
+                            )}
+                            <span className="text-[10px] font-mono-num text-slate-300 ml-auto">
+                              {st.winRate.toFixed(1)}% WR
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Mini Telemetry Meters */}
+                      <div className="grid grid-cols-3 gap-1.5 mt-2.5 text-[10px]">
+                        <div className="rounded bg-[#121024] border border-fuchsia-500/25 px-2 py-1 text-center">
+                          <div className="text-slate-400">Blind Safe</div>
+                          <div className="font-mono-num font-bold text-fuchsia-200">
+                            {wc.blindSafetyScore}%
+                          </div>
+                        </div>
+                        <div className="rounded bg-[#121024] border border-fuchsia-500/25 px-2 py-1 text-center">
+                          <div className="text-slate-400">Counter</div>
+                          <div className="font-mono-num font-bold text-[#00E5FF]">
+                            {wc.counterScore}
+                          </div>
+                        </div>
+                        <div className="rounded bg-[#121024] border border-fuchsia-500/25 px-2 py-1 text-center">
+                          <div className="text-slate-400">Team Fit</div>
+                          <div className="font-mono-num font-bold text-emerald-300">
+                            {wc.synergyScore}
+                          </div>
+                        </div>
+                      </div>
+
+                      {wc.wildCardReason && (
+                        <div className="mt-2 rounded-lg bg-fuchsia-500/12 border border-fuchsia-400/30 px-2 py-1.5 text-[10.5px] text-fuchsia-100 leading-snug">
+                          {wc.wildCardReason}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAssignHeroToTarget(wc.hero.id, {
+                          type: 'pick',
+                          side: mySide,
+                          index: mySlotIndex,
+                        })
+                      }
+                      className="mt-2.5 w-full py-1.5 rounded-lg text-xs font-bold bg-fuchsia-500/25 text-fuchsia-100 border border-fuchsia-400/60 hover:bg-fuchsia-400 hover:text-[#0A0E17] transition-colors cursor-pointer"
+                    >
+                      Lock Crazy Pick: {wc.hero.name}
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
