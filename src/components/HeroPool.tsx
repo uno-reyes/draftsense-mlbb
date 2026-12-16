@@ -390,7 +390,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
           laneCompatLabel: det?.laneCompatLabel ?? compat?.tierLabel,
           isTournamentFlex: det?.isTournamentFlex ?? compat?.isTournamentFlex,
           empiricalEdgePct: det?.empiricalEdgePct,
-          projectedWinDeltaPct: act.projectedWinDeltaPct,
+          projectedWinDeltaPct: act.projectedWinDeltaPct ?? det?.winProbDelta,
           mplContestPct:
             act.mplContestPct ??
             Math.round(h.proTournament?.contestRate ?? h.stats.pro_meta.pickRate + h.stats.pro_meta.banRate),

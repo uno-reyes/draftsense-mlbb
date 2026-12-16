@@ -175,7 +175,16 @@ function qwertyTypoDistance(a: string, b: string, maxDist = 2.4): number {
     for (let j = 1; j <= lb; j++) {
       const ca = a[i - 1];
       const cb = b[j - 1];
-      const subCost = ca === cb ? 0 : isAdjacentQwerty(ca, cb) ? 0.55 : 1.0;
+      const subCost =
+        ca === cb
+          ? 0
+          : isAdjacentQwerty(ca, cb) ||
+              (ca === 'i' && cb === 'y') ||
+              (ca === 'y' && cb === 'i') ||
+              (ca === 'c' && cb === 'k') ||
+              (ca === 'k' && cb === 'c')
+            ? 0.55
+            : 1.0;
       let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + subCost);
       if (i > 1 && j > 1 && ca === b[j - 2] && a[i - 2] === cb) {
         val = Math.min(val, dp[i - 2][j - 2] + 0.6);
@@ -216,7 +225,7 @@ export function scoreHeroQuery(hero: Hero, rawQuery: string): number {
 
   // QWERTY-aware typo tolerance on 3+ char queries (full name, squashed name, prefix, or multi-word token)
   if (q.length >= 3) {
-    const maxDist = q.length >= 7 ? 2.4 : q.length >= 5 ? 1.85 : 1.15;
+    const maxDist = q.length >= 7 ? 2.4 : q.length >= 5 ? 1.85 : q.length === 4 ? 1.55 : 1.15;
     let bestDist = qwertyTypoDistance(q, normName, maxDist);
     if (qSq !== q || nameSq !== normName) {
       bestDist = Math.min(bestDist, qwertyTypoDistance(qSq, nameSq, maxDist));
