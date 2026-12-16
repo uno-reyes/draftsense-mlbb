@@ -288,9 +288,46 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
     return set;
   }, [bannedHeroIds, pickedHeroIds]);
 
-  // 2-Second Solo-Q Speed-Input ('/' to focus, Enter to instant-lock into active Solo-Q slot!)
+  // 2-Second Solo-Q Speed-Input ('/' to focus, Enter to instant-lock!)
+  // Phase 1: Simultaneous Blind Bans (auto-dedupes mirror bans when both teams ban the same hero!)
+  // Phase 2: Exact 1-2-2-2-2-1 Snake Picks (Blue S1 -> Red S1/S2 -> Blue S2/S3 -> Red S3/S4 -> Blue S4/S5 -> Red S5)
   const [speedQuery, setSpeedQuery] = useState('');
+  const [soloInputPhase, setSoloInputPhase] = useState<'bans' | 'picks'>(() =>
+    pickedHeroIds.size > 0 ? 'picks' : 'bans'
+  );
   const speedInputRef = useRef<HTMLInputElement | null>(null);
+
+  const unifiedBlindBans = useMemo(() => {
+    const list: { heroId: string; hero: Hero; side: TeamSide; index: number }[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < activeBanPerSide; i++) {
+      const bId = blueBans[i];
+      if (bId && !seen.has(bId)) {
+        const h = heroMap.get(bId);
+        if (h) {
+          seen.add(bId);
+          list.push({ heroId: bId, hero: h, side: 'blue', index: i });
+        }
+      }
+      const rId = redBans[i];
+      if (rId && !seen.has(rId)) {
+        const h = heroMap.get(rId);
+        if (h) {
+          seen.add(rId);
+          list.push({ heroId: rId, hero: h, side: 'red', index: i });
+        }
+      }
+    }
+    return list;
+  }, [blueBans, redBans, activeBanPerSide, heroMap]);
+
+  // If user clicks a specific pick slot or picks begin, auto-switch Speed Input to 1-2-2-2-2-1 Picks mode
+  useEffect(() => {
+    if (pickedHeroIds.size > 0 && soloInputPhase === 'bans') {
+      setSoloInputPhase('picks');
+    }
+  }, [pickedHeroIds.size, soloInputPhase]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -331,9 +368,49 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
       .slice(0, 5);
   }, [speedQuery, heroes, unavailableHeroIds, bracket]);
 
+  // Find the exact next open pick in MLBB 1-2-2-2-2-1 snake order
+  const findFirstOpenSnakePick = (): ActiveTarget => {
+    const order: { side: TeamSide; index: number }[] = [
+      { side: 'blue', index: 0 }, // T1: Blue S1 (1)
+      { side: 'red', index: 0 },  // T2: Red S1 (2)
+      { side: 'red', index: 1 },  // T3: Red S2
+      { side: 'blue', index: 1 }, // T4: Blue S2 (2)
+      { side: 'blue', index: 2 }, // T5: Blue S3
+      { side: 'red', index: 2 },  // T6: Red S3 (2)
+      { side: 'red', index: 3 },  // T7: Red S4
+      { side: 'blue', index: 3 }, // T8: Blue S4 (2)
+      { side: 'blue', index: 4 }, // T9: Blue S5
+      { side: 'red', index: 4 },  // T10: Red S5 (1)
+    ];
+    for (const step of order) {
+      const list = step.side === 'blue' ? blueSlots : redSlots;
+      if (!list[step.index]?.heroId) {
+        return { type: 'pick', side: step.side, index: step.index };
+      }
+    }
+    return { type: 'pick', side: mySide, index: myPickOrder - 1 };
+  };
+
+  const handleStartSnakePicks = () => {
+    setSoloInputPhase('picks');
+    const nextPick = findFirstOpenSnakePick();
+    onSelectSoloTarget(nextPick);
+    requestAnimationFrame(() => speedInputRef.current?.focus());
+  };
+
   const handleSpeedLock = (heroId: string) => {
+    if (soloInputPhase === 'bans') {
+      handleQuickBan(heroId);
+      setSpeedQuery('');
+      // If all unique ban slots are full, automatically transition into 1-2-2-2-2-1 Picks!
+      if (unifiedBlindBans.length + 1 >= banMode) {
+        setSoloInputPhase('picks');
+        onSelectSoloTarget(findFirstOpenSnakePick());
+      }
+      return;
+    }
     const target: ActiveTarget =
-      soloTarget ?? { type: 'pick', side: mySide, index: myPickOrder - 1 };
+      soloTarget && soloTarget.type === 'pick' ? soloTarget : findFirstOpenSnakePick();
     onAssignHeroToTarget(heroId, target);
     setSpeedQuery('');
   };
@@ -884,76 +961,185 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         </div>
       </section>
 
-      {/* Unified 2-Second Speed-Input Bar docked directly above Live Slots & Best Picks ('/' + Enter + Undo!) */}
-      <div className="hud-panel rounded-xl px-3 py-2.5 border border-[#F5B700]/40 flex flex-wrap items-center gap-2.5">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B700] shrink-0">
-          <Zap className="w-3.5 h-3.5 fill-current" />
-          <span>Speed Input</span>
-          {soloTarget && (
-            <span className="px-1.5 py-0.5 rounded bg-[#0A0E17] border border-slate-700 text-[10px] font-mono-num text-slate-200 uppercase">
-              {soloTarget.side} {soloTarget.type} #{soloTarget.index + 1}
-            </span>
-          )}
-        </div>
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            ref={speedInputRef}
-            type="text"
-            value={speedQuery}
-            onChange={(e) => setSpeedQuery(e.target.value.replace(/^\/+/, ''))}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && speedMatches[0]) {
-                e.preventDefault();
-                handleSpeedLock(speedMatches[0].id);
-              } else if (e.key === 'Escape') {
-                setSpeedQuery('');
-                speedInputRef.current?.blur();
-              }
-            }}
-            placeholder="Press '/' to type enemy/ally hero, then Enter to instant-lock..."
-            className="w-full pl-8 pr-28 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5B700]"
-          />
-          {speedMatches[0] ? (
+      {/* Unified Ranked Solo-Q 2-Phase Input Bar: (1) Simultaneous Blind Bans -> (2) Auto 1-2-2-2-2-1 Snake Picks */}
+      <div className="hud-panel rounded-xl px-3 py-2.5 border border-[#F5B700]/45 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 2-Phase Toggle: Blind Bans vs 1-2-2-2-2-1 Picks */}
+          <div className="inline-flex items-center rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 shrink-0">
             <button
               type="button"
-              onClick={() => handleSpeedLock(speedMatches[0].id)}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F5B700] text-[#0A0E17] text-[10px] font-extrabold hover:brightness-110 cursor-pointer"
+              onClick={() => {
+                setSoloInputPhase('bans');
+                requestAnimationFrame(() => speedInputRef.current?.focus());
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                soloInputPhase === 'bans'
+                  ? 'bg-[#FF2A5F]/22 text-rose-200 border border-[#FF2A5F]/55'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+              title="Simultaneous Blind Bans — enter all revealed banned heroes (mirror bans auto-deduped!)"
             >
-              Enter: {speedMatches[0].name}
+              <Ban className="w-3 h-3" />
+              <span>1. Blind Bans ({unifiedBlindBans.length}/{banMode})</span>
             </button>
-          ) : (
-            <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-num text-slate-500 pointer-events-none">
-              <kbd className="px-1 rounded bg-slate-800 border border-slate-700 text-slate-300">/</kbd>
-              Fast Log
+            <button
+              type="button"
+              onClick={handleStartSnakePicks}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                soloInputPhase === 'picks'
+                  ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/55'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+              title="Start or continue the exact MLBB 1-2-2-2-2-1 Pick Pattern"
+            >
+              <Zap className="w-3 h-3 fill-current" />
+              <span>2. Picks (1-2-2-2-2-1)</span>
+            </button>
+          </div>
+
+          {/* Active Step Pill */}
+          {soloInputPhase === 'picks' && soloTarget && soloTarget.type === 'pick' && (
+            <span
+              className={`px-2 py-1 rounded-md text-[10.5px] font-mono-num font-extrabold uppercase border shrink-0 ${
+                soloTarget.side === mySide && soloTarget.index === myPickOrder - 1
+                  ? 'bg-[#F5B700]/22 text-[#F5B700] border-[#F5B700]/60'
+                  : soloTarget.side === 'blue'
+                    ? 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/45'
+                    : 'bg-[#FF2A5F]/15 text-[#FF2A5F] border-[#FF2A5F]/45'
+              }`}
+            >
+              T{getGlobalTurn(soloTarget.side, (soloTarget.index + 1) as PickOrder)} ·{' '}
+              {soloTarget.side === mySide && soloTarget.index === myPickOrder - 1
+                ? `YOUR PICK (${soloTarget.side} S${soloTarget.index + 1})`
+                : `${soloTarget.side} S${soloTarget.index + 1}`}
             </span>
           )}
-        </div>
-        {speedMatches.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1">
-            {speedMatches.slice(1, 4).map((h) => (
+
+          {/* Fast Keyboard Input */}
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              ref={speedInputRef}
+              type="text"
+              value={speedQuery}
+              onChange={(e) => setSpeedQuery(e.target.value.replace(/^\/+/, ''))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && speedMatches[0]) {
+                  e.preventDefault();
+                  handleSpeedLock(speedMatches[0].id);
+                } else if (e.key === 'Escape') {
+                  setSpeedQuery('');
+                  speedInputRef.current?.blur();
+                }
+              }}
+              placeholder={
+                soloInputPhase === 'bans'
+                  ? "Type revealed blind bans + Enter (mirror bans auto-deduped)..."
+                  : "Press '/' to type next 1-2-2-2-2-1 pick + Enter..."
+              }
+              className="w-full pl-8 pr-28 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5B700]"
+            />
+            {speedMatches[0] ? (
               <button
-                key={h.id}
                 type="button"
-                onClick={() => handleSpeedLock(h.id)}
-                className="px-2 py-1 rounded-md text-[10.5px] font-semibold bg-[#0A0E17] border border-slate-700 text-slate-200 hover:border-[#00E5FF] hover:text-[#00E5FF] cursor-pointer"
+                onClick={() => handleSpeedLock(speedMatches[0].id)}
+                className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold hover:brightness-110 cursor-pointer ${
+                  soloInputPhase === 'bans'
+                    ? 'bg-[#FF2A5F] text-white'
+                    : 'bg-[#F5B700] text-[#0A0E17]'
+                }`}
               >
-                {h.name}
+                Enter: {soloInputPhase === 'bans' ? 'Ban' : 'Lock'} {speedMatches[0].name}
               </button>
-            ))}
+            ) : (
+              <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-num text-slate-500 pointer-events-none">
+                <kbd className="px-1 rounded bg-slate-800 border border-slate-700 text-slate-300">/</kbd>
+                Fast Log
+              </span>
+            )}
           </div>
-        )}
-        {onUndo && (
-          <button
-            type="button"
-            disabled={!canUndo}
-            onClick={onUndo}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#0A0E17] border border-slate-700 text-slate-200 hover:border-[#F5B700] hover:text-[#F5B700] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
-            title="Undo last Solo-Q pick or ban (Ctrl+Z)"
-          >
-            <Undo2 className="w-3.5 h-3.5" />
-            <span>Undo</span>
-          </button>
+
+          {speedMatches.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1">
+              {speedMatches.slice(1, 4).map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => handleSpeedLock(h.id)}
+                  className="px-2 py-1 rounded-md text-[10.5px] font-semibold bg-[#0A0E17] border border-slate-700 text-slate-200 hover:border-[#00E5FF] hover:text-[#00E5FF] cursor-pointer"
+                >
+                  {h.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {soloInputPhase === 'bans' && (
+            <button
+              type="button"
+              onClick={handleStartSnakePicks}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#00E5FF] text-[#0A0E17] hover:brightness-110 cursor-pointer shrink-0"
+              title="Done entering blind bans (even if mirror bans left fewer than 10) — jump straight to Blue S1!"
+            >
+              <span>Done Bans → Start Picks</span>
+            </button>
+          )}
+
+          {onUndo && (
+            <button
+              type="button"
+              disabled={!canUndo}
+              onClick={onUndo}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#0A0E17] border border-slate-700 text-slate-200 hover:border-[#F5B700] hover:text-[#F5B700] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+              title="Undo last Solo-Q pick or ban (Ctrl+Z)"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>Undo</span>
+            </button>
+          )}
+        </div>
+
+        {/* Unified Blind-Ban Chip Strip (handles 6-10 unique bans cleanly when teams mirror-ban!) */}
+        {soloInputPhase === 'bans' && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-800/80 text-[10.5px]">
+            <span className="text-slate-400 font-semibold mr-1">
+              Revealed Bans ({unifiedBlindBans.length} unique):
+            </span>
+            {unifiedBlindBans.length === 0 ? (
+              <span className="text-slate-500">
+                Type banned heroes above or tap hot bans:
+              </span>
+            ) : (
+              unifiedBlindBans.map((b) => (
+                <button
+                  key={`ub-${b.heroId}`}
+                  type="button"
+                  onClick={() => onClearBan(b.side, b.index)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FF2A5F]/15 border border-[#FF2A5F]/40 text-rose-200 hover:bg-[#FF2A5F]/25 cursor-pointer"
+                  title={`Remove ${b.hero.name} ban`}
+                >
+                  <span>{b.hero.name}</span>
+                  <X className="w-3 h-3 opacity-75" />
+                </button>
+              ))
+            )}
+            {/* 1-Tap Hot Meta Bans for 2-second blind ban entry */}
+            {roleBans
+              .filter((rb) => !bannedHeroIds.has(rb.hero.id) && !pickedHeroIds.has(rb.hero.id))
+              .slice(0, 5)
+              .map((rb) => (
+                <button
+                  key={`quick-ban-${rb.hero.id}`}
+                  type="button"
+                  onClick={() => handleSpeedLock(rb.hero.id)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0A0E17] border border-slate-700/80 text-slate-300 hover:border-[#FF2A5F]/60 hover:text-rose-200 cursor-pointer"
+                  title={`1-tap ban ${rb.hero.name} (${rb.reason})`}
+                >
+                  <Plus className="w-2.5 h-2.5 text-[#FF2A5F]" />
+                  <span>{rb.hero.name}</span>
+                </button>
+              ))}
+          </div>
         )}
       </div>
 
