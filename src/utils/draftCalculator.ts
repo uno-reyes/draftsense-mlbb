@@ -2,7 +2,9 @@ import type {
   ActiveTarget,
   DesiredCompSelection,
   DraftAnalysisResult,
+  DraftPositionGuidance,
   DraftSlot,
+  EnemyBanTelegraph,
   Hero,
   Lane,
   MapVariantId,
@@ -1025,6 +1027,184 @@ export function evaluateSeason43PatchFit(
   return { scoreDelta: clamp(scoreDelta, -3.5, 3.8), badge };
 }
 
+/**
+ * Upgrade 1: Role-Specific Matchup Weighting (1v1 Lane vs 3v3 River vs 5v5 Teamfight).
+ * Since evaluateHeroMatchup already applies 1.25x for sameLane, we refine by role:
+ *  - EXP & Gold 1v1 lane matchup -> 1.55x total (1.24x extra on sameLane)
+ *  - Jungle vs Jungle Retri/tempo mirror -> 1.35x total (1.08x extra on sameLane)
+ *  - Mid & Roam vs enemy Jungle / Gold / Mid (river 3v3 & backline access) -> 1.30x
+ */
+export function getRoleMatchupMultiplier(myLane: Lane, enemyLane: Lane): number {
+  const sameLane = myLane === enemyLane;
+  if (sameLane && (myLane === 'EXP' || myLane === 'Gold')) return 1.24;
+  if (sameLane && myLane === 'Jungle') return 1.08;
+  if (
+    !sameLane &&
+    (myLane === 'Mid' || myLane === 'Roam') &&
+    (enemyLane === 'Jungle' || enemyLane === 'Gold' || enemyLane === 'Mid')
+  ) {
+    return 1.3;
+  }
+  return 1.0;
+}
+
+/**
+ * Upgrade 2: Phase-Aware Drafting Position Advisor (Which roles to lock NOW vs hold for Last Pick).
+ */
+export function getDraftPositionGuidance(
+  side: TeamSide,
+  pickSlotIndex: number,
+  openLanes: Lane[]
+): DraftPositionGuidance {
+  const slotNum = pickSlotIndex + 1;
+  const has = (l: Lane) => openLanes.includes(l);
+
+  if (side === 'blue' && slotNum === 1) {
+    return {
+      phaseLabel: 'Phase 1 · First Pick (T1)',
+      headline: 'Lock high-contest Flex / Jungle / Mid — hold EXP & Gold to avoid free counters.',
+      optimalLanes: (['Jungle', 'Mid', 'Roam'] as Lane[]).filter(has),
+      holdLanes: (['EXP', 'Gold'] as Lane[]).filter(has),
+      isLastPickWindow: false,
+    };
+  }
+  if (side === 'red' && slotNum <= 2) {
+    return {
+      phaseLabel: `Phase 1 · Double Pick (S${slotNum})`,
+      headline: 'Pair a safe Jungle/Roam/Mid core + flex disguise — save S4/S5 for EXP/Gold counters.',
+      optimalLanes: (['Jungle', 'Roam', 'Mid'] as Lane[]).filter(has),
+      holdLanes: (['EXP', 'Gold'] as Lane[]).filter(has),
+      isLastPickWindow: false,
+    };
+  }
+  if (side === 'blue' && slotNum <= 3) {
+    return {
+      phaseLabel: `Phase 1 Answer (S${slotNum})`,
+      headline: 'Lock Mid/Roam synergy or flexible side-laner while keeping 1 counter lane hidden.',
+      optimalLanes: (['Mid', 'Roam', 'Jungle'] as Lane[]).filter(has),
+      holdLanes: (['EXP', 'Gold'] as Lane[]).filter(has),
+      isLastPickWindow: false,
+    };
+  }
+  if (side === 'red' && slotNum === 5) {
+    return {
+      phaseLabel: 'Last-Pick Trump Card (T10)',
+      headline: '100% enemy roster visible — lock a surgical Hard Counter (EXP / Gold / Jungle)!',
+      optimalLanes: (['EXP', 'Gold', 'Jungle'] as Lane[]).filter(has),
+      holdLanes: [],
+      isLastPickWindow: true,
+    };
+  }
+  return {
+    phaseLabel: `Phase 2 · Counter Window (S${slotNum})`,
+    headline: 'Punish revealed enemy lanes & close missing frontline, CC, or Magic/Physical gaps.',
+    optimalLanes: (['EXP', 'Gold', 'Jungle', 'Mid', 'Roam'] as Lane[]).filter(has),
+    holdLanes: [],
+    isLastPickWindow: slotNum >= 4,
+  };
+}
+
+/**
+ * Upgrade 3: Enemy Ban-Telegraph Counter & Steal Boost.
+ */
+export function evaluateEnemyBanTelegraph(enemyBanIds: string[]): EnemyBanTelegraph {
+  const bans = new Set(enemyBanIds.filter(Boolean));
+  if (bans.has('diggie')) {
+    return {
+      detected: true,
+      headline: 'Enemy banned Diggie → Telegraphing AoE Wombo-Combo (Atlas/Tigreal/Minotaur/Kalea)!',
+      telegraphedStyle: 'wombo',
+      boostHeroIds: ['akai', 'faramis', 'chou', 'wanwan', 'valentina', 'khufra', 'valir'],
+      badgeText: 'Anti-Wombo (Diggie Ban Read)',
+    };
+  }
+  if (bans.has('phoveus') || bans.has('khufra') || bans.has('minsitthar')) {
+    return {
+      detected: true,
+      headline: 'Enemy banned anti-dash → Telegraphing Hyper-Dash Divers (Fanny/Ling/Joy/Lancelot/Harith)!',
+      telegraphedStyle: 'dash',
+      boostHeroIds: ['franco', 'kaja', 'phoveus', 'khufra', 'minsitthar', 'saber', 'ruby'],
+      badgeText: 'Anti-Dash (Enemy Ban Read)',
+    };
+  }
+  if (bans.has('baxia') || bans.has('luo_yi')) {
+    return {
+      detected: true,
+      headline: 'Enemy banned anti-heal/clump → Telegraphing Heavy Heal / UBE Sustain (Estes/Floryn/Uranus)!',
+      telegraphedStyle: 'sustain',
+      boostHeroIds: ['baxia', 'luo_yi', 'dyrroth', 'karrie', 'lunox', 'dori'],
+      badgeText: 'Anti-Sustain (Ban Read)',
+    };
+  }
+  if (bans.has('esmeralda') || bans.has('karrie') || bans.has('lunox')) {
+    return {
+      detected: true,
+      headline: 'Enemy banned tank/shield buster → Telegraphing Shield/Tank Wall (Harith/Mathilda/Fredrinn/Freya)!',
+      telegraphedStyle: 'shield_tank',
+      boostHeroIds: ['karrie', 'lunox', 'esmeralda', 'cici', 'obsidia', 'dyrroth'],
+      badgeText: 'Tank/Shield Buster (Ban Read)',
+    };
+  }
+  return {
+    detected: false,
+    headline: '',
+    telegraphedStyle: null,
+    boostHeroIds: [],
+    badgeText: '',
+  };
+}
+
+/**
+ * Upgrade 4: Team Power-Spike Curve (6m/10m/14m/18m) & Damage-Split Auto-Balancing.
+ */
+export function evaluateCurveAndDamageBalance(
+  candidate: Hero,
+  allyHeroes: Hero[]
+): { scoreDelta: number; badge: string | null } {
+  if (allyHeroes.length === 0) return { scoreDelta: 0, badge: null };
+  let scoreDelta = 0;
+  let badge: string | null = null;
+
+  const avgEarly = allyHeroes.reduce((s, h) => s + h.powerSpikes.early, 0) / allyHeroes.length;
+  const avgLate = allyHeroes.reduce((s, h) => s + h.powerSpikes.late, 0) / allyHeroes.length;
+
+  if (allyHeroes.length >= 2 && avgEarly < 64 && avgLate >= 78) {
+    if (candidate.powerSpikes.early >= 78) {
+      scoreDelta += 3.2;
+      badge = 'Early-Tempo Stabilizer';
+    } else if (candidate.powerSpikes.early < 56) {
+      scoreDelta -= 2.4;
+    }
+  } else if (allyHeroes.length >= 3 && avgEarly >= 80 && avgLate < 70) {
+    if (candidate.powerSpikes.late >= 84) {
+      scoreDelta += 2.8;
+      badge = 'Late-Game Insurance';
+    }
+  }
+
+  const physCount = allyHeroes.filter((h) => h.damageType === 'Physical').length;
+  const magicOrTrueCount = allyHeroes.filter(
+    (h) => h.damageType === 'Magic' || h.damageType === 'True' || h.damageType === 'Hybrid'
+  ).length;
+  if (physCount >= 2 && magicOrTrueCount === 0) {
+    if (candidate.damageType === 'Magic' || candidate.damageType === 'True' || candidate.damageType === 'Hybrid') {
+      scoreDelta += 3.5;
+      if (!badge) badge = 'Fixes Full-AD Risk';
+    } else {
+      scoreDelta -= 2.2;
+    }
+  } else if (magicOrTrueCount >= 2 && physCount === 0) {
+    if (candidate.damageType === 'Physical' || candidate.damageType === 'True') {
+      scoreDelta += 3.2;
+      if (!badge) badge = 'Fixes Full-AP Risk';
+    } else {
+      scoreDelta -= 1.8;
+    }
+  }
+
+  return { scoreDelta: clamp(scoreDelta, -4.5, 5.5), badge };
+}
+
 export function getTopRecommendations(
   targetSide: TeamSide,
   targetSlotIndex: number,
@@ -1038,7 +1218,8 @@ export function getTopRecommendations(
   playerProfile?: PlayerProfile | null,
   teamRoster?: TournamentTeamRoster | null,
   desiredComp?: DesiredCompSelection,
-  mapVariant?: MapVariantId
+  mapVariant?: MapVariantId,
+  enemyBanIds?: string[]
 ): PickRecommendation[] {
   const heroMap = new Map(heroes.map((h) => [h.id, h]));
 
@@ -1111,7 +1292,7 @@ export function getTopRecommendations(
     const trap = isTrapPick(candidate, bracket);
     const metaScore = getHeroMetaScore(candidate, bracket, targetLane);
 
-    // 1. Live Empirical + Curated Counter Value against enemy picks
+    // 1. Live Empirical + Curated Counter Value against enemy picks (Role-Specific Matchup Weighting)
     let rawCounter = 0;
     let empWrSum = 0;
     let empMatches = 0;
@@ -1122,7 +1303,8 @@ export function getTopRecommendations(
         enemy.hero,
         enemy.lane === targetLane
       );
-      rawCounter += edge.delta;
+      const roleMult = getRoleMatchupMultiplier(targetLane, enemy.lane);
+      rawCounter += edge.delta * roleMult;
       if (edge.empiricalWrDelta !== null) {
         empWrSum += edge.empiricalWrDelta;
         empMatches++;
@@ -1310,6 +1492,10 @@ export function getTopRecommendations(
     const mapFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
     const mapFitDelta = mapFit ? mapFit.scoreDelta : 0;
     const s43PatchFit = evaluateSeason43PatchFit(candidate, targetLane);
+    const curveDmgFit = evaluateCurveAndDamageBalance(candidate, allyHeroes);
+    const banTelegraph = enemyBanIds && enemyBanIds.length > 0 ? evaluateEnemyBanTelegraph(enemyBanIds) : null;
+    const banTelegraphDelta =
+      banTelegraph?.detected && banTelegraph.boostHeroIds.includes(candidate.id) ? 3.4 : 0;
 
     const totalScore = clamp(
       Math.round(
@@ -1320,7 +1506,9 @@ export function getTopRecommendations(
           teamReadinessDelta +
           laneFitAdjustment +
           mapFitDelta +
-          s43PatchFit.scoreDelta -
+          s43PatchFit.scoreDelta +
+          curveDmgFit.scoreDelta +
+          banTelegraphDelta -
           trapPenalty
       ),
       1,
@@ -1331,6 +1519,12 @@ export function getTopRecommendations(
       empMatches > 0 ? Number((empWrSum / empMatches).toFixed(1)) : undefined;
 
     const reasons: string[] = [];
+    if (banTelegraphDelta > 0 && banTelegraph?.badgeText) {
+      reasons.push(banTelegraph.badgeText);
+    }
+    if (curveDmgFit.badge) {
+      reasons.push(curveDmgFit.badge);
+    }
     if (s43PatchFit.badge && s43PatchFit.scoreDelta >= 2.0) {
       reasons.push(s43PatchFit.badge);
     }
@@ -1412,7 +1606,40 @@ export function getTopRecommendations(
   }
 
   scored.sort((a, b) => b.totalScore - a.totalScore);
-  return scored.slice(0, limit);
+  const topList = scored.slice(0, limit);
+
+  // Upgrade 5: Exact Simulated +Δ% Win Prob Preview on the Top N Picks
+  const baseBlue =
+    targetSide === 'blue'
+      ? blueSlots.map((s) => (s.slotIndex === targetSlotIndex ? { ...s, heroId: null } : s))
+      : blueSlots;
+  const baseRed =
+    targetSide === 'red'
+      ? redSlots.map((s) => (s.slotIndex === targetSlotIndex ? { ...s, heroId: null } : s))
+      : redSlots;
+  const baseAnalysis = calculateDraftAnalysis(baseBlue, baseRed, heroes, bracket, { mapVariant });
+  const baseSideProb = targetSide === 'blue' ? baseAnalysis.blueWinProb : baseAnalysis.redWinProb;
+
+  return topList.map((rec) => {
+    const simBlue =
+      targetSide === 'blue'
+        ? blueSlots.map((s) =>
+            s.slotIndex === targetSlotIndex ? { ...s, lane: targetLane, heroId: rec.hero.id } : s
+          )
+        : blueSlots;
+    const simRed =
+      targetSide === 'red'
+        ? redSlots.map((s) =>
+            s.slotIndex === targetSlotIndex ? { ...s, lane: targetLane, heroId: rec.hero.id } : s
+          )
+        : redSlots;
+    const simAnalysis = calculateDraftAnalysis(simBlue, simRed, heroes, bracket, { mapVariant });
+    const simSideProb = targetSide === 'blue' ? simAnalysis.blueWinProb : simAnalysis.redWinProb;
+    return {
+      ...rec,
+      winProbDelta: Number((simSideProb - baseSideProb).toFixed(1)),
+    };
+  });
 }
 
 /**

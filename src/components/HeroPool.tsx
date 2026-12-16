@@ -418,7 +418,7 @@ export const HeroPool: React.FC<HeroPoolProps> = ({
         laneCompatLabel: rec.laneCompatLabel,
         isTournamentFlex: rec.isTournamentFlex,
         empiricalEdgePct: rec.empiricalEdgePct,
-        projectedWinDeltaPct: undefined,
+        projectedWinDeltaPct: rec.winProbDelta,
         mplContestPct: Math.round(
           rec.hero.proTournament?.contestRate ??
             rec.hero.stats.pro_meta.pickRate + rec.hero.stats.pro_meta.banRate

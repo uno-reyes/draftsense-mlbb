@@ -733,6 +733,9 @@ export function App() {
   // Smart Top 5 Recommended Picks (Pick-Order + Live Empirical GMS + Personal Hero Pool Aware)
   const recommendations = useMemo(() => {
     if (!activeTarget || activeTarget.type !== 'pick' || !activeLane) return [];
+    const enemyBansForTarget = (activeTarget.side === 'blue' ? redBans : blueBans)
+      .slice(0, activeBanCountPerSide)
+      .filter((x): x is string => Boolean(x));
     return getTopRecommendations(
       activeTarget.side,
       activeTarget.index,
@@ -746,13 +749,17 @@ export function App() {
       playerProfile,
       activeTarget.side === mySide ? teamRoster : null,
       activeTarget.side === mySide ? desiredComp : 'auto',
-      mapVariant
+      mapVariant,
+      enemyBansForTarget
     );
   }, [
     activeTarget,
     activeLane,
     blueSlots,
     redSlots,
+    blueBans,
+    redBans,
+    activeBanCountPerSide,
     bannedHeroIds,
     heroes,
     bracket,

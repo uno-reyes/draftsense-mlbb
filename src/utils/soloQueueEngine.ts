@@ -1,5 +1,7 @@
 import type {
+  DraftPositionGuidance,
   DraftSlot,
+  EnemyBanTelegraph,
   Hero,
   Lane,
   MapVariantId,
@@ -14,11 +16,16 @@ import type {
   TeamSide,
 } from '../types/draft';
 import {
+  calculateDraftAnalysis,
   clamp,
+  evaluateCurveAndDamageBalance,
+  evaluateEnemyBanTelegraph,
   evaluateHeroMatchup,
   evaluateSeason43PatchFit,
   evaluateTeamComposition,
+  getDraftPositionGuidance,
   getHeroMetaScore,
+  getRoleMatchupMultiplier,
   isTrapPick,
 } from './draftCalculator';
 import { getPersonalMasteryModifier } from './playerProfile';
@@ -235,10 +242,13 @@ export function getSoloQRecommendations(params: {
   limit?: number;
   playerProfile?: PlayerProfile | null;
   mapVariant?: MapVariantId;
+  enemyBanIds?: string[];
 }): {
   context: SoloQPickContext;
   recommendations: SoloQRecommendation[];
   wildCardPick: SoloQRecommendation | null;
+  positionGuidance: DraftPositionGuidance;
+  banTelegraph: EnemyBanTelegraph;
 } {
   const {
     side,
@@ -252,6 +262,7 @@ export function getSoloQRecommendations(params: {
     limit = 5,
     playerProfile,
     mapVariant,
+    enemyBanIds = [],
   } = params;
 
   const context = getSoloQPickContext(side, pickOrder);
@@ -375,14 +386,14 @@ export function getSoloQRecommendations(params: {
       effectiveHiddenEnemies
     );
 
-    // 2. Counter Matchup Score against ALL currently revealed enemies (with stronger live reactivity!)
+    // 2. Counter Matchup Score against ALL currently revealed enemies (with Role-Specific Matchup Weighting!)
     let rawCounter = 0;
     const countersMatched: string[] = [];
     for (const enemy of enemyDrafted) {
       const sameLane = enemy.lane === effectiveLane;
       const edge = evaluateHeroMatchup(candidate, enemy.hero, sameLane);
-      // evaluateHeroMatchup already applies the calibrated 1.25x same-lane multiplier
-      rawCounter += edge.delta;
+      const roleMult = getRoleMatchupMultiplier(effectiveLane, enemy.lane);
+      rawCounter += edge.delta * roleMult;
       if (edge.delta >= 5.5) {
         countersMatched.push(enemy.hero.name);
       }
@@ -547,6 +558,10 @@ export function getSoloQRecommendations(params: {
     const mapFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
     const mapFitDelta = mapFit ? mapFit.scoreDelta : 0;
     const s43PatchFit = evaluateSeason43PatchFit(candidate, effectiveLane);
+    const curveDmgFit = evaluateCurveAndDamageBalance(candidate, allyHeroes);
+    const banTelegraphEval = evaluateEnemyBanTelegraph(enemyBanIds);
+    const banTelegraphDelta =
+      banTelegraphEval.detected && banTelegraphEval.boostHeroIds.includes(candidate.id) ? 3.4 : 0;
 
     const totalScore = clamp(
       Math.round(
@@ -556,7 +571,9 @@ export function getSoloQRecommendations(params: {
           laneFitAdj +
           mastery.scoreDelta +
           mapFitDelta +
-          s43PatchFit.scoreDelta -
+          s43PatchFit.scoreDelta +
+          curveDmgFit.scoreDelta +
+          banTelegraphDelta -
           trapPenalty
       ),
       1,
@@ -578,6 +595,12 @@ export function getSoloQRecommendations(params: {
     }
 
     const reasons: string[] = [];
+    if (banTelegraphDelta > 0 && banTelegraphEval.badgeText) {
+      reasons.push(banTelegraphEval.badgeText);
+    }
+    if (curveDmgFit.badge) {
+      reasons.push(curveDmgFit.badge);
+    }
     if (s43PatchFit.badge && s43PatchFit.scoreDelta >= 2.0) {
       reasons.push(s43PatchFit.badge);
     }
@@ -719,12 +742,44 @@ export function getSoloQRecommendations(params: {
     })
     .sort((a, b) => b.crazyScore - a.crazyScore);
 
-  const wildCardPick = wildCardCandidates[0]?.rec ?? null;
+  const wildCardPickRaw = wildCardCandidates[0]?.rec ?? null;
+
+  // Upgrade 5: Exact Simulated +Δ% Win Prob Preview on Top 5 + Crazy Pick
+  const baseBlue =
+    side === 'blue' ? slotsWithoutMine : blueSlots;
+  const baseRed =
+    side === 'red' ? slotsWithoutMine : redSlots;
+  const baseAnalysis = calculateDraftAnalysis(baseBlue, baseRed, heroes, bracket, { mapVariant });
+  const baseMyProb = side === 'blue' ? baseAnalysis.blueWinProb : baseAnalysis.redWinProb;
+
+  const attachWinDelta = (rec: SoloQRecommendation): SoloQRecommendation => {
+    const recLane = rec.recommendedLane ?? (lane === 'ALL' ? 'Mid' : lane);
+    const simBlue =
+      side === 'blue'
+        ? blueSlots.map((s) =>
+            s.slotIndex === mySlotIndex ? { ...s, lane: recLane, heroId: rec.hero.id } : s
+          )
+        : blueSlots;
+    const simRed =
+      side === 'red'
+        ? redSlots.map((s) =>
+            s.slotIndex === mySlotIndex ? { ...s, lane: recLane, heroId: rec.hero.id } : s
+          )
+        : redSlots;
+    const simAnalysis = calculateDraftAnalysis(simBlue, simRed, heroes, bracket, { mapVariant });
+    const simMyProb = side === 'blue' ? simAnalysis.blueWinProb : simAnalysis.redWinProb;
+    return {
+      ...rec,
+      winProbDelta: Number((simMyProb - baseMyProb).toFixed(1)),
+    };
+  };
 
   return {
     context: effectiveContext,
-    recommendations: topRecommendations,
-    wildCardPick,
+    recommendations: topRecommendations.map(attachWinDelta),
+    wildCardPick: wildCardPickRaw ? attachWinDelta(wildCardPickRaw) : null,
+    positionGuidance: getDraftPositionGuidance(side, mySlotIndex, openTeamLanes),
+    banTelegraph: evaluateEnemyBanTelegraph(enemyBanIds),
   };
 }
 

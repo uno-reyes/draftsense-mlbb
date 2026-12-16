@@ -174,7 +174,15 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
     return set;
   }, [blueBans, redBans, activeBanPerSide]);
 
-  const { context, recommendations, wildCardPick } = useMemo(
+  const enemyBanIdsList = useMemo(
+    () =>
+      (mySide === 'blue' ? redBans : blueBans)
+        .slice(0, activeBanPerSide)
+        .filter((x): x is string => Boolean(x)),
+    [mySide, blueBans, redBans, activeBanPerSide]
+  );
+
+  const { context, recommendations, wildCardPick, positionGuidance, banTelegraph } = useMemo(
     () =>
       getSoloQRecommendations({
         side: mySide,
@@ -188,8 +196,21 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
         limit: 5,
         playerProfile,
         mapVariant,
+        enemyBanIds: enemyBanIdsList,
       }),
-    [mySide, myPickOrder, myLane, blueSlots, redSlots, bannedHeroIds, heroes, bracket, playerProfile, mapVariant]
+    [
+      mySide,
+      myPickOrder,
+      myLane,
+      blueSlots,
+      redSlots,
+      bannedHeroIds,
+      heroes,
+      bracket,
+      playerProfile,
+      mapVariant,
+      enemyBanIdsList,
+    ]
   );
 
   const roleBans = useMemo(
@@ -1213,15 +1234,15 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   {myCurrentHero
-                    ? `Currently locked: ${myCurrentHero.name} — showing top 6 live swap alternatives.`
-                    : `Scored for ${context.stageLabel}: ${
-                        context.stage === 'blind_early'
-                          ? 'heavy weight on Blind-Pick Safety & Flex Disguise'
-                          : context.stage === 'late_counter'
-                            ? 'heavy weight on Direct Counters & Comp Gaps'
-                            : 'balanced Counter, Skill Combos & Blind Safety'
-                      }.`}
+                    ? `Currently locked: ${myCurrentHero.name} — showing Top 5 live swap alternatives + 1 Crazy Pick.`
+                    : `${positionGuidance.phaseLabel}: ${positionGuidance.headline}`}
                 </p>
+                {banTelegraph.detected && (
+                  <div className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#FF2A5F]/15 border border-[#FF2A5F]/45 text-[10.5px] font-semibold text-rose-200">
+                    <AlertTriangle className="w-3 h-3 text-[#FF2A5F] shrink-0" />
+                    <span>{banTelegraph.headline}</span>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -1368,10 +1389,24 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                             <span className="font-display font-bold text-base text-white truncate">
                               {rec.hero.name}
                             </span>
-                            <span className="font-mono-num text-sm font-extrabold text-[#10B981]">
-                              {rec.totalScore}
-                              <span className="text-[10px] text-slate-500">/99</span>
-                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {typeof rec.winProbDelta === 'number' && (
+                                <span
+                                  className={`font-mono-num text-[10px] font-extrabold px-1.5 py-0.5 rounded border ${
+                                    rec.winProbDelta >= 0
+                                      ? 'bg-emerald-500/18 text-emerald-300 border-emerald-400/40'
+                                      : 'bg-[#FF2A5F]/15 text-rose-300 border-[#FF2A5F]/40'
+                                  }`}
+                                  title="Exact simulated Win Probability shift if you lock this hero now"
+                                >
+                                  {rec.winProbDelta >= 0 ? `+${rec.winProbDelta.toFixed(1)}%` : `${rec.winProbDelta.toFixed(1)}%`} Win
+                                </span>
+                              )}
+                              <span className="font-mono-num text-sm font-extrabold text-[#10B981]">
+                                {rec.totalScore}
+                                <span className="text-[10px] text-slate-500">/99</span>
+                              </span>
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -1503,10 +1538,24 @@ export const SoloQueueAssistant: React.FC<SoloQueueAssistantProps> = ({
                             <span className="font-display font-bold text-base text-white truncate">
                               {wc.hero.name}
                             </span>
-                            <span className="font-mono-num text-sm font-extrabold text-fuchsia-300">
-                              {wc.totalScore}
-                              <span className="text-[10px] text-slate-400">/99</span>
-                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {typeof wc.winProbDelta === 'number' && (
+                                <span
+                                  className={`font-mono-num text-[10px] font-extrabold px-1.5 py-0.5 rounded border ${
+                                    wc.winProbDelta >= 0
+                                      ? 'bg-emerald-500/18 text-emerald-300 border-emerald-400/40'
+                                      : 'bg-[#FF2A5F]/15 text-rose-300 border-[#FF2A5F]/40'
+                                  }`}
+                                  title="Exact simulated Win Probability shift if you lock this Crazy Pick now"
+                                >
+                                  {wc.winProbDelta >= 0 ? `+${wc.winProbDelta.toFixed(1)}%` : `${wc.winProbDelta.toFixed(1)}%`} Win
+                                </span>
+                              )}
+                              <span className="font-mono-num text-sm font-extrabold text-fuchsia-300">
+                                {wc.totalScore}
+                                <span className="text-[10px] text-slate-400">/99</span>
+                              </span>
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">

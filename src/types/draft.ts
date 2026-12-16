@@ -1066,8 +1066,25 @@ export interface SoloQRecommendation {
   laneCompatLabel?: string;
   isTournamentFlex?: boolean;
   recommendedLane?: Lane;
+  winProbDelta?: number;
   wildCardTag?: string;
   wildCardReason?: string;
+}
+
+export interface DraftPositionGuidance {
+  phaseLabel: string;
+  headline: string;
+  optimalLanes: Lane[];
+  holdLanes: Lane[];
+  isLastPickWindow: boolean;
+}
+
+export interface EnemyBanTelegraph {
+  detected: boolean;
+  headline: string;
+  telegraphedStyle: 'wombo' | 'dash' | 'sustain' | 'shield_tank' | null;
+  boostHeroIds: string[];
+  badgeText: string;
 }
 
 export interface SoloQBanSuggestion {
@@ -1348,6 +1365,7 @@ export interface PickRecommendation {
   laneCompatPct?: number;
   laneCompatLabel?: string;
   isTournamentFlex?: boolean;
+  winProbDelta?: number;
 }
 
 export interface LineupArchetype {
