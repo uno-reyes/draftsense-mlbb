@@ -15,23 +15,29 @@ const RONE_MPL_KH_HEROES = 'https://arena.rone.dev/api/esports/kh/statistics/her
 const RONE_MPL_ID_POOLS = 'https://arena.rone.dev/api/esports/id/statistics/hero-pools';
 const RONE_MPL_KH_POOLS = 'https://arena.rone.dev/api/esports/kh/statistics/hero-pools';
 
-// Official Season 42 · Patch 2.2.23 (Nov 11, 2026) + 2.2.16a / 2.2.16 Balance & Revamp Ledger
+// Official Season 43 · Patch 2.2.30 (Dec 16, 2026) + 2.2.23 Balance & Revamp Ledger
 const PATCH_2_2_23_NOTES = {
-  popol_and_kupa: { status: 'revamped', note: 'Patch 2.2.23 Revamp: Reworked Kupa cooperation, smoother trap & marksman kit.' },
-  masha: { status: 'nerfed', note: 'Patch 2.2.23 Nerf (S42 Revamped): S2 reset & Ult stun tuned down after 58%+ WR spike.' },
-  gloo: { status: 'nerfed', note: 'Patch 2.2.23 Nerf: Tuned down high-rank EXP/Roam dominance.' },
-  atlas: { status: 'nerfed', note: 'Patch 2.2.23 Nerf: Adjusted after heavy MPL ban priority.' },
+  dori: { status: 'new', note: 'Season 43 New Hero #134: Mid Poke/Control Mage with Merry Mark & +30% MS kite (no Lv4 Ult).' },
+  franco: { status: 'buffed', note: 'Season 43 Buff: Passive regen 1%->2% Max HP/s; S1 Hook CD 14-10s & mana cut to 95-145.' },
+  freya: { status: 'buffed', note: 'Season 43 Buff: S2 creep damage scaling 50%->70% + EXP Lane yield buff.' },
+  popol_and_kupa: { status: 'buffed', note: 'Season 43 Buff: S1 spear/Kupa damage heavily buffed; S2 350 shield now cleanses slows.' },
+  mathilda: { status: 'buffed', note: 'Season 43 Buff: S1 base damage 275-500 -> 365-665 & decay 40%->30%.' },
+  joy: { status: 'buffed', note: 'Season 43 Buff: S2 dash CD 8s->7s + huge winner from 5-minute Jungle Protection.' },
+  ruby: { status: 'buffed', note: 'Season 43 Buff: Teamfight fluidity buff + major EXP Lane yield & skill-scaling beneficiary.' },
+  lancelot: { status: 'buffed', note: 'Season 43 Buff: Favorable adjustment + thrives with 5m Jungle Shield & Stacking Adaptive ATK.' },
+  masha: { status: 'nerfed', note: 'Season 43 Nerf: Mobility & stat reductions drop Roam viability; shifts to EXP/Jungle.' },
+  gloo: { status: 'nerfed', note: 'Season 43 Nerf: Targeted tank/EXP priority tuning.' },
+  atlas: { status: 'nerfed', note: 'Season 43 Nerf: Targeted engage-setter priority tuning.' },
+  karrie: { status: 'adjusted', note: 'Season 43 Fix: Fixed S2 level-scaling bug & passive description values.' },
   xavier: { status: 'buffed', note: 'Patch 2.2.23 Buff: S2 Mystic Field damage shifted to cast for faster AoE combo burst.' },
   lunox: { status: 'buffed', note: 'Patch 2.2.23 Buff: Strengthened anti-tank Gold/Mid scaling.' },
-  freya: { status: 'buffed', note: 'Patch 2.2.23 Buff: Improved lane trading & skirmish reliability.' },
   aldous: { status: 'buffed', note: 'Patch 2.2.23 Buff: Upgraded scaling & mid-game impact.' },
   kaja: { status: 'buffed', note: 'Patch 2.2.23 Buff: Stronger pick-off utility & Suppress playmaking.' },
   melissa: { status: 'buffed', note: 'Patch 2.2.23 Buff: Sharper Gold Lane pressure & anti-dive protection.' },
   lukas: { status: 'adjusted', note: 'Patch 2.2.23 Adjust: Rebalanced bruiser skirmish power.' },
-  karrie: { status: 'adjusted', note: 'Patch 2.2.23 Adjust: Heavier S1 slow & Ult combat tuning.' },
   kagura: { status: 'adjusted', note: 'Patch 2.2.23 QoL Adjust: Smoother umbrella combo responsiveness.' },
   uranus: { status: 'adjusted', note: 'Patch 2.2.23 QoL Adjust: Refined regen & lane sustain feel.' },
-  hirara: { status: 'nerfed', note: 'Patch 2.2.16a Adjust: Higher early invincibility CDs; still #1 ban (84%+) in S42.' },
+  hirara: { status: 'nerfed', note: 'Patch 2.2.16a Adjust: Higher early invincibility CDs; still #1 ban (84%+) in S43.' },
   aulus: { status: 'nerfed', note: 'Patch 2.2.16a Nerf: Lowered late passive ASPD & heal scaling; remains MPL pick.' },
   eudora: { status: 'nerfed', note: 'Patch 2.2.16a Nerf: Reduced early Ult base burst & magic scaling.' },
   rafaela: { status: 'nerfed', note: 'Patch 2.2.16a Nerf: Longer late-game S1/S2 utility cooldowns.' },
@@ -719,9 +725,9 @@ for (const hero of dataset.heroes) {
 const syncDate = new Date().toISOString().slice(0, 10);
 const regionSummary = regionGames.map((r) => `MPL ${r.label} (${r.games}g)`).join(' / ');
 dataset.schemaVersion = '1.5.0';
-dataset.patchVersion = 'Season 42 · Patch 2.2.23 · All 133 Heroes';
+dataset.patchVersion = `Season 43 · Patch 2.2.30 · All ${dataset.heroes.length} Heroes`;
 dataset.lastUpdated = syncDate;
-dataset.source = `Multi-API Live Sync (${syncDate}): Moonton GMS Mythical Glory+ ONLY (1d + 7d High-Rank) + Rone Arena ${totalMplGames} Pro Games [${regionSummary}] + ID/KH Pro Role Pools + Patch 2.2.23`;
+dataset.source = `Multi-API Live Sync (${syncDate}): Moonton GMS Mythical Glory+ ONLY (1d + 7d High-Rank) + Rone Arena ${totalMplGames} Pro Games [${regionSummary}] + ID/KH Pro Role Pools + Season 43 Patch 2.2.30 (Dori #134)`;
 
 fs.writeFileSync(META_PATH, JSON.stringify(dataset, null, 2) + '\n', 'utf8');
 

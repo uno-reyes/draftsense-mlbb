@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.5.0",
-  "patchVersion": "Season 42 · Patch 2.2.23 · All 133 Heroes",
+  "patchVersion": "Season 43 · Patch 2.2.30 · All 134 Heroes",
   "lastUpdated": "2026-12-16",
-  "source": "Multi-API Live Sync (2026-12-16): Moonton GMS Mythical Glory+ ONLY (1d + 7d High-Rank) + Rone Arena 556 Pro Games [MPL ID (215g) / MPL PH (172g) / MPL MY (169g)] + ID/KH Pro Role Pools + Patch 2.2.23",
+  "source": "Multi-API Live Sync (2026-12-16): Moonton GMS Mythical Glory+ ONLY (1d + 7d High-Rank) + Rone Arena 556 Pro Games [MPL ID (215g) / MPL PH (172g) / MPL MY (169g)] + ID/KH Pro Role Pools + Season 43 Patch 2.2.30 (Dori #134)",
   "heroes": [
     {
       "id": "aamon",
@@ -1440,7 +1440,7 @@
         }
       },
       "patchStatus": "nerfed",
-      "patchNote": "Patch 2.2.23 Nerf: Adjusted after heavy MPL ban priority.",
+      "patchNote": "Season 43 Nerf: Targeted engage-setter priority tuning.",
       "trend1dDelta": 0.34
     },
     {
@@ -4710,7 +4710,9 @@
         "m18": 50.4
       },
       "blindPickScore": 76,
-      "avatarUrl": "/dori-avatar.svg"
+      "avatarUrl": "/dori-avatar.svg",
+      "patchStatus": "new",
+      "patchNote": "Season 43 New Hero #134: Mid Poke/Control Mage with Merry Mark & +30% MS kite (no Lv4 Ult)."
     },
     {
       "id": "dyrroth",
@@ -6046,7 +6048,9 @@
         "m14": 44.3,
         "m18": 46.7
       },
-      "trend1dDelta": -0.17
+      "trend1dDelta": -0.17,
+      "patchStatus": "buffed",
+      "patchNote": "Season 43 Buff: Passive regen 1%->2% Max HP/s; S1 Hook CD 14-10s & mana cut to 95-145."
     },
     {
       "id": "fredrinn",
@@ -6354,7 +6358,7 @@
         }
       },
       "patchStatus": "buffed",
-      "patchNote": "Patch 2.2.23 Buff: Improved lane trading & skirmish reliability."
+      "patchNote": "Season 43 Buff: S2 creep damage scaling 50%->70% + EXP Lane yield buff."
     },
     {
       "id": "gatotkaca",
@@ -6656,7 +6660,7 @@
         }
       },
       "patchStatus": "nerfed",
-      "patchNote": "Patch 2.2.23 Nerf: Tuned down high-rank EXP/Roam dominance."
+      "patchNote": "Season 43 Nerf: Targeted tank/EXP priority tuning."
     },
     {
       "id": "gord",
@@ -9443,7 +9447,9 @@
           }
         }
       },
-      "trend1dDelta": -0.36
+      "trend1dDelta": -0.36,
+      "patchStatus": "buffed",
+      "patchNote": "Season 43 Buff: S2 dash CD 8s->7s + huge winner from 5-minute Jungle Protection."
     },
     {
       "id": "julian",
@@ -10426,7 +10432,7 @@
         }
       },
       "patchStatus": "adjusted",
-      "patchNote": "Patch 2.2.23 Adjust: Heavier S1 slow & Ult combat tuning.",
+      "patchNote": "Season 43 Fix: Fixed S2 level-scaling bug & passive description values.",
       "trend1dDelta": 0.17
     },
     {
@@ -11019,7 +11025,9 @@
           }
         }
       },
-      "trend1dDelta": -0.36
+      "trend1dDelta": -0.36,
+      "patchStatus": "buffed",
+      "patchNote": "Season 43 Buff: Favorable adjustment + thrives with 5m Jungle Shield & Stacking Adaptive ATK."
     },
     {
       "id": "lapu_lapu",
@@ -12943,7 +12951,7 @@
         }
       },
       "patchStatus": "nerfed",
-      "patchNote": "Patch 2.2.23 Nerf (S42 Revamped): S2 reset & Ult stun tuned down after 58%+ WR spike."
+      "patchNote": "Season 43 Nerf: Mobility & stat reductions drop Roam viability; shifts to EXP/Jungle."
     },
     {
       "id": "mathilda",
@@ -13096,7 +13104,9 @@
           }
         }
       },
-      "trend1dDelta": 0.2
+      "trend1dDelta": 0.2,
+      "patchStatus": "buffed",
+      "patchNote": "Season 43 Buff: S1 base damage 275-500 -> 365-665 & decay 40%->30%."
     },
     {
       "id": "melissa",
@@ -15422,8 +15432,8 @@
         "m14": 51.1,
         "m18": 51.5
       },
-      "patchStatus": "revamped",
-      "patchNote": "Patch 2.2.23 Revamp: Reworked Kupa cooperation, smoother trap & marksman kit.",
+      "patchStatus": "buffed",
+      "patchNote": "Season 43 Buff: S1 spear/Kupa damage heavily buffed; S2 350 shield now cleanses slows.",
       "trend1dDelta": 0.25
     },
     {
@@ -15875,7 +15885,9 @@
           }
         }
       },
-      "trend1dDelta": -0.41
+      "trend1dDelta": -0.41,
+      "patchStatus": "buffed",
+      "patchNote": "Season 43 Buff: Teamfight fluidity buff + major EXP Lane yield & skill-scaling beneficiary."
     },
     {
       "id": "saber",
