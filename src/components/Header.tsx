@@ -131,14 +131,15 @@ export const Header: React.FC<HeaderProps> = ({
               role="tab"
               aria-selected={appMode === 'arena'}
               onClick={() => onAppModeChange('arena')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 appMode === 'arena'
                   ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/55 shadow-[0_0_12px_rgba(0,229,255,0.18)]'
                   : 'text-slate-400 hover:text-slate-100 border border-transparent'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
-              <span>5v5 Draft Arena</span>
+              <span className="xl:hidden">5v5 Arena</span>
+              <span className="hidden xl:inline">5v5 Draft Arena</span>
             </button>
 
             <button
@@ -146,14 +147,15 @@ export const Header: React.FC<HeaderProps> = ({
               role="tab"
               aria-selected={appMode === 'soloq'}
               onClick={() => onAppModeChange('soloq')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 appMode === 'soloq'
                   ? 'bg-[#F5B700]/22 text-[#F5B700] border border-[#F5B700]/55 shadow-[0_0_12px_rgba(245,183,0,0.18)]'
                   : 'text-slate-400 hover:text-slate-100 border border-transparent'
               }`}
             >
               <User className="w-3.5 h-3.5" />
-              <span>Solo-Q Copilot</span>
+              <span className="xl:hidden">Solo-Q</span>
+              <span className="hidden xl:inline">Solo-Q Copilot</span>
             </button>
 
             <button
@@ -161,14 +163,15 @@ export const Header: React.FC<HeaderProps> = ({
               role="tab"
               aria-selected={appMode === 'builds'}
               onClick={() => onAppModeChange('builds')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 appMode === 'builds'
                   ? 'bg-violet-500/22 text-violet-200 border border-violet-400/55 shadow-[0_0_12px_rgba(139,92,246,0.2)]'
                   : 'text-slate-400 hover:text-slate-100 border border-transparent'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Builds, Emblems &amp; Lanes</span>
+              <span className="xl:hidden">Builds</span>
+              <span className="hidden xl:inline">Builds, Emblems &amp; Lanes</span>
             </button>
 
             <button
@@ -176,18 +179,19 @@ export const Header: React.FC<HeaderProps> = ({
               role="tab"
               aria-selected={appMode === 'strategy'}
               onClick={() => onAppModeChange('strategy')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 appMode === 'strategy'
                   ? 'bg-emerald-500/22 text-emerald-200 border border-emerald-400/55 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
                   : 'text-slate-400 hover:text-slate-100 border border-transparent'
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" />
-              <span>Strategy Map</span>
+              <span className="xl:hidden">Map</span>
+              <span className="hidden xl:inline">Strategy Map</span>
             </button>
           </nav>
 
-          {/* Right: Personal Preferences & AI Key Cluster (Grouped together!) */}
+          {/* Right: Personal Preferences & AI Key Cluster (Always stays visible with full label!) */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -196,7 +200,7 @@ export const Header: React.FC<HeaderProps> = ({
               title="Set your Main/Comfort/Avoid heroes & log match results"
             >
               <UserCheck className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">My Pool</span>
+              <span>My Pool</span>
               {(poolCount > 0 || loggedMatchCount > 0) && (
                 <span className="px-1.5 py-0.2 rounded-full bg-[#F5B700]/20 text-[10px] font-mono-num">
                   {poolCount > 0 ? poolCount : `${loggedMatchCount}g`}

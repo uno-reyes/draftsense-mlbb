@@ -566,7 +566,9 @@ export const BuildsAndLaningHub: React.FC<BuildsAndLaningHubProps> = ({
           {/* Individual Reactive 6-Item Hero Build Cards + Optional Gemini AI Precision Button */}
           {visibleBuilds.length === 0 ? (
             <div className="text-center py-8 text-sm text-slate-400">
-              Draft heroes in <strong>5v5 Draft Arena</strong> or <strong>Solo-Q Copilot</strong> (or click <strong>Load 5v5 Meta Draft</strong> above) to generate tailored 6-item builds, emblems, battle spells, and optional AI precision optimizations.
+              Draft heroes in <strong>5v5 Draft Arena</strong> or <strong>Solo-Q Copilot</strong> (or click{' '}
+              <strong>{draftContext === 'soloq' ? 'Simulate Solo-Q Lobby' : 'Load 5v5 Meta Draft'}</strong> above) to
+              generate tailored 6-item builds, emblems, battle spells, and optional AI precision optimizations.
             </div>
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
