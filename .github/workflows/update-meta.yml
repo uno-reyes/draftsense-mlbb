@@ -2,9 +2,9 @@ name: Sync Live Moonton MLBB Meta Data
 
 on:
   schedule:
-    # Runs automatically every 3 days at 04:00 UTC to keep patch WR/Pick/Ban,
+    # Runs automatically every day at 04:00 UTC to keep patch WR/Pick/Ban,
     # empirical counter/synergy deltas, and 0-20m power-spike curves fresh.
-    - cron: '0 4 */3 * *'
+    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:
