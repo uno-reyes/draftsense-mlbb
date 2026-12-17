@@ -3643,3 +3643,236 @@ export function generateCombinedBuildAnalysis(params: {
 
   return { blueBuilds, redBuilds, combinationInsights };
 }
+
+export interface HeroScenarioBuildPreset {
+  id: 'standard' | 'defensive' | 'anti_tank';
+  buildName: string;
+  tag: string;
+  accent: string;
+  whenToUse: string;
+  items: { name: string; category: string; reason: string }[];
+  backupItems: { name: string; swapNote: string }[];
+  emblem: {
+    name: string;
+    tier1: string;
+    tier2: string;
+    tier3: string;
+  };
+  spell: {
+    name: string;
+    reason: string;
+    altSpell?: string;
+  };
+}
+
+/**
+ * Generates Top 3 Named Scenario Builds (Full 6-Item Build + 2 Distinct Backup Swap Slots +
+ * Full Emblem + Battle Spell) for ANY of the 134 Season 43 heroes in their chosen lane.
+ */
+export function generateHeroThreeScenarioBuilds(
+  hero: Hero,
+  lane: Lane,
+  allHeroes: Hero[]
+): HeroScenarioBuildPreset[] {
+  const byId = new Map(allHeroes.map((h) => [h.id, h]));
+  const pickHeroes = (ids: string[]) =>
+    ids
+      .map((id) => byId.get(id))
+      .filter((h): h is Hero => h !== undefined && h.id !== hero.id);
+
+  const isTankOrSupport =
+    lane === 'Roam' ||
+    hero.roles[0] === 'Tank' ||
+    hero.roles[0] === 'Support';
+  const isMagicDamage = hero.damageType === 'Magic';
+  const isMarksman = hero.roles.includes('Marksman');
+
+  const scenarios = isTankOrSupport
+    ? [
+        {
+          id: 'standard' as const,
+          buildName: 'Balanced Frontline Engage',
+          tag: 'Scenario #1 · Standard',
+          accent: '#00E5FF',
+          whenToUse: 'Mixed Physical & Magic enemies — standard 5v5 teamfight, objective control & peel.',
+          enemies: pickHeroes(['lukas', 'suyou', 'zhuxin', 'granger', 'minotaur']),
+          allies: pickHeroes(['joy', 'dori', 'claude', 'ruby']),
+          focus: 'balanced' as const,
+          fallbackBackups: [
+            { name: 'Immortality', swapNote: 'Late-game revive swap for final Lord fights' },
+            { name: 'Winter Crown', swapNote: 'Swap while Immortality is on 210s CD' },
+            { name: 'Guardian Helmet', swapNote: 'Out-of-combat HP regen vs long poke sieges' },
+            { name: 'Dominance Ice', swapNote: 'Swap in if enemy builds heavy lifesteal/heals' },
+          ],
+        },
+        {
+          id: 'defensive' as const,
+          buildName: 'Anti-Physical & Crit Wall',
+          tag: 'Scenario #2 · vs Phys/Crit',
+          accent: '#F5B700',
+          whenToUse: 'Enemy stacks Attack-Speed Marksmen, Crit carries, or Physical Assassin divers.',
+          enemies: pickHeroes(['freya', 'lancelot', 'claude', 'moskov', 'chou']),
+          allies: pickHeroes(['zhuxin', 'dori', 'karrie', 'lukas']),
+          focus: 'behind_defend' as const,
+          fallbackBackups: [
+            { name: 'Blade Armor', swapNote: 'Reflects Crit & Attack-Speed Marksman DPS' },
+            { name: 'Antique Cuirass', swapNote: 'Cuts Physical skill-burst from Assassins/Fighters' },
+            { name: 'Immortality', swapNote: 'Late-game second life in 5v5 engages' },
+            { name: 'Winter Crown', swapNote: 'Swap while Immortality is on cooldown' },
+          ],
+        },
+        {
+          id: 'anti_tank' as const,
+          buildName: 'Anti-Magic Burst & Anti-Heal',
+          tag: 'Scenario #3 · vs Magic/Heal',
+          accent: '#A78BFA',
+          whenToUse: 'Enemy drafts heavy Magic burst mages, Magic junglers, or Estes/Floryn heal comps.',
+          enemies: pickHeroes(['esmeralda', 'joy', 'zhuxin', 'harith', 'estes']),
+          allies: pickHeroes(['freya', 'claude', 'ruby', 'dori']),
+          focus: 'teamfight_objective' as const,
+          fallbackBackups: [
+            { name: "Athena's Shield", swapNote: 'Blocks 25% Magic burst combos on engage' },
+            { name: 'Radiant Armor', swapNote: 'Shuts down continuous Magic DPS (Joy/Zhuxin/Harith)' },
+            { name: 'Oracle', swapNote: 'Boosts self-heals & shields by +30%' },
+            { name: 'Immortality', swapNote: 'Late-game revive insurance at Lord pit' },
+          ],
+        },
+      ]
+    : [
+        {
+          id: 'standard' as const,
+          buildName: lane === 'Jungle' ? 'S43 Snowball Carry Jungle' : 'Standard Snowball & Tempo',
+          tag: 'Scenario #1 · Standard',
+          accent: '#00E5FF',
+          whenToUse: 'Balanced enemy comp — maximize your natural 2–3 item powerspike & skirmish carry.',
+          enemies: pickHeroes(['lukas', 'suyou', 'zhuxin', 'granger', 'minotaur']),
+          allies: pickHeroes(['tigreal', 'mathilda', 'ruby', 'dori']),
+          focus: 'balanced' as const,
+          fallbackBackups: isMagicDamage
+            ? [
+                { name: 'Winter Crown', swapNote: '2s stasis dodge vs sudden dive/ult combos' },
+                { name: 'Immortality', swapNote: 'Late-game revive swap for 15m+ Lord fights' },
+                { name: 'Blood Wings', swapNote: 'Huge Magic Power + regenerating shield' },
+                { name: 'Divine Glaive', swapNote: 'Swap in once enemies stack Magic DEF' },
+              ]
+            : [
+                { name: 'Immortality', swapNote: 'Late-game revive swap for final Lord fights' },
+                { name: isMarksman ? 'Wind of Nature' : 'Rose Gold Meteor', swapNote: isMarksman ? '2s Physical immunity vs Assassin dive' : 'Lifeline shield + Magic DEF vs burst' },
+                { name: 'Winter Crown', swapNote: 'Swap while Immortality is on 210s CD' },
+                { name: 'Malefic Roar', swapNote: 'Swap in if enemy tanks stack Armor late' },
+              ],
+        },
+        {
+          id: 'defensive' as const,
+          buildName: 'Anti-Burst & Dive Survival',
+          tag: 'Scenario #2 · vs Dive/CC',
+          accent: '#FF2A5F',
+          whenToUse: 'Enemy locks heavy backline Assassins, chain CC, or instant Magic/Physical one-shot dive.',
+          enemies: pickHeroes(['arlott', 'joy', 'kadita', 'hayabusa', 'tigreal']),
+          allies: pickHeroes(['minotaur', 'mathilda', 'ruby', 'zhuxin']),
+          focus: 'behind_defend' as const,
+          fallbackBackups: isMagicDamage
+            ? [
+                { name: 'Immortality', swapNote: 'Revive swap after burning Winter Crown' },
+                { name: 'Winter Crown', swapNote: 'Freeze through Kadita/Hayabusa/Joy burst' },
+                { name: "Athena's Shield", swapNote: 'Emergency anti-Magic one-shot shield' },
+                { name: 'Blood Wings', swapNote: 'Extra HP shield + MS kite against divers' },
+              ]
+            : [
+                { name: isMarksman ? 'Wind of Nature' : "Queen's Wings", swapNote: isMarksman ? '2s Physical immunity vs Hayabusa/Arlott' : 'Damage reduction + spell vamp at low HP' },
+                { name: 'Rose Gold Meteor', swapNote: 'Anti-burst Lifeline shield + Magic DEF' },
+                { name: 'Immortality', swapNote: 'Late-game revive swap at Lord pit' },
+                { name: 'Winter Crown', swapNote: 'Quick active swap when Immortality pops' },
+              ],
+        },
+        {
+          id: 'anti_tank' as const,
+          buildName: 'Tank-Shredder & Anti-Heal',
+          tag: 'Scenario #3 · vs Tanks/Heal',
+          accent: '#10B981',
+          whenToUse: 'Enemy stacks 2–3 high-HP frontliners, heavy shields, or Estes/Floryn/Uranus sustain.',
+          enemies: pickHeroes(['uranus', 'fredrinn', 'estes', 'hylos', 'gatotkaca']),
+          allies: pickHeroes(['tigreal', 'mathilda', 'dori', 'lukas']),
+          focus: 'teamfight_objective' as const,
+          fallbackBackups: isMagicDamage
+            ? [
+                { name: 'Divine Glaive', swapNote: 'Mandatory %Magic PEN vs Radiant/Athena tanks' },
+                { name: 'Wishing Lantern', swapNote: 'Melts high-HP frontliners with %HP Magic dmg' },
+                { name: 'Glowing Wand', swapNote: 'Applies 50% Anti-Heal burn across tank clusters' },
+                { name: 'Winter Crown', swapNote: 'Late-game survival active in extended fights' },
+              ]
+            : [
+                { name: 'Malefic Roar', swapNote: 'Mandatory %Phys PEN vs Blade Armor / Cuirass' },
+                { name: 'Sea Halberd', swapNote: '50% Anti-Heal + +8% bonus dmg vs higher-HP tanks' },
+                { name: 'Demon Hunter Sword', swapNote: '%Current-HP shred vs Hylos/Fredrinn/Uranus' },
+                { name: 'Immortality', swapNote: 'Late-game revive insurance for long teamfights' },
+              ],
+        },
+      ];
+
+  return scenarios.map((sc) => {
+    const plan = buildHeroPlan({
+      hero,
+      side: 'blue',
+      lane,
+      enemyHeroes: sc.enemies,
+      allyHeroes: sc.allies,
+      isUserHero: true,
+      scenarioFocus: sc.focus,
+    });
+
+    const coreItems = plan.items.slice(0, 6).map((it) => ({
+      name: it.name,
+      category: it.category,
+      reason: it.reason,
+    }));
+    const coreNameSet = new Set(coreItems.map((i) => i.name.toLowerCase()));
+
+    const backupItems: { name: string; swapNote: string }[] = [];
+    if (plan.situationalSwap?.swapIn) {
+      const cleanName = plan.situationalSwap.swapIn.trim();
+      if (!coreNameSet.has(cleanName.toLowerCase())) {
+        backupItems.push({
+          name: cleanName,
+          swapNote: `Swap out ${plan.situationalSwap.swapOut} ${plan.situationalSwap.ifThreat}`,
+        });
+      }
+    }
+    const universalBackups = [
+      { name: 'Winter Crown', swapNote: '2s stasis active swap while Immortality is on CD' },
+      { name: 'Immortality', swapNote: 'Late-game revive insurance for Lord pit fights' },
+      { name: 'Guardian Helmet', swapNote: 'High HP + out-of-combat regen vs poke sieges' },
+      { name: 'Brute Force Breastplate', swapNote: 'Extra MS, resilience & hybrid stats in long fights' },
+      { name: 'Oracle', swapNote: 'Boosts shields & regen effects by +30%' },
+    ];
+    for (const fb of [...sc.fallbackBackups, ...universalBackups]) {
+      if (backupItems.length >= 2) break;
+      if (!coreNameSet.has(fb.name.toLowerCase()) && !backupItems.some((b) => b.name.toLowerCase() === fb.name.toLowerCase())) {
+        backupItems.push(fb);
+      }
+    }
+
+    const embSet = plan.emblemSet;
+    return {
+      id: sc.id,
+      buildName: sc.buildName,
+      tag: sc.tag,
+      accent: sc.accent,
+      whenToUse: sc.whenToUse,
+      items: coreItems,
+      backupItems,
+      emblem: {
+        name: embSet?.emblemName || plan.emblem || 'Custom Emblem',
+        tier1: embSet?.tier1Talent || 'Agility (+4% Movement Speed)',
+        tier2: embSet?.tier2Talent || 'Bargain Hunter (-5% Item Cost)',
+        tier3: embSet?.tier3Talent || 'Lethal Ignition (3-Hit Burst Burn)',
+      },
+      spell: {
+        name: plan.retributionBlessing
+          ? `${plan.battleSpell} (${plan.retributionBlessing.name})`
+          : plan.battleSpell,
+        reason: plan.battleSpellReason,
+      },
+    };
+  });
+}

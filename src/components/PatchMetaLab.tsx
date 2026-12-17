@@ -5,16 +5,21 @@ import {
   BrainCircuit,
   Compass,
   Flame,
+  Layers,
   Loader2,
   MessageSquare,
   Radar,
+  Search,
   Send,
+  Shield,
   Sparkles,
   TrendingDown,
   TrendingUp,
   Zap,
 } from 'lucide-react';
 import type { Hero, Lane } from '../types/draft';
+import { generateHeroThreeScenarioBuilds } from '../utils/buildEngine';
+import { scoreSmartHeroSearch } from '../utils/quickHeroParser';
 import {
   ARCHETYPE_SHIFT_MATRIX,
   EMERGING_S43_METAS,
@@ -33,7 +38,7 @@ interface PatchMetaLabProps {
   onJumpToDraft?: () => void;
 }
 
-type LabIntelView = 'breakout' | 'matrix' | 'forecast';
+type LabIntelView = 'breakout' | 'matrix' | 'forecast' | 'builds';
 const LANE_FILTERS: (Lane | 'ALL')[] = ['ALL', 'EXP', 'Jungle', 'Mid', 'Gold', 'Roam'];
 
 function buildLocalPatchAnswer(question: string): string {
@@ -81,6 +86,10 @@ function buildLocalPatchAnswer(question: string): string {
 export const PatchMetaLab: React.FC<PatchMetaLabProps> = ({ heroes = [], onJumpToDraft }) => {
   const [intelView, setIntelView] = useState<LabIntelView>('breakout');
   const [laneFilter, setLaneFilter] = useState<Lane | 'ALL'>('ALL');
+  const [buildSearch, setBuildSearch] = useState('');
+  const [buildLaneFilter, setBuildLaneFilter] = useState<Lane | 'ALL'>('ALL');
+  const [selectedBuildHeroId, setSelectedBuildHeroId] = useState<string>('dori');
+  const [selectedBuildLane, setSelectedBuildLane] = useState<Lane | null>(null);
   const [selectedPatchId, setSelectedPatchId] = useState<PatchReleaseSummary['id']>('s43');
   const [question, setQuestion] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -96,6 +105,47 @@ export const PatchMetaLab: React.FC<PatchMetaLabProps> = ({ heroes = [], onJumpT
     () => computeS43BreakoutHeroes(heroes, laneFilter, 9),
     [heroes, laneFilter]
   );
+
+  const filteredBuildHeroes = useMemo(() => {
+    const q = buildSearch.trim();
+    const scoreMap = new Map<string, number>();
+    return heroes
+      .filter((h) => {
+        if (buildLaneFilter !== 'ALL' && !h.lanes.includes(buildLaneFilter)) return false;
+        if (!q) return true;
+        const hit = scoreSmartHeroSearch(h, q, heroes);
+        if (hit.score <= 0) return false;
+        scoreMap.set(h.id, hit.score);
+        return true;
+      })
+      .sort((a, b) => {
+        if (q) {
+          const d = (scoreMap.get(b.id) ?? 0) - (scoreMap.get(a.id) ?? 0);
+          if (d !== 0) return d;
+        }
+        if (a.id === 'dori') return -1;
+        if (b.id === 'dori') return 1;
+        return (b.stats.mythical_glory.powerIndex ?? 50) - (a.stats.mythical_glory.powerIndex ?? 50);
+      });
+  }, [heroes, buildSearch, buildLaneFilter]);
+
+  const activeBuildHero = useMemo(
+    () => heroes.find((h) => h.id === selectedBuildHeroId) ?? filteredBuildHeroes[0] ?? heroes[0] ?? null,
+    [heroes, selectedBuildHeroId, filteredBuildHeroes]
+  );
+
+  const effectiveBuildLane: Lane = useMemo(() => {
+    if (!activeBuildHero) return 'Mid';
+    if (selectedBuildLane && activeBuildHero.lanes.includes(selectedBuildLane)) {
+      return selectedBuildLane;
+    }
+    return activeBuildHero.lanes[0] ?? 'Mid';
+  }, [activeBuildHero, selectedBuildLane]);
+
+  const threeScenarioBuilds = useMemo(() => {
+    if (!activeBuildHero || heroes.length === 0) return [];
+    return generateHeroThreeScenarioBuilds(activeBuildHero, effectiveBuildLane, heroes);
+  }, [activeBuildHero, effectiveBuildLane, heroes]);
 
   const askPatchAnalyst = async (rawPrompt: string, scrollToChat = false) => {
     const cleanQ = rawPrompt.trim();
@@ -293,6 +343,18 @@ USER QUESTION: ${cleanQ}`;
             >
               <Compass className="w-3.5 h-3.5" />
               <span>What Moonton Does Next (2.2.34)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIntelView('builds')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                intelView === 'builds'
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/55'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>S43 Hero Builds ({heroes.length || 134})</span>
             </button>
           </div>
         </div>
@@ -680,6 +742,243 @@ USER QUESTION: ${cleanQ}`;
                   >
                     Debate This Forecast with AI
                   </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* SUB-TAB 4: S43 Hero Builds (All 134 Heroes · Top 3 Named Scenarios + 2 Backup Slots + Full Emblem & Spell) */}
+        {intelView === 'builds' && activeBuildHero && (
+          <div className="space-y-4">
+            {/* Search & Lane Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="relative flex-1 min-w-[220px] max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={buildSearch}
+                  onChange={(e) => setBuildSearch(e.target.value)}
+                  placeholder='Search any of 134 heroes (e.g. "dori", "yz", "lancelto", "s43")...'
+                  className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+                />
+              </div>
+              <div className="inline-flex flex-wrap rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5">
+                {LANE_FILTERS.map((lf) => (
+                  <button
+                    key={`bld-lf-${lf}`}
+                    type="button"
+                    onClick={() => setBuildLaneFilter(lf)}
+                    className={`px-2 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
+                      buildLaneFilter === lf
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
+                        : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    {lf === 'ALL' ? 'All Lanes' : lf}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Compact Scrollable 134-Hero Strip */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5">
+              {filteredBuildHeroes.slice(0, 36).map((h) => {
+                const isActive = h.id === activeBuildHero.id;
+                return (
+                  <button
+                    key={`bpick-${h.id}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedBuildHeroId(h.id);
+                      setSelectedBuildLane(h.lanes[0] ?? 'Mid');
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-emerald-500/20 text-white border-emerald-400/70 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                        : 'bg-[#0B101D] text-slate-300 border-slate-800 hover:border-slate-600 hover:text-white'
+                    }`}
+                  >
+                    {h.avatarUrl && (
+                      <img src={h.avatarUrl} alt={h.name} className="w-5 h-5 rounded object-cover" />
+                    )}
+                    <span>{h.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Hero Header + Lane Switcher */}
+            <div className="rounded-xl bg-[#0D1320] border border-emerald-500/35 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {activeBuildHero.avatarUrl && (
+                  <img
+                    src={activeBuildHero.avatarUrl}
+                    alt={activeBuildHero.name}
+                    className="w-12 h-12 rounded-xl object-cover border border-emerald-400/60"
+                  />
+                )}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-display text-lg font-bold text-white">{activeBuildHero.name}</h4>
+                    <span className="text-xs text-slate-400">{activeBuildHero.title}</span>
+                    {activeBuildHero.patchStatus && (
+                      <span className="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase bg-[#F5B700]/20 text-[#F5B700] border border-[#F5B700]/45">
+                        S43 {activeBuildHero.patchStatus}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-300 mt-0.5">
+                    {activeBuildHero.roles.join(' / ')} · {activeBuildHero.damageType} Damage · Top 3 Season 43 Scenario Loadouts (6 Core + 2 Backup Slots + Full Emblem &amp; Spell)
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {activeBuildHero.lanes.length > 1 && (
+                  <div className="inline-flex rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5">
+                    {activeBuildHero.lanes.map((ln) => (
+                      <button
+                        key={`hl-${ln}`}
+                        type="button"
+                        onClick={() => setSelectedBuildLane(ln)}
+                        className={`px-2 py-1 rounded text-[10.5px] font-bold cursor-pointer ${
+                          effectiveBuildLane === ln
+                            ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
+                            : 'text-slate-400 hover:text-white border border-transparent'
+                        }`}
+                      >
+                        {ln}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={() =>
+                    void askPatchAnalyst(
+                      `Give me pro Season 43 item swap tips, emblem tweaks, and spell timing for ${activeBuildHero.name} (${effectiveBuildLane}).`,
+                      true
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/45 hover:bg-[#00E5FF] hover:text-[#0A0E17] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Ask AI to Customize</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 3 Named Scenario Build Cards */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              {threeScenarioBuilds.map((sc) => (
+                <div
+                  key={`${activeBuildHero.id}-${effectiveBuildLane}-${sc.id}`}
+                  className="rounded-xl bg-[#0B101D] border border-slate-800 p-3.5 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-3">
+                    {/* Scenario Build Name & Trigger */}
+                    <div className="space-y-1 border-b border-slate-800 pb-2.5">
+                      <span
+                        className="inline-block px-2 py-0.5 rounded text-[9.5px] font-mono-num font-extrabold uppercase border"
+                        style={{
+                          color: sc.accent,
+                          borderColor: `${sc.accent}66`,
+                          backgroundColor: `${sc.accent}1a`,
+                        }}
+                      >
+                        {sc.tag}
+                      </span>
+                      <h5 className="font-display text-base font-bold text-white leading-tight">
+                        {sc.buildName}
+                      </h5>
+                      <p className="text-[11px] text-slate-400 leading-snug">{sc.whenToUse}</p>
+                    </div>
+
+                    {/* Full 6-Item Build */}
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Full 6-Item Core Build
+                      </div>
+                      <div className="grid grid-cols-1 gap-1">
+                        {sc.items.map((it, i) => (
+                          <div
+                            key={`${sc.id}-item-${i}`}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-[#0D1320] border border-slate-800/90 px-2.5 py-1.5 text-[11px]"
+                            title={it.reason}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-4 h-4 rounded bg-slate-800 text-[9.5px] font-mono-num font-bold text-slate-300 flex items-center justify-center shrink-0">
+                                {i + 1}
+                              </span>
+                              <span className="font-bold text-white truncate">{it.name}</span>
+                            </div>
+                            <span className="text-[9.5px] font-mono-num text-slate-400 shrink-0">
+                              {it.category}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* + 2 Backup Swap Slots */}
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1">
+                        <Shield className="w-3 h-3" />
+                        2 Backup / Late-Game Swap Slots
+                      </div>
+                      <div className="grid grid-cols-1 gap-1">
+                        {sc.backupItems.map((bk, bi) => (
+                          <div
+                            key={`${sc.id}-bk-${bi}`}
+                            className="rounded-lg bg-amber-500/[0.07] border border-amber-400/30 px-2.5 py-1.5 text-[10.5px]"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-1 py-0.2 rounded bg-amber-500/25 text-amber-200 font-mono-num text-[9px] font-extrabold">
+                                B{bi + 1}
+                              </span>
+                              <span className="font-bold text-amber-100">{bk.name}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-300 mt-0.5 leading-snug">
+                              {bk.swapNote}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Full Emblem + Battle Spell Footer */}
+                  <div className="space-y-2 pt-2 border-t border-slate-800 text-[10.5px]">
+                    <div className="rounded-lg bg-[#0D1320] border border-violet-500/30 p-2 space-y-1">
+                      <div className="text-[9.5px] font-bold uppercase tracking-wider text-violet-300">
+                        Full Emblem · {sc.emblem.name}
+                      </div>
+                      <div className="text-slate-200 leading-snug">
+                        <strong>T1:</strong> {sc.emblem.tier1}
+                      </div>
+                      <div className="text-slate-200 leading-snug">
+                        <strong>T2:</strong> {sc.emblem.tier2}
+                      </div>
+                      <div className="text-slate-200 leading-snug">
+                        <strong>T3:</strong> {sc.emblem.tier3}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-[#0D1320] border border-[#00E5FF]/30 p-2 space-y-0.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#00E5FF]">
+                          Battle Spell
+                        </span>
+                        <span className="font-bold text-white">{sc.spell.name}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-300 leading-snug">{sc.spell.reason}</div>
+                      {sc.spell.altSpell && (
+                        <div className="text-[9.5px] text-slate-400">Alt: {sc.spell.altSpell}</div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
