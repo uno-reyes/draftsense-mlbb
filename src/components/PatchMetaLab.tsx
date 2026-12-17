@@ -27,9 +27,11 @@ import {
   NEXT_PATCH_FORECASTS,
   PATCH_DISCUSSION_PROMPTS,
   ROLE_POWER_SHIFT_MATRIX,
+  S43_POCKET_STRATEGIES,
   THREE_PATCH_MOONTON_DIRECTION,
   computeS43BreakoutHeroes,
   type PatchReleaseSummary,
+  type PocketStrategyEntry,
 } from '../data/patchHistory';
 import { getSavedGeminiConfig } from '../utils/geminiCoach';
 
@@ -38,7 +40,7 @@ interface PatchMetaLabProps {
   onJumpToDraft?: () => void;
 }
 
-type LabIntelView = 'breakout' | 'matrix' | 'forecast' | 'builds';
+type LabIntelView = 'breakout' | 'matrix' | 'forecast' | 'builds' | 'pocket';
 const LANE_FILTERS: (Lane | 'ALL')[] = ['ALL', 'EXP', 'Jungle', 'Mid', 'Gold', 'Roam'];
 
 function buildLocalPatchAnswer(question: string): string {
@@ -90,6 +92,7 @@ export const PatchMetaLab: React.FC<PatchMetaLabProps> = ({ heroes = [], onJumpT
   const [buildLaneFilter, setBuildLaneFilter] = useState<Lane | 'ALL'>('ALL');
   const [selectedBuildHeroId, setSelectedBuildHeroId] = useState<string>('dori');
   const [selectedBuildLane, setSelectedBuildLane] = useState<Lane | null>(null);
+  const [pocketFilter, setPocketFilter] = useState<'all' | PocketStrategyEntry['category']>('all');
   const [selectedPatchId, setSelectedPatchId] = useState<PatchReleaseSummary['id']>('s43');
   const [question, setQuestion] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -353,6 +356,18 @@ USER QUESTION: ${cleanQ}`;
             >
               <Layers className="w-3.5 h-3.5" />
               <span>S43 Hero Builds ({heroes.length || 134})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIntelView('pocket')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                intelView === 'pocket'
+                  ? 'bg-fuchsia-500/22 text-fuchsia-200 border border-fuchsia-400/55'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Pocket Strats &amp; Tech ({S43_POCKET_STRATEGIES.length})</span>
             </button>
           </div>
         </div>
@@ -1036,6 +1051,111 @@ USER QUESTION: ${cleanQ}`;
                       )}
                     </div>
                   </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* SUB-TAB 5: S43 Pocket Strategies & Unique Builds (12 Creative High-IQ Ideas) */}
+        {intelView === 'pocket' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-300 max-w-2xl">
+                Creative <strong>Season 43 pocket builds, off-meta flexes, and high-IQ macro combos</strong> unlocked by 5m Jungle Protection, Stacking Blessings, EXP scaling, 1,500g comeback bounties, and Dori (#134).
+              </p>
+              <div className="inline-flex flex-wrap rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5">
+                {(
+                  [
+                    { id: 'all', label: `All (${S43_POCKET_STRATEGIES.length})` },
+                    { id: 'unique_build', label: 'Unique Builds' },
+                    { id: 'combo_strat', label: 'Combo Strats' },
+                    { id: 'anti_meta', label: 'Anti-Meta' },
+                    { id: 'flex_cheese', label: 'Flex Cheese' },
+                  ] as const
+                ).map((cat) => (
+                  <button
+                    key={`pcat-${cat.id}`}
+                    type="button"
+                    onClick={() => setPocketFilter(cat.id)}
+                    className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
+                      pocketFilter === cat.id
+                        ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/55'
+                        : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {S43_POCKET_STRATEGIES.filter(
+                (s) => pocketFilter === 'all' || s.category === pocketFilter
+              ).map((strat) => (
+                <div
+                  key={strat.id}
+                  className="card-interactive rounded-xl bg-[#0D1320] border border-slate-800 hover:border-fuchsia-400/50 p-3.5 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span
+                        className="px-2 py-0.5 rounded text-[9.5px] font-mono-num font-extrabold uppercase border"
+                        style={{
+                          color: strat.accent,
+                          borderColor: `${strat.accent}66`,
+                          backgroundColor: `${strat.accent}1a`,
+                        }}
+                      >
+                        {strat.categoryLabel} · {strat.roleLane}
+                      </span>
+                    </div>
+
+                    <h4 className="font-display text-base font-bold text-white leading-tight">
+                      {strat.name}
+                    </h4>
+
+                    <div className="flex flex-wrap gap-1">
+                      {strat.coreHeroes.map((ch) => (
+                        <span
+                          key={ch}
+                          className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-semibold text-cyan-200"
+                        >
+                          {ch}
+                        </span>
+                      ))}
+                    </div>
+
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      <strong className="text-[#F5B700]">Why S43 Unlocks It:</strong> {strat.whyS43UnlocksIt}
+                    </p>
+
+                    <div className="rounded-lg bg-[#0A0E17] border border-slate-800 p-2 space-y-1 text-[10.5px]">
+                      <div className="text-slate-200">
+                        <strong className="text-[#00E5FF]">Build:</strong> {strat.keyBuild.join(' → ')}
+                      </div>
+                      <div className="text-violet-200">
+                        <strong className="text-violet-300">Emblem &amp; Spell:</strong> {strat.emblemAndSpell}
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-slate-300 leading-snug">
+                      <strong className="text-emerald-300">Execution:</strong> {strat.howToPlay}
+                    </p>
+                    <div className="text-[10.5px] text-rose-200/90 bg-[#FF2A5F]/8 border border-[#FF2A5F]/25 rounded-lg px-2.5 py-1.5">
+                      <strong>Counterplay:</strong> {strat.howToCounter}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={aiLoading}
+                    onClick={() => void askPatchAnalyst(strat.aiPrompt, true)}
+                    className="w-full py-1.5 rounded-lg text-[11px] font-bold bg-fuchsia-500/15 border border-fuchsia-400/45 text-fuchsia-200 hover:bg-fuchsia-400 hover:text-[#0A0E17] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Debate &amp; Customize with AI
+                  </button>
                 </div>
               ))}
             </div>

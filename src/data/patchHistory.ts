@@ -546,6 +546,241 @@ const DIRECT_S43_BUFF_REASONS: Record<string, { bonus: number; reason: string }>
 
 const DIRECT_S43_NERFS = new Set(['masha', 'gloo', 'atlas']);
 
+export interface PocketStrategyEntry {
+  id: string;
+  name: string;
+  category: 'unique_build' | 'combo_strat' | 'anti_meta' | 'flex_cheese';
+  categoryLabel: string;
+  accent: string;
+  coreHeroes: string[];
+  roleLane: string;
+  whyS43UnlocksIt: string;
+  keyBuild: string[];
+  emblemAndSpell: string;
+  howToPlay: string;
+  howToCounter: string;
+  aiPrompt: string;
+}
+
+export const S43_POCKET_STRATEGIES: PocketStrategyEntry[] = [
+  {
+    id: 'mathilda-mid-burst',
+    name: 'Full-Burst Mathilda Mid Flex (Assassin Taxi)',
+    category: 'flex_cheese',
+    categoryLabel: 'Flex Cheese',
+    accent: '#F5B700',
+    coreHeroes: ['Mathilda (Mid)', 'Joy / Lancelot (Jungle)', 'Franco / Minotaur (Roam)'],
+    roleLane: 'Mid Lane Flex',
+    whyS43UnlocksIt:
+      'S43 buffed Mathilda S1 base damage massively (275–500 → 365–665) & cut decay (40% → 30%) — full Magic Mathilda now one-shots carries at Lv4.',
+    keyBuild: ['Arcane Boots', 'Genius Wand', 'Glowing Wand', 'Holy Crystal', 'Divine Glaive', 'Winter Crown'],
+    emblemAndSpell: 'Mage Emblem (Rupture / Bargain Hunter / Lethal Ignition) · Flicker',
+    howToPlay:
+      'Clear Mid wave fast, taxi your buffed Assassin jungler into side-lanes with Guiding Wind, and delete squishy Gold/Mid carries with S1 + Ult.',
+    howToCounter:
+      'Rush Silence Robe / Athena’s Shield early and lock instant point-click CC (Minsitthar, Khufra, Phoveus) to stop Guiding Wind escapes.',
+    aiPrompt: 'How do I draft and execute Full-Burst Mathilda Mid in Season 43, and what team comps pair best with her?',
+  },
+  {
+    id: 'silvanna-weakness-tank',
+    name: 'Silvanna Anti-Carry Cage Tank (Weakness Finder)',
+    category: 'unique_build',
+    categoryLabel: 'Unique Build',
+    accent: '#00E5FF',
+    coreHeroes: ['Silvanna (Roam / EXP)'],
+    roleLane: 'Roam / EXP Tank',
+    whyS43UnlocksIt:
+      '5m Jungle Protection + Stacking Adaptive ATK makes carry junglers (Joy, Lancelot, Freya) dominant — Silvanna’s S2 multi-hits inside Ult proc Weakness Finder (-50% MS & -30% ASPD).',
+    keyBuild: ['Tough Boots', 'Thunder Belt', 'Dominance Ice', 'Antique Cuirass', 'Concentrated Energy', 'Immortality'],
+    emblemAndSpell: 'Tank Emblem (Firmness / Tenacity / Weakness Finder) · Petrify or Vengeance',
+    howToPlay:
+      'Trap the enemy carry inside Imperial Justice, tap Petrify so S2 cannot be interrupted, and stack Thunder Belt + Weakness Finder to neutralize their DPS.',
+    howToCounter:
+      'Take Purify or Diggie to break Imperial Justice immediately, or interrupt her S2 channel with instant knock-up/stun.',
+    aiPrompt: 'Why is Tank Silvanna with Weakness Finder + Thunder Belt strong in Season 43, and when should I pick Petrify vs Vengeance?',
+  },
+  {
+    id: 'dori-lv2-turtle-trap',
+    name: 'Dori (#134) Lv2 "Ring Trap" Turtle Rush',
+    category: 'combo_strat',
+    categoryLabel: 'Combo Strat',
+    accent: '#A78BFA',
+    coreHeroes: ['Dori (Mid)', 'Minotaur / Kalea / Fredrinn (Frontline)'],
+    roleLane: 'Mid + Roam/JG Combo',
+    whyS43UnlocksIt:
+      'Dori has zero Lv4 Ult tax — her full S2 ring slow + Merry Mark burst + 30% MS kite is online at Lv2–3, crushing 2:00 Healing Turtle fights.',
+    keyBuild: ['Arcane Boots', 'Genius Wand', 'Ice Queen Wand', 'Glowing Wand', 'Wishing Lantern', 'Winter Crown'],
+    emblemAndSpell: 'Mage Emblem (Agility / Bargain Hunter / Impure Rage) · Sprint or Purify',
+    howToPlay:
+      'Have your frontline tank stun enemies right on Dori’s outer ring edge at 2:00 Turtle before the enemy Mid even unlocks their Lv4 Ult.',
+    howToCounter:
+      'Lock multi-dash assassins (Fanny, Ling, Hayabusa, Lancelot) who blink INSIDE Dori’s hollow ring center.',
+    aiPrompt: 'How do we execute the Dori (#134) Lv2 Ring Trap Turtle Rush and what is her best Ice Queen Wand kite build?',
+  },
+  {
+    id: 'freya-raidboss-stacker',
+    name: 'Semi-Tank "Raid-Boss Stacker" Freya Jungle',
+    category: 'unique_build',
+    categoryLabel: 'Unique Build',
+    accent: '#10B981',
+    coreHeroes: ['Freya (Jungle / EXP)', 'Mathilda / Angela (Support)'],
+    roleLane: 'Jungle / EXP Bruiser',
+    whyS43UnlocksIt:
+      'S43 5m Jungle Shield + permanent Stacking Max HP Blessing + Freya’s 70% S2 creep scaling let her farm safely and become an unkillable 1v3 bruiser by 10:00.',
+    keyBuild: ['Tough Boots', 'War Axe', 'Thunder Belt', 'Endless Battle', 'Oracle', 'Immortality'],
+    emblemAndSpell: 'Fighter Emblem (Firmness / Seasoned Hunter / Brave Smite) · Bloody Retribution',
+    howToPlay:
+      'Power-farm safely to 5:00, stack Max HP Jungle Blessing + Thunder Belt Hybrid DEF in skirmishes, and dive turrets with infinite S2 shields.',
+    howToCounter:
+      'Draft Esmeralda (steals Freya’s massive shields), Minsitthar (blocks S2 dashes), or Phoveus.',
+    aiPrompt: 'Is Semi-Tank Thunder Belt + Bloody Retribution Freya better than Full-Damage Freya in Season 43?',
+  },
+  {
+    id: 'zero-throw-comeback-pickoff',
+    name: '"Zero-Throw" Anti-Comeback Pick-Off Shell',
+    category: 'combo_strat',
+    categoryLabel: 'Combo Strat',
+    accent: '#FF2A5F',
+    coreHeroes: ['Franco (Roam)', 'Popol & Kupa (Gold/JG)', 'Ruby (EXP)'],
+    roleLane: '5-Man Macro Shell',
+    whyS43UnlocksIt:
+      'S43 lowered team comeback bounties (2,000g → 1,500g) — one messy 5v5 throw flips leads. Buffed Franco (95-mana Hook) + Popol (S1/S2 buff) + Ruby never coin-flip 5v5s.',
+    keyBuild: ['Popol: Swift Boots · Windtalker · Malefic Roar · Sea Halberd · DHS · WoN'],
+    emblemAndSpell: 'Franco: Support/Tank (Pull Yourself Together) · Flicker | Popol: Marksman (Weakness Finder)',
+    howToPlay:
+      'Control river vision with Popol’s S3 traps, hook 1 isolated target with Franco, melt a Golden Turret in 4 seconds, and reset without ever over-chasing.',
+    howToCounter:
+      'Draft heavy bush-check frontliners (Hylos, Grock, Barats) + Purify/Diggie and force decisive 5v5 Lord engages.',
+    aiPrompt: 'How does the Franco + Popol & Kupa + Ruby zero-throw pick-off comp abuse Season 43 comeback bounties?',
+  },
+  {
+    id: 'magic-bane-siege',
+    name: 'Magic-Burst Bane Mid / Gold Siege Cannon',
+    category: 'unique_build',
+    categoryLabel: 'Unique Build',
+    accent: '#38BDF8',
+    coreHeroes: ['Bane (Mid / Gold / EXP)'],
+    roleLane: 'Mid / Gold Flex',
+    whyS43UnlocksIt:
+      'Golden Turret & Flying Cloud reward massive turret siege + high-ground stall — Magic Bane’s S2 heals 60%+ HP while Shark Ult deletes reinforced towers & squishies.',
+    keyBuild: ['Arcane Boots', 'Clock of Destiny', 'Lightning Truncheon', 'Holy Crystal', 'Divine Glaive', 'Winter Crown'],
+    emblemAndSpell: 'Mage Emblem (Rupture / Bargain Hunter / Impure Rage) · Flicker',
+    howToPlay:
+      'Poke with S2 Venom, drop Shark Ult directly onto Golden Turrets or choke points, and bait assassin dives with massive S2 heal + Winter Crown.',
+    howToCounter:
+      'Build early Sea Halberd / Glowing Wand anti-heal and dive him while S2 is on cooldown.',
+    aiPrompt: 'When should I run Magic-Burst Bane vs Physical Bane in Season 43, especially on Golden Turret?',
+  },
+  {
+    id: 'karrie-bruiser-tankmelter',
+    name: 'Bruiser Hybrid-Tank Karrie (Unkillable Shredder)',
+    category: 'anti_meta',
+    categoryLabel: 'Anti-Meta Counter',
+    accent: '#10B981',
+    coreHeroes: ['Karrie (Gold)'],
+    roleLane: 'Gold Lane',
+    whyS43UnlocksIt:
+      'S43 fixed Karrie’s S2 level-scaling bug + buffed EXP Fighters & Max HP Jungle Blessings — Hybrid-Tank Karrie survives dive while still shredding 10k-HP frontliners via True Damage.',
+    keyBuild: ['Tough Boots', 'Thunder Belt', 'Golden Staff', 'Endless Battle', "Queen's Wings", 'Immortality'],
+    emblemAndSpell: 'Marksman Emblem (Firmness / Tenacity / Weakness Finder) · Vengeance or Purify',
+    howToPlay:
+      'Stack Thunder Belt true-damage procs off S2 dashes, tank assassin dive with Queen’s Wings + Vengeance, and melt enemy EXP/Tank frontlines.',
+    howToCounter:
+      'Outrange her with long-range artillery (Pharsa, Xavier, Layla, Beatrix Sniper) so she cannot freely auto-attack.',
+    aiPrompt: 'Why does Hybrid-Tank Thunder Belt Karrie work so well into Season 43 EXP fighters and Max HP junglers?',
+  },
+  {
+    id: 'badang-thunderbelt-roam',
+    name: 'Badang Tank Roam (Infinite Thunder Belt + Weakness)',
+    category: 'unique_build',
+    categoryLabel: 'Unique Build',
+    accent: '#F5B700',
+    coreHeroes: ['Badang (Roam / EXP)'],
+    roleLane: 'Roam Tank',
+    whyS43UnlocksIt:
+      'With Lv1 invade Roams nerfed by 5m Jungle Protection, Badang Tank Roam scales safely by stacking Thunder Belt & Weakness Finder off S1 fist waves while trapping divers in S2 walls.',
+    keyBuild: ['Tough Boots', 'Thunder Belt', 'Dominance Ice', 'Antique Cuirass', "Athena's Shield", 'Immortality'],
+    emblemAndSpell: 'Tank Emblem (Agility / Tenacity / Weakness Finder) · Flicker',
+    howToPlay:
+      'Spam S1 to stack Thunder Belt safely in lane/river, then Flicker-S2 wall-pin enemy carry junglers or immobile mages (Dori/Zhuxin) during 6:00–14:00 clashes.',
+    howToCounter:
+      'Pick dash-through-wall heroes (Fanny, Ling, Joy, Benedetta) or Purify/Diggie to escape S2 Fist Break.',
+    aiPrompt: 'How do you play Tank Roam Badang with Thunder Belt + Weakness Finder in Season 43?',
+  },
+  {
+    id: 'edith-gold-anti-dive',
+    name: 'Edith Gold Lane Flex (Anti-Dive Starlium Counter)',
+    category: 'anti_meta',
+    categoryLabel: 'Anti-Meta Counter',
+    accent: '#00E5FF',
+    coreHeroes: ['Edith (Gold / EXP)'],
+    roleLane: 'Gold Lane Flex',
+    whyS43UnlocksIt:
+      '810 GPM Gold Lane lets Edith hit Thunder Belt + Starlium Scythe lightning fast — she baits S43 Assassin dives (Joy/Lancelot/Hayabusa), absorbs full burst, and 3-shots them in Ult.',
+    keyBuild: ['Tough Boots', 'Thunder Belt', 'Starlium Scythe', 'Dominance Ice', "Athena's Shield", 'Immortality'],
+    emblemAndSpell: 'Tank Emblem (Firmness / Tenacity / Weakness Finder) · Vengeance or Inspire',
+    howToPlay:
+      'Build Wrath bar by tanking enemy engage, then pop Vengeance + Primal Wrath to turn into a life-stealing, true-damage Marksman.',
+    howToCounter:
+      'Avoid hitting Edith while she has high Wrath and burst her with long-range poke or anti-heal before she transforms.',
+    aiPrompt: 'When is Edith Gold Lane Flex with Starlium Scythe + Thunder Belt the best pick in Season 43?',
+  },
+  {
+    id: 'chip-luoyi-double-global',
+    name: 'Chip + Luo Yi Double-Global "Instant 5v1" Collapse',
+    category: 'combo_strat',
+    categoryLabel: 'Combo Strat',
+    accent: '#A78BFA',
+    coreHeroes: ['Chip (Roam)', 'Luo Yi (Mid)', 'Popol & Kupa / Claude (Gold)'],
+    roleLane: 'Global Macro Comp',
+    whyS43UnlocksIt:
+      'On Golden Turret & Flying Cloud, pairing Chip’s Shortcut portals with Luo Yi’s Diversion lets your 5-man instantly collapse on any sidelaner, melt a Golden Turret, and port back to Lord.',
+    keyBuild: ['Chip: Tough Boots · Dominance Ice · Athena · Cuirass · Oracle · Immortality'],
+    emblemAndSpell: 'Chip: Tank (Pull Yourself Together) · Flicker | Luo Yi: Mage (Impure Rage) · Flicker',
+    howToPlay:
+      'Alternate Chip Portal and Luo Yi Ult every 45 seconds so the enemy side-laners can never safely push past river.',
+    howToCounter:
+      'Draft strong disengage (Akai, Tigreal, Diggie) and keep Revealing Wisps / lane vision so flanks are spotted early.',
+    aiPrompt: 'How do you execute and counter the Chip + Luo Yi Double-Global collapse on Golden Turret & Flying Cloud?',
+  },
+  {
+    id: 'ruby-exp-co-carry',
+    name: 'Immortal Spell-Vamp Ruby EXP Co-Carry',
+    category: 'unique_build',
+    categoryLabel: 'Unique Build',
+    accent: '#FF2A5F',
+    coreHeroes: ['Ruby (EXP / Roam / Gold)'],
+    roleLane: 'EXP Lane',
+    whyS43UnlocksIt:
+      'S43 fluidity buff + EXP Lane yield & skill-level scaling let Ruby hit Lv8–11 right alongside the Jungler — War Axe + Oracle + Brave Smite makes her virtually unkillable.',
+    keyBuild: ['Tough Boots', 'War Axe', 'Thunder Belt', 'Oracle', 'Dominance Ice', "Queen's Wings"],
+    emblemAndSpell: 'Fighter Emblem (Firmness / Festival of Blood / Brave Smite) · Flicker or Vengeance',
+    howToPlay:
+      'Freeze early EXP wave for level lead, weave dashes between every skill to stack Thunder Belt, and turn 1st/2nd Turtle fights with Flicker-Ult multi-hooks.',
+    howToCounter:
+      'Lock Baxia (built-in anti-heal), Phoveus (resets off every Ruby passive dash!), or Minsitthar.',
+    aiPrompt: 'What is the highest-winrate Season 43 EXP Ruby build and how do I play around Phoveus/Baxia?',
+  },
+  {
+    id: 'faramis-second-life-brawl',
+    name: 'Faramis + Double-Frontline "Second-Life" Lord Brawl',
+    category: 'anti_meta',
+    categoryLabel: 'Anti-Meta Counter',
+    accent: '#38BDF8',
+    coreHeroes: ['Faramis (Mid / Roam)', 'Minotaur / Fredrinn', 'Ruby / Lukas'],
+    roleLane: 'Mid / Roam Utility',
+    whyS43UnlocksIt:
+      'S43 shorter mid-game respawns + 1,500g comeback bounties + Cult Altar revive mean you win every 8:00–14:00 objective pit fight even from behind — especially on Flying Cloud!',
+    keyBuild: ['Magic Shoes', 'Enchanted Talisman', 'Glowing Wand', 'Fleeting Time', 'Holy Crystal', 'Winter Crown'],
+    emblemAndSpell: 'Mage Emblem (Agility / Pull Yourself Together / Impure Rage) · Flicker or Purify',
+    howToPlay:
+      'Force tight river/Lord pit fights, pop Cult Altar right as enemy burst lands, and chain Fleeting Time resets into nonstop objective pushes.',
+    howToCounter:
+      'Draft Valentina (steals Cult Altar!) or disengage resetters (Akai, Valir) to wait out Cult Altar’s duration.',
+    aiPrompt: 'Why is Faramis + Double-Frontline so strong with Season 43 shorter respawns and 1,500g comeback bounties?',
+  },
+];
+
 export function computeS43BreakoutHeroes(
   heroes: Hero[],
   laneFilter: Lane | 'ALL' = 'ALL',
