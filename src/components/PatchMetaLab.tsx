@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import type { Hero, Lane } from '../types/draft';
 import { generateHeroThreeScenarioBuilds } from '../utils/buildEngine';
-import { scoreSmartHeroSearch } from '../utils/quickHeroParser';
+import { getDidYouMeanHeroes, scoreSmartHeroSearch } from '../utils/quickHeroParser';
 import {
   ARCHETYPE_SHIFT_MATRIX,
   EMERGING_S43_METAS,
@@ -136,9 +136,7 @@ export const PatchMetaLab: React.FC<PatchMetaLabProps> = ({ heroes = [], onJumpT
 
   const effectiveBuildLane: Lane = useMemo(() => {
     if (!activeBuildHero) return 'Mid';
-    if (selectedBuildLane && activeBuildHero.lanes.includes(selectedBuildLane)) {
-      return selectedBuildLane;
-    }
+    if (selectedBuildLane) return selectedBuildLane;
     return activeBuildHero.lanes[0] ?? 'Mid';
   }, [activeBuildHero, selectedBuildLane]);
 
@@ -758,8 +756,29 @@ USER QUESTION: ${cleanQ}`;
                 <input
                   type="text"
                   value={buildSearch}
-                  onChange={(e) => setBuildSearch(e.target.value)}
-                  placeholder='Search any of 134 heroes (e.g. "dori", "yz", "lancelto", "s43")...'
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setBuildSearch(val);
+                    if (val.trim().length >= 2) {
+                      const matches = heroes.filter(
+                        (h) =>
+                          (buildLaneFilter === 'ALL' || h.lanes.includes(buildLaneFilter)) &&
+                          scoreSmartHeroSearch(h, val.trim(), heroes).score > 0
+                      );
+                      if (matches.length === 1) {
+                        setSelectedBuildHeroId(matches[0].id);
+                        setSelectedBuildLane(matches[0].lanes[0] ?? 'Mid');
+                      }
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && filteredBuildHeroes[0]) {
+                      e.preventDefault();
+                      setSelectedBuildHeroId(filteredBuildHeroes[0].id);
+                      setSelectedBuildLane(filteredBuildHeroes[0].lanes[0] ?? 'Mid');
+                    }
+                  }}
+                  placeholder='Search any of 134 heroes (e.g. "silvanna", "dori", "yz", "lancelto") · Enter selects...'
                   className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#0A0E17] border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
                 />
               </div>
@@ -781,32 +800,66 @@ USER QUESTION: ${cleanQ}`;
               </div>
             </div>
 
-            {/* Compact Scrollable 134-Hero Strip */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5">
-              {filteredBuildHeroes.slice(0, 36).map((h) => {
-                const isActive = h.id === activeBuildHero.id;
-                return (
-                  <button
-                    key={`bpick-${h.id}`}
-                    type="button"
-                    onClick={() => {
-                      setSelectedBuildHeroId(h.id);
-                      setSelectedBuildLane(h.lanes[0] ?? 'Mid');
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold shrink-0 transition-colors cursor-pointer ${
-                      isActive
-                        ? 'bg-emerald-500/20 text-white border-emerald-400/70 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-                        : 'bg-[#0B101D] text-slate-300 border-slate-800 hover:border-slate-600 hover:text-white'
-                    }`}
-                  >
-                    {h.avatarUrl && (
-                      <img src={h.avatarUrl} alt={h.name} className="w-5 h-5 rounded object-cover" />
-                    )}
-                    <span>{h.name}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {/* Compact Scrollable 134-Hero Strip + Did-You-Mean Rescue */}
+            {filteredBuildHeroes.length === 0 && buildSearch.trim().length >= 2 ? (
+              <div className="rounded-lg bg-[#0B101D] border border-slate-800 p-2.5 flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-400">
+                  No exact match for <strong className="text-white">&ldquo;{buildSearch}&rdquo;</strong>.
+                </span>
+                {(() => {
+                  const sugs = getDidYouMeanHeroes(heroes, buildSearch, 4);
+                  if (sugs.length === 0) return null;
+                  return (
+                    <>
+                      <span className="text-amber-300 font-semibold">Did you mean:</span>
+                      {sugs.map((sug) => (
+                        <button
+                          key={`bld-dym-${sug.id}`}
+                          type="button"
+                          onClick={() => {
+                            setSelectedBuildHeroId(sug.id);
+                            setSelectedBuildLane(sug.lanes[0] ?? 'Mid');
+                            setBuildSearch(sug.name);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 hover:bg-emerald-400 hover:text-[#0A0E17] cursor-pointer"
+                        >
+                          {sug.avatarUrl && (
+                            <img src={sug.avatarUrl} alt={sug.name} className="w-4 h-4 rounded object-cover" />
+                          )}
+                          <span>{sug.name}</span>
+                        </button>
+                      ))}
+                    </>
+                  );
+                })()}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5">
+                {filteredBuildHeroes.slice(0, 36).map((h) => {
+                  const isActive = h.id === activeBuildHero.id;
+                  return (
+                    <button
+                      key={`bpick-${h.id}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedBuildHeroId(h.id);
+                        setSelectedBuildLane(h.lanes[0] ?? 'Mid');
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-emerald-500/20 text-white border-emerald-400/70 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                          : 'bg-[#0B101D] text-slate-300 border-slate-800 hover:border-slate-600 hover:text-white'
+                      }`}
+                    >
+                      {h.avatarUrl && (
+                        <img src={h.avatarUrl} alt={h.name} className="w-5 h-5 rounded object-cover" />
+                      )}
+                      <span>{h.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Active Hero Header + Lane Switcher */}
             <div className="rounded-xl bg-[#0D1320] border border-emerald-500/35 p-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -835,24 +888,28 @@ USER QUESTION: ${cleanQ}`;
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {activeBuildHero.lanes.length > 1 && (
-                  <div className="inline-flex rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5">
-                    {activeBuildHero.lanes.map((ln) => (
+                <div className="inline-flex rounded-lg bg-[#0A0E17] p-0.5 border border-slate-700/80 gap-0.5">
+                  {(['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'] as Lane[]).map((ln) => {
+                    const isNative = activeBuildHero.lanes.includes(ln);
+                    return (
                       <button
                         key={`hl-${ln}`}
                         type="button"
                         onClick={() => setSelectedBuildLane(ln)}
+                        title={isNative ? `${ln} (Native Lane)` : `${ln} (Flex / Off-Role Build)`}
                         className={`px-2 py-1 rounded text-[10.5px] font-bold cursor-pointer ${
                           effectiveBuildLane === ln
                             ? 'bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50'
-                            : 'text-slate-400 hover:text-white border border-transparent'
+                            : isNative
+                              ? 'text-slate-200 hover:text-white border border-transparent'
+                              : 'text-slate-500 hover:text-slate-300 border border-transparent'
                         }`}
                       >
                         {ln}
                       </button>
-                    ))}
-                  </div>
-                )}
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
                   disabled={aiLoading}
