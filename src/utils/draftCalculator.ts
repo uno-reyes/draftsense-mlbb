@@ -59,6 +59,9 @@ export function clamp(value: number, min: number, max: number): number {
 export function isTrapPick(hero: Hero, bracket: RankBracket): boolean {
   const s = hero.stats[bracket];
   if (s.tier === 'Trap') return true;
+  if (bracket === 'mythic_below') {
+    return s.winRate < 45.2 && s.banRate < 3.0;
+  }
   // Clean Trap rule: only flag genuinely low-WR picks that ALSO lack MPL tournament backing & ban respect!
   const mplContest = hero.proTournament?.contestRate ?? 0;
   return s.winRate < 45.8 && s.banRate < 4.5 && mplContest < 8.0;
@@ -1277,7 +1280,7 @@ export function getTopRecommendations(
   const needsMagic = physCount >= 2 && magicCount === 0;
   const needsPhysical = magicCount >= 2 && physCount === 0;
 
-  const scored: PickRecommendation[] = [];
+  const scored: (PickRecommendation & { _rawSortScore: number })[] = [];
 
   for (const candidate of heroes) {
     if (takenIds.has(candidate.id)) continue;
@@ -1503,23 +1506,21 @@ export function getTopRecommendations(
     const banTelegraphDelta =
       banTelegraph?.detected && banTelegraph.boostHeroIds.includes(candidate.id) ? 3.4 : 0;
 
-    const totalScore = clamp(
-      Math.round(
-        weighted +
-          surgicalCounterLift +
-          compCounterLift +
-          mastery.scoreDelta +
-          teamReadinessDelta +
-          laneFitAdjustment +
-          mapFitDelta +
-          s43PatchFit.scoreDelta +
-          curveDmgFit.scoreDelta +
-          banTelegraphDelta -
-          trapPenalty
-      ),
-      1,
-      99
-    );
+    const rawTotal =
+      weighted +
+      surgicalCounterLift +
+      compCounterLift +
+      mastery.scoreDelta +
+      teamReadinessDelta +
+      laneFitAdjustment +
+      mapFitDelta +
+      s43PatchFit.scoreDelta +
+      curveDmgFit.scoreDelta +
+      banTelegraphDelta -
+      trapPenalty;
+    // Soft-compress above 88 so #1..#5 display distinct scores (e.g. 98, 95, 92) instead of tying at 99
+    const compressedTotal = rawTotal > 88 ? 88 + (rawTotal - 88) * 0.38 : rawTotal;
+    const totalScore = clamp(Math.round(compressedTotal), 1, 99);
 
     const empiricalEdgePct =
       empMatches > 0 ? Number((empWrSum / empMatches).toFixed(1)) : undefined;
@@ -1608,11 +1609,12 @@ export function getTopRecommendations(
       laneCompatPct: laneCompat.compatibilityPct,
       laneCompatLabel: laneCompat.tierLabel,
       isTournamentFlex: laneCompat.isTournamentFlex,
+      _rawSortScore: rawTotal,
     });
   }
 
-  scored.sort((a, b) => b.totalScore - a.totalScore);
-  const topList = scored.slice(0, limit);
+  scored.sort((a, b) => b._rawSortScore - a._rawSortScore || b.counterScore - a.counterScore);
+  const topList = scored.slice(0, limit).map(({ _rawSortScore: _ignore, ...rec }) => rec);
 
   // Upgrade 5: Exact Simulated +Δ% Win Prob Preview on the Top N Picks
   const baseBlue =

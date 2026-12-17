@@ -734,14 +734,14 @@ for (const hero of dataset.heroes) {
     'benedetta', 'yve', 'selena', 'kagura', 'chou', 'gusion', 'joy', 'lancelot', 'hayabusa',
   ]);
   const mbBase = hero.stats.legend_mythic || hero.stats.mythical_glory;
-  const mbWrShift = EASY_PUB_CARRIES.has(hero.id) ? 2.4 : HIGH_MECH_PRO_ONLY.has(hero.id) ? -2.6 : 0.2;
-  const mbWr = Number(Math.max(44.5, Math.min(58.5, mbBase.winRate + mbWrShift)).toFixed(2));
+  const mbWrShift = EASY_PUB_CARRIES.has(hero.id) ? 3.0 : HIGH_MECH_PRO_ONLY.has(hero.id) ? -2.8 : 0.3;
+  const mbWr = Number(Math.max(44.5, Math.min(58.8, mbBase.winRate + mbWrShift)).toFixed(2));
   const mbMpi = Number(
     Math.max(
       26,
       Math.min(
         96,
-        (mbBase.powerIndex ?? 60) + (EASY_PUB_CARRIES.has(hero.id) ? 10 : HIGH_MECH_PRO_ONLY.has(hero.id) ? -10 : 1)
+        (mbBase.powerIndex ?? 60) + (EASY_PUB_CARRIES.has(hero.id) ? 16 : HIGH_MECH_PRO_ONLY.has(hero.id) ? -12 : 1)
       )
     ).toFixed(1)
   );

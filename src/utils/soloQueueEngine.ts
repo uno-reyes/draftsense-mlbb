@@ -347,7 +347,7 @@ export function getSoloQRecommendations(params: {
   const needsPhysical = magicCount >= 2 && physCount === 0;
   const openTeamLanes = LANES.filter((l) => !filledAllyLanes.has(l));
 
-  const results: SoloQRecommendation[] = [];
+  const results: (SoloQRecommendation & { _rawSortScore: number })[] = [];
 
   for (const candidate of heroes) {
     if (takenIds.has(candidate.id)) continue;
@@ -569,22 +569,20 @@ export function getSoloQRecommendations(params: {
     const banTelegraphDelta =
       banTelegraphEval.detected && banTelegraphEval.boostHeroIds.includes(candidate.id) ? 3.4 : 0;
 
-    const totalScore = clamp(
-      Math.round(
-        weighted +
-          surgicalCounterLift +
-          pickOrderFlexLift +
-          laneFitAdj +
-          mastery.scoreDelta +
-          mapFitDelta +
-          s43PatchFit.scoreDelta +
-          curveDmgFit.scoreDelta +
-          banTelegraphDelta -
-          trapPenalty
-      ),
-      1,
-      99
-    );
+    const rawTotal =
+      weighted +
+      surgicalCounterLift +
+      pickOrderFlexLift +
+      laneFitAdj +
+      mastery.scoreDelta +
+      mapFitDelta +
+      s43PatchFit.scoreDelta +
+      curveDmgFit.scoreDelta +
+      banTelegraphDelta -
+      trapPenalty;
+    // Soft-compress above 88 so #1..#5 display distinct scores instead of clamping to identical 99s
+    const compressedTotal = rawTotal > 88 ? 88 + (rawTotal - 88) * 0.38 : rawTotal;
+    const totalScore = clamp(Math.round(compressedTotal), 1, 99);
 
     // Verdict label
     let verdict: SoloQVerdict = 'Meta Staple';
@@ -676,16 +674,18 @@ export function getSoloQRecommendations(params: {
       laneCompatLabel: laneCompat.tierLabel,
       isTournamentFlex: laneCompat.isTournamentFlex,
       recommendedLane: effectiveLane,
+      _rawSortScore: rawTotal,
     });
   }
 
-  results.sort((a, b) => b.totalScore - a.totalScore || b.counterScore - a.counterScore);
-  const topRecommendations = results.slice(0, limit);
+  results.sort((a, b) => b._rawSortScore - a._rawSortScore || b.counterScore - a.counterScore);
+  const cleanResults: SoloQRecommendation[] = results.map(({ _rawSortScore: _ignore, ...rec }) => rec);
+  const topRecommendations = cleanResults.slice(0, limit);
   const topIds = new Set(topRecommendations.map((r) => r.hero.id));
 
   // Select 1 "Crazy / Dark-Horse Pocket Pick" — an unrecognized low-pick-rate sleeper or off-meta flex
   // that isn't in the Top 5 yet secretly fits/counters THIS exact draft!
-  const wildCardCandidates = results
+  const wildCardCandidates = cleanResults
     .filter((r) => {
       if (topIds.has(r.hero.id)) return false;
       if (r.totalScore < 50) return false;
