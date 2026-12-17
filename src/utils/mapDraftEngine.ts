@@ -48,13 +48,13 @@ const HEALING_TURTLE_SPECIALISTS = new Set([
   'fredrinn', 'barats', 'baxia', 'akai', 'fanny', 'suyou', 'joy', 'lukas',
   'yu_zhong', 'tigreal', 'minotaur', 'mathilda', 'angela', 'estes', 'floryn',
   'kalea', 'marcel', 'hylos', 'alpha', 'arlott', 'khaleed', 'hirara',
-  'dori', 'freya', 'ruby', 'lancelot',
+  'dori', 'freya', 'ruby', 'lancelot', 'chip', 'luo_yi',
 ]);
 
 const GOLDEN_TURRET_PUSHERS = new Set([
   'popol_and_kupa', 'moskov', 'claude', 'sun', 'bane', 'zilong', 'layla', 'miya',
   'beatrix', 'brody', 'natan', 'zhask', 'change', 'kimmy', 'masha', 'argus',
-  'obsidia', 'wanwan', 'melissa', 'karrie', 'hanabi', 'roger', 'harith', 'bruno', 'freya',
+  'obsidia', 'wanwan', 'melissa', 'karrie', 'hanabi', 'roger', 'harith', 'bruno', 'freya', 'chip', 'luo_yi',
 ]);
 
 const STEALTH_AMBUSH_HEROES = new Set([
@@ -62,7 +62,7 @@ const STEALTH_AMBUSH_HEROES = new Set([
 ]);
 
 const BUSH_FLANK_RISK_HEROES = new Set([
-  'guinevere', 'gusion', 'vale', 'aurora', 'kagura',
+  'guinevere', 'gusion', 'vale', 'aurora', 'kagura', 'chip',
 ]);
 
 const REVEALING_WISPS_BENEFICIARIES = new Set([
@@ -73,7 +73,7 @@ const REVEALING_WISPS_BENEFICIARIES = new Set([
 const FLYING_CLOUD_SCALERS = new Set([
   'cecilion', 'xavier', 'vexana', 'yve', 'pharsa', 'layla', 'miya', 'claude',
   'moskov', 'sun', 'ling', 'tigreal', 'atlas', 'minotaur', 'faramis', 'natan',
-  'irithel', 'harith', 'alice', 'zetian', 'obsidia', 'zhuxin', 'dori',
+  'irithel', 'harith', 'alice', 'zetian', 'obsidia', 'zhuxin', 'dori', 'chip',
 ]);
 
 export interface HeroMapFitResult {
