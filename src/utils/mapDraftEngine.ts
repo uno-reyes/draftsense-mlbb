@@ -43,32 +43,37 @@ export const SEASON42_MAP_OPTIONS: Season42MapOption[] = [
   },
 ];
 
-// Curated Season 42 Map Specialist Sets
+// Curated Season 42/43 Annual Map Specialist Sets (incl. S43 Hero #134 Dori)
 const HEALING_TURTLE_SPECIALISTS = new Set([
   'fredrinn', 'barats', 'baxia', 'akai', 'fanny', 'suyou', 'joy', 'lukas',
   'yu_zhong', 'tigreal', 'minotaur', 'mathilda', 'angela', 'estes', 'floryn',
   'kalea', 'marcel', 'hylos', 'alpha', 'arlott', 'khaleed', 'hirara',
+  'dori', 'freya', 'ruby', 'lancelot',
 ]);
 
 const GOLDEN_TURRET_PUSHERS = new Set([
   'popol_and_kupa', 'moskov', 'claude', 'sun', 'bane', 'zilong', 'layla', 'miya',
   'beatrix', 'brody', 'natan', 'zhask', 'change', 'kimmy', 'masha', 'argus',
-  'obsidia', 'wanwan', 'melissa', 'karrie', 'hanabi', 'roger',
+  'obsidia', 'wanwan', 'melissa', 'karrie', 'hanabi', 'roger', 'harith', 'bruno', 'freya',
 ]);
 
 const STEALTH_AMBUSH_HEROES = new Set([
   'natalia', 'helcurt', 'saber', 'kadita', 'eudora', 'aamon', 'lesley', 'hilda', 'yin', 'selena',
 ]);
 
+const BUSH_FLANK_RISK_HEROES = new Set([
+  'guinevere', 'gusion', 'vale', 'aurora', 'kagura',
+]);
+
 const REVEALING_WISPS_BENEFICIARIES = new Set([
   'pharsa', 'yve', 'xavier', 'novaria', 'cecilion', 'layla', 'bruno', 'irithel',
-  'claude', 'harith', 'hylos', 'tigreal', 'floryn', 'estes', 'melissa', 'zetian', 'zhuxin',
+  'claude', 'harith', 'hylos', 'tigreal', 'floryn', 'estes', 'melissa', 'zetian', 'zhuxin', 'dori',
 ]);
 
 const FLYING_CLOUD_SCALERS = new Set([
   'cecilion', 'xavier', 'vexana', 'yve', 'pharsa', 'layla', 'miya', 'claude',
   'moskov', 'sun', 'ling', 'tigreal', 'atlas', 'minotaur', 'faramis', 'natan',
-  'irithel', 'harith', 'alice', 'zetian', 'obsidia', 'zhuxin',
+  'irithel', 'harith', 'alice', 'zetian', 'obsidia', 'zhuxin', 'dori',
 ]);
 
 export interface HeroMapFitResult {
@@ -90,6 +95,13 @@ export function evaluateHeroMapFit(
     const isSpec = HEALING_TURTLE_SPECIALISTS.has(hero.id);
     const earlyObj = hero.attributes.objective >= 80 && hero.powerSpikes.early >= 76;
     const riverSustain = hero.attributes.sustain >= 82 || hero.tags.includes('Healer');
+    if (!isSpec && hero.powerSpikes.early <= 54 && hero.attributes.objective < 78) {
+      return {
+        scoreDelta: -1.0,
+        badge: 'Slow 2:00 Turtle',
+        reason: 'Healing Turtle Map (-1.0 tie-breaker): weak Lv2–4 river fight concedes early Turtle Assist',
+      };
+    }
     let delta = 0;
     if (isSpec) delta += 1.4;
     if (earlyObj) delta += 0.5;
@@ -99,7 +111,7 @@ export function evaluateHeroMapFit(
       return {
         scoreDelta: delta,
         badge: 'Healing Turtle Fit',
-        reason: `Healing Turtle Map (+${delta.toFixed(1)} tie-breaker): slight edge in 2:00 Turtle Assist contests`,
+        reason: `Healing Turtle Map (+${delta.toFixed(1)} tie-breaker): edge in 2:00 Turtle Assist contests`,
       };
     }
     return { scoreDelta: delta, badge: null, reason: null };
@@ -108,6 +120,13 @@ export function evaluateHeroMapFit(
   if (mapVariant === 'golden_turret') {
     const isPusher = GOLDEN_TURRET_PUSHERS.has(hero.id);
     const highObj = hero.attributes.objective >= 82 || hero.tags.includes('Split-Push');
+    if (!isPusher && !highObj && hero.attributes.objective <= 48) {
+      return {
+        scoreDelta: -1.0,
+        badge: 'Low Turret Push',
+        reason: 'Golden Turret Map (-1.0 tie-breaker): low tower-shredding DPS struggles to crack reinforced gold turrets',
+      };
+    }
     let delta = 0;
     if (isPusher) delta += 1.6;
     if (highObj) delta += 0.6;
@@ -127,7 +146,14 @@ export function evaluateHeroMapFit(
       return {
         scoreDelta: -1.4,
         badge: 'Wisp-Exposed Risk',
-        reason: 'Revealing Wisps Map (-1.4 tie-breaker): jungle vision wisps slightly expose bush/stealth angles',
+        reason: 'Revealing Wisps Map (-1.4 tie-breaker): jungle vision wisps expose bush/stealth angles',
+      };
+    }
+    if (BUSH_FLANK_RISK_HEROES.has(hero.id)) {
+      return {
+        scoreDelta: -0.9,
+        badge: 'Bush-Flank Risk',
+        reason: 'Revealing Wisps Map (-0.9 tie-breaker): roaming vision wisps reduce surprise bush setups',
       };
     }
     const isBen = REVEALING_WISPS_BENEFICIARIES.has(hero.id);
@@ -140,7 +166,7 @@ export function evaluateHeroMapFit(
       return {
         scoreDelta: delta,
         badge: 'Wisp-Safe Carry',
-        reason: `Revealing Wisps Map (+${delta.toFixed(1)} tie-breaker): extra river vision slightly favors safe scaling`,
+        reason: `Revealing Wisps Map (+${delta.toFixed(1)} tie-breaker): extra river vision favors safe scaling`,
       };
     }
     return { scoreDelta: delta, badge: null, reason: null };
@@ -152,13 +178,20 @@ export function evaluateHeroMapFit(
       hero.powerSpikes.late >= 84 ||
       hero.tags.includes('Hypercarry') ||
       hero.tags.includes('Poke-Zone');
+    if (!isScaler && hero.powerSpikes.early >= 80 && hero.powerSpikes.late <= 62) {
+      return {
+        scoreDelta: -1.1,
+        badge: 'Early Fall-Off Risk',
+        reason: 'Flying Cloud Map (-1.1 tie-breaker): base launchpad stalls early sieges and punishes fall-off comps',
+      };
+    }
     let delta = (isScaler ? 1.5 : 0) + (highLate ? 0.6 : 0);
     delta = Math.min(2.1, Math.round(delta * 10) / 10);
     if (delta >= 1.5) {
       return {
         scoreDelta: delta,
         badge: 'Flying Cloud Scaler',
-        reason: `Flying Cloud Map (+${delta.toFixed(1)} tie-breaker): launchpad slightly helps high-ground defense & late scaling`,
+        reason: `Flying Cloud Map (+${delta.toFixed(1)} tie-breaker): launchpad helps high-ground defense & late scaling`,
       };
     }
     return { scoreDelta: delta, badge: null, reason: null };
