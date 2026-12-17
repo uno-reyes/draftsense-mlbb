@@ -3665,9 +3665,303 @@ export interface HeroScenarioBuildPreset {
   };
 }
 
+const WEAKNESS_FINDER_KITS = new Set([
+  'silvanna', 'badang', 'minsitthar', 'edith', 'gatotkaca', 'belerick', 'thamuz',
+  'freya', 'argus', 'sun', 'moskov', 'claude', 'karrie', 'melissa', 'wanwan',
+  'miya', 'hanabi', 'natan', 'popol_and_kupa', 'layla', 'irithel', 'bruno',
+  'kimmy', 'zhask', 'aulus', 'masha', 'zilong', 'roger', 'obsidia', 'beatrix',
+]);
+
+const PETRIFY_COMBO_KITS = new Set([
+  'silvanna', 'yu_zhong', 'kadita', 'benedetta', 'guinevere', 'arlott', 'kalea',
+  'badang', 'lapu_lapu', 'khaleed', 'dyrroth',
+]);
+
+const VENGEANCE_FRONTLINERS = new Set([
+  'silvanna', 'gatotkaca', 'belerick', 'hylos', 'uranus', 'gloo', 'edith',
+  'fredrinn', 'barats', 'terizla', 'thamuz', 'ruby', 'phoveus', 'minotaur',
+  'tigreal', 'atlas', 'khufra', 'esmeralda', 'alice', 'lukas', 'yu_zhong',
+  'lapu_lapu', 'hilda', 'masha', 'baxia', 'carmilla', 'akai', 'grock', 'badang',
+]);
+
+const IMPURE_RAGE_KITS = new Set([
+  'dori', 'zhuxin', 'cecilion', 'vexana', 'yve', 'lylia', 'xavier', 'gord',
+  'valir', 'novaria', 'pharsa', 'zetian', 'change', 'lunox', 'luo_yi', 'aurora',
+  'vale', 'alice', 'uranus', 'gloo', 'baxia', 'hylos', 'kagura', 'odette', 'harith',
+]);
+
+const INSPIRE_ASPD_KITS = new Set([
+  'miya', 'moskov', 'melissa', 'wanwan', 'hanabi', 'natan', 'irithel',
+  'freya', 'argus', 'sun', 'zilong', 'karrie', 'popol_and_kupa', 'silvanna',
+]);
+
+const PYT_SETTER_KITS = new Set([
+  'tigreal', 'atlas', 'minotaur', 'khufra', 'kalea', 'kaja', 'franco', 'ruby',
+  'chou', 'lolita', 'carmilla', 'terizla', 'arlott', 'marcel', 'chip', 'faramis',
+  'diggie', 'mathilda', 'silvanna', 'edith', 'gatotkaca', 'belerick',
+]);
+
+const TEMPORAL_REIGN_KITS = new Set([
+  'joy', 'lancelot', 'hayabusa', 'ling', 'suyou', 'benedetta', 'julian',
+  'gusion', 'paquito', 'chou', 'arlott', 'nolan', 'fanny', 'harith', 'hirara',
+]);
+
+function resolveScenarioEmblemAndSpell(params: {
+  hero: Hero;
+  lane: Lane;
+  scenarioId: 'standard' | 'defensive' | 'anti_tank';
+  isTankOrSupport: boolean;
+  isMagicDamage: boolean;
+  baseEmblem: { name: string; tier1: string; tier2: string; tier3: string };
+  baseSpell: string;
+  baseSpellReason: string;
+}): {
+  emblem: { name: string; tier1: string; tier2: string; tier3: string };
+  spell: { name: string; reason: string; altSpell?: string };
+} {
+  const { hero, lane, scenarioId, isTankOrSupport, isMagicDamage, baseEmblem, baseSpell, baseSpellReason } = params;
+  const id = hero.id;
+  const isJungle = lane === 'Jungle';
+  const usesWeakness = WEAKNESS_FINDER_KITS.has(id);
+  const usesPetrify = PETRIFY_COMBO_KITS.has(id);
+  const usesVengeance = VENGEANCE_FRONTLINERS.has(id);
+  const usesImpure = IMPURE_RAGE_KITS.has(id);
+  const usesInspire = INSPIRE_ASPD_KITS.has(id);
+  const usesPyt = PYT_SETTER_KITS.has(id);
+  const usesTemporal = TEMPORAL_REIGN_KITS.has(id);
+
+  // Special hero signature: Silvanna Tank / Roam / Cage Specialist -> Weakness Finder on S2 multi-hits!
+  if (id === 'silvanna') {
+    if (scenarioId === 'standard') {
+      return {
+        emblem: {
+          name: isTankOrSupport ? 'Tank Emblem' : 'Mage Emblem',
+          tier1: isTankOrSupport ? 'Agility (+4% Movement Speed)' : 'Rupture (+5 Adaptive Pen)',
+          tier2: isTankOrSupport ? 'Pull Yourself Together (-15% Spell/Active CD)' : 'Bargain Hunter (-5% Item Cost)',
+          tier3: isTankOrSupport
+            ? 'Weakness Finder (-50% MS & -30% ASPD on S2 multi-hits)'
+            : 'Lethal Ignition (3-Hit Burst Burn)',
+        },
+        spell: {
+          name: isJungle ? 'Flame Retribution' : 'Petrify',
+          reason: isJungle
+            ? 'Steals Adaptive ATK while trapping carries in Imperial Justice'
+            : 'Locks target inside Ult cage so full S2 Spiral Strangling lands uninterrupted',
+          altSpell: 'Flicker (extended Ult engage)',
+        },
+      };
+    }
+    if (scenarioId === 'defensive') {
+      return {
+        emblem: {
+          name: 'Tank Emblem',
+          tier1: 'Firmness (+6 Hybrid DEF)',
+          tier2: 'Tenacity (+15 Hybrid DEF below 50% HP)',
+          tier3: 'Weakness Finder (-50% MS & -30% ASPD on S2 multi-hits)',
+        },
+        spell: {
+          name: isJungle ? 'Ice Retribution' : 'Vengeance',
+          reason: isJungle
+            ? 'Steals MS to stick onto mobile divers & survive counter-burst'
+            : 'Reflects 35% Crit/Burst DPS while S2 + Weakness Finder cripples enemies inside Ult',
+          altSpell: 'Purify (vs heavy CC chains)',
+        },
+      };
+    }
+    return {
+      emblem: {
+        name: isTankOrSupport ? 'Tank Emblem' : 'Mage Emblem',
+        tier1: 'Rupture (+5 Adaptive Pen)',
+        tier2: 'Pull Yourself Together (-15% Spell & Active CD)',
+        tier3: 'Weakness Finder (-50% MS & -30% ASPD on S2 multi-hits)',
+      },
+      spell: {
+        name: isJungle ? 'Bloody Retribution' : 'Purify',
+        reason: isJungle
+          ? 'HP-steal sustain while shredding tanky frontlines inside Imperial Justice'
+          : 'Prevents CC from interrupting S2 Spiral Strangling channel during long tank brawls',
+        altSpell: 'Vengeance',
+      },
+    };
+  }
+
+  // Scenario #1: Standard / Natural Powerspike
+  if (scenarioId === 'standard') {
+    if (isJungle) {
+      return {
+        emblem: {
+          ...baseEmblem,
+          tier2: 'Seasoned Hunter (+15% Jungle/Turtle/Lord Dmg)',
+          tier3: usesTemporal
+            ? 'Temporal Reign (Faster Skill Resets After Ult)'
+            : usesWeakness && hero.roles.includes('Marksman')
+              ? 'Weakness Finder (-50% MS & -30% ASPD)'
+              : baseEmblem.tier3,
+        },
+        spell: {
+          name: hero.roles[0] === 'Tank' ? 'Bloody Retribution' : 'Flame Retribution',
+          reason:
+            hero.roles[0] === 'Tank'
+              ? 'S43 Stacking Max HP Blessing + HP-steal for uncontested Turtle/Lord secures'
+              : 'S43 Stacking Adaptive ATK Blessing + ATK steal for early snowball duels',
+          altSpell: 'Ice Retribution (vs mobile kite comps)',
+        },
+      };
+    }
+    if (usesPetrify && !isTankOrSupport) {
+      return {
+        emblem: baseEmblem,
+        spell: {
+          name: 'Petrify',
+          reason: 'Guarantees full combo burst & cancels enemy escape dashes in 1v1/river fights',
+          altSpell: 'Flicker',
+        },
+      };
+    }
+    return {
+      emblem: baseEmblem,
+      spell: {
+        name: baseSpell,
+        reason: baseSpellReason,
+      },
+    };
+  }
+
+  // Scenario #2: Defensive / Anti-Burst / Anti-Physical & Crit Wall
+  if (scenarioId === 'defensive') {
+    if (isJungle) {
+      return {
+        emblem: {
+          name: hero.roles[0] === 'Tank' ? 'Tank Emblem' : baseEmblem.name,
+          tier1: 'Firmness (+6 Hybrid DEF)',
+          tier2: 'Tenacity (+15 Hybrid DEF below 50% HP)',
+          tier3: usesWeakness
+            ? 'Weakness Finder (-50% MS & -30% ASPD vs divers)'
+            : 'Quantum Charge (HP Heal + 30% MS Kite)',
+        },
+        spell: {
+          name: 'Ice Retribution',
+          reason: 'Steals Movement Speed to kite dive combos & safely disengage after burst',
+          altSpell: 'Bloody Retribution (extra HP buffer)',
+        },
+      };
+    }
+    if (isTankOrSupport) {
+      return {
+        emblem: {
+          name: 'Tank Emblem',
+          tier1: 'Firmness (+6 Hybrid DEF)',
+          tier2: 'Tenacity (+15 Hybrid DEF below 50% HP)',
+          tier3: usesWeakness
+            ? 'Weakness Finder (-50% MS & -30% ASPD vs Crit/Marksmen)'
+            : 'Brave Smite (+5% Max HP Heal on Skill Dmg)',
+        },
+        spell: {
+          name: usesVengeance ? 'Vengeance' : 'Flicker',
+          reason: usesVengeance
+            ? 'Reflects 35% of Physical/Crit DPS back onto enemy Marksmen & Assassins'
+            : 'Instant peel/re-engage timing against high-speed physical dive',
+          altSpell: usesVengeance ? 'Flicker' : 'Revitalize',
+        },
+      };
+    }
+    // Carry / Mage / Assassin / Fighter vs Dive & Chain CC
+    const useVengFighter = usesVengeance && hero.roles.includes('Fighter');
+    return {
+      emblem: {
+        name: baseEmblem.name,
+        tier1: 'Agility (+4% Movement Speed)',
+        tier2: usesPyt
+          ? 'Pull Yourself Together (-15% Spell & Winter Crown/WoN CD)'
+          : 'Tenacity (+15 Hybrid DEF below 50% HP)',
+        tier3: usesWeakness
+          ? 'Weakness Finder (-50% MS & -30% ASPD to kite divers)'
+          : 'Quantum Charge (HP Heal + 30% MS Kite)',
+      },
+      spell: {
+        name: useVengFighter ? 'Vengeance' : 'Purify',
+        reason: useVengFighter
+          ? 'Turns enemy dive burst into reflected damage while surviving CC focus'
+          : 'Instant CC cleanse + 1.2s immunity vs Tigreal/Arlott/Kadita/Hayabusa dive',
+        altSpell: isMagicDamage ? 'Flicker / Sprint' : 'Flicker / Aegis',
+      },
+    };
+  }
+
+  // Scenario #3: Tank-Shredder & Anti-Heal / Anti-Magic Burst & Sustain
+  if (isJungle) {
+    return {
+      emblem: {
+        name: baseEmblem.name,
+        tier1: 'Rupture (+5 Adaptive Pen)',
+        tier2: 'Seasoned Hunter (+15% Objective Clear)',
+        tier3: usesWeakness
+          ? 'Weakness Finder (-50% MS & -30% ASPD on frontliners)'
+          : usesImpure
+            ? 'Impure Rage (+4% Max HP Skill Burn vs tanks)'
+            : 'Brave Smite (+5% Max HP Heal in extended brawls)',
+      },
+      spell: {
+        name: 'Bloody Retribution',
+        reason: 'Drains %Max HP from tanky frontliners (Uranus/Fredrinn/Hylos) & wins long brawls',
+        altSpell: 'Flame Retribution',
+      },
+    };
+  }
+  if (isTankOrSupport) {
+    return {
+      emblem: {
+        name: hero.roles.includes('Support') ? 'Support Emblem' : 'Tank Emblem',
+        tier1: 'Agility (+4% Movement Speed)',
+        tier2: usesPyt ? 'Pull Yourself Together (-15% Spell & Active CD)' : 'Tenacity (+15 Hybrid DEF <50% HP)',
+        tier3: usesImpure
+          ? 'Impure Rage (+4% Max HP Skill Burn)'
+          : usesWeakness
+            ? 'Weakness Finder (-50% MS & -30% ASPD)'
+            : 'Focusing Mark (+6% Team Dmg on Marked Targets)',
+      },
+      spell: {
+        name: hero.roles.includes('Support') || id === 'hylos' || id === 'uranus' || id === 'belerick'
+          ? 'Revitalize'
+          : 'Flicker',
+        reason:
+          hero.roles.includes('Support') || id === 'hylos' || id === 'uranus' || id === 'belerick'
+            ? 'Out-sustains Magic poke & Estes/Floryn teamfight attrition in river clashes'
+            : 'Closes the gap past frontliners onto backline Mages & Healers',
+        altSpell: 'Purify (vs heavy Magic CC)',
+      },
+    };
+  }
+  // Carry / Mage / Fighter vs Tank Wall & Heavy Heal
+  return {
+    emblem: {
+      name: baseEmblem.name,
+      tier1: 'Rupture (+5 Adaptive Pen)',
+      tier2: 'Weapon Master (+5% Bonus ATK/Magic Power)',
+      tier3: usesImpure
+        ? 'Impure Rage (+4% Max HP Skill Burn vs high-HP tanks)'
+        : usesWeakness
+          ? 'Weakness Finder (-50% MS & -30% ASPD to kite tank walls)'
+          : usesTemporal
+            ? 'Temporal Reign (Rapid skill cycles in long tank fights)'
+            : 'Brave Smite (+5% Max HP Heal for extended front-to-back)',
+    },
+    spell: {
+      name: usesInspire && !isMagicDamage ? 'Inspire' : isMagicDamage ? 'Sprint' : 'Flicker',
+      reason:
+        usesInspire && !isMagicDamage
+          ? 'Ignores Armor & accelerates DHS/Malefic Roar tank shred through heavy heals'
+          : isMagicDamage
+            ? 'Slow-immunity kite around tank walls (Hylos/Fredrinn/Uranus) for nonstop DPS'
+            : 'Reposition past frontline tanks to finish healers & backline carries',
+      altSpell: usesInspire ? 'Flicker / Purify' : 'Purify',
+    },
+  };
+}
+
 /**
  * Generates Top 3 Named Scenario Builds (Full 6-Item Build + 2 Distinct Backup Swap Slots +
- * Full Emblem + Battle Spell) for ANY of the 134 Season 43 heroes in their chosen lane.
+ * Creative Scenario-Specific Full Emblem & Battle Spell) for ANY of the 134 Season 43 heroes.
  */
 export function generateHeroThreeScenarioBuilds(
   hero: Hero,
@@ -3853,6 +4147,25 @@ export function generateHeroThreeScenarioBuilds(
     }
 
     const embSet = plan.emblemSet;
+    const baseEmblem = {
+      name: embSet?.emblemName || plan.emblem || 'Custom Emblem',
+      tier1: embSet?.tier1Talent || 'Agility (+4% Movement Speed)',
+      tier2: embSet?.tier2Talent || 'Bargain Hunter (-5% Item Cost)',
+      tier3: embSet?.tier3Talent || 'Lethal Ignition (3-Hit Burst Burn)',
+    };
+    const resolved = resolveScenarioEmblemAndSpell({
+      hero,
+      lane,
+      scenarioId: sc.id,
+      isTankOrSupport,
+      isMagicDamage,
+      baseEmblem,
+      baseSpell: plan.retributionBlessing
+        ? `${plan.battleSpell} (${plan.retributionBlessing.name})`
+        : plan.battleSpell,
+      baseSpellReason: plan.battleSpellReason,
+    });
+
     return {
       id: sc.id,
       buildName: sc.buildName,
@@ -3861,18 +4174,8 @@ export function generateHeroThreeScenarioBuilds(
       whenToUse: sc.whenToUse,
       items: coreItems,
       backupItems,
-      emblem: {
-        name: embSet?.emblemName || plan.emblem || 'Custom Emblem',
-        tier1: embSet?.tier1Talent || 'Agility (+4% Movement Speed)',
-        tier2: embSet?.tier2Talent || 'Bargain Hunter (-5% Item Cost)',
-        tier3: embSet?.tier3Talent || 'Lethal Ignition (3-Hit Burst Burn)',
-      },
-      spell: {
-        name: plan.retributionBlessing
-          ? `${plan.battleSpell} (${plan.retributionBlessing.name})`
-          : plan.battleSpell,
-        reason: plan.battleSpellReason,
-      },
+      emblem: resolved.emblem,
+      spell: resolved.spell,
     };
   });
 }
