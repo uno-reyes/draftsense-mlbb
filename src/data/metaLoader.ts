@@ -16,22 +16,28 @@ export const BRACKET_OPTIONS: {
   description: string;
 }[] = [
   {
+    id: 'mythic_below',
+    label: 'Mythic & Below',
+    shortLabel: 'Mythic & Below',
+    description: 'Epic / Legend / Mythic Honor climbing meta — favors forgiving teamfight carries, solo-carry consistency & lower mechanical tax.',
+  },
+  {
     id: 'mythical_glory',
-    label: 'Mythical Glory+ (Live)',
+    label: 'Glory+ (Live)',
     shortLabel: 'Glory+ Live',
-    description: 'Pure Mythical Glory+ (50+ Stars) live 1d+7d telemetry fused with 698-game MPL tournament meta.',
+    description: 'Live 1d+7d Mythical Glory+ (50+ Stars) telemetry fused with 4-region MPL meta for fast patch shifts.',
   },
   {
     id: 'legend_mythic',
     label: 'Glory+ (7d Stable)',
     shortLabel: 'Glory+ 7d',
-    description: 'Pure 7-day Mythical Glory+ stability (zero Legend/low-Mythic noise) — emphasizes consistent win rate.',
+    description: '7-day Mythical Glory+ stability (filters 1-day spikes) — emphasizes proven consistent win rates.',
   },
   {
     id: 'pro_meta',
-    label: 'Pro / Tournament',
+    label: 'Pro / MPL Meta',
     shortLabel: 'Pro Meta',
-    description: '698-game 4-region MPL (ID/PH/MY/KH) coordinated 5-man meta + Glory+ high-rank data.',
+    description: 'Coordinated 5-man 4-region MPL (ID/PH/MY/KH) tournament meta + Glory+ high-rank data.',
   },
 ];
 

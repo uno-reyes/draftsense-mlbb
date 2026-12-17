@@ -10,7 +10,7 @@ export type HeroRole =
 
 export type DamageType = 'Physical' | 'Magic' | 'Hybrid' | 'True';
 
-export type RankBracket = 'mythical_glory' | 'legend_mythic' | 'pro_meta';
+export type RankBracket = 'mythical_glory' | 'legend_mythic' | 'pro_meta' | 'mythic_below';
 
 export type Tier = 'SS' | 'S' | 'A' | 'B' | 'Trap';
 

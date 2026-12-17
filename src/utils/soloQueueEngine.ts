@@ -541,20 +541,26 @@ export function getSoloQRecommendations(params: {
           : -(84 - laneCompat.compatibilityPct) * 0.36 - 3.0;
 
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
-    // Preserve authentic off-meta & sleeper surgical counter-drafting even when a counter has lower pick volume!
+    // Preserve & elevate authentic non-meta / sleeper hard-counter picks even when pick volume is low!
     const metaSig = candidate.stats[bracket].metaSignal;
+    const isMultiHardCounter = countersMatched.length >= 2 || (countersMatched.length >= 1 && counterScore >= 78);
     const isSurgicalOffMetaCounter =
       countersMatched.length >= 1 &&
-      counterScore >= 72 &&
+      counterScore >= 70 &&
       (candidate.stats[bracket].tier === 'B' ||
         candidate.stats[bracket].tier === 'A' ||
         metaSig === 'sleeper_counter' ||
         metaSig === 'pro_staple' ||
         trap);
     const surgicalCounterLift = isSurgicalOffMetaCounter
-      ? clamp(Math.round((counterScore - 64) * 0.45), 4, 14)
+      ? clamp(
+          Math.round((counterScore - 62) * (isMultiHardCounter ? 0.56 : 0.45)) +
+            (countersMatched.length >= 2 ? 4 : 0),
+          5,
+          18
+        )
       : 0;
-    const trapPenalty = trap ? (isSurgicalOffMetaCounter ? 10 : 28) : 0;
+    const trapPenalty = trap ? (isMultiHardCounter ? 0 : isSurgicalOffMetaCounter ? 6 : 28) : 0;
     const mapFit = mapVariant ? evaluateHeroMapFit(candidate, mapVariant) : null;
     const mapFitDelta = mapFit ? mapFit.scoreDelta : 0;
     const s43PatchFit = evaluateSeason43PatchFit(candidate, effectiveLane);
@@ -610,8 +616,8 @@ export function getSoloQRecommendations(params: {
     if (mastery.badgeText) {
       reasons.push(mastery.badgeText);
     }
-    if (isSurgicalOffMetaCounter && candidate.stats[bracket].tier === 'B') {
-      reasons.push(`Off-Meta Counter vs ${countersMatched[0]}`);
+    if (isSurgicalOffMetaCounter && (candidate.stats[bracket].tier === 'B' || isMultiHardCounter)) {
+      reasons.push(`Hard Counter Override vs ${countersMatched[0]}`);
     }
     if (laneCompat.isTournamentFlex && !candidate.lanes.includes(effectiveLane)) {
       reasons.push(`Pro Flex ${laneCompat.compatibilityPct}% ${effectiveLane}`);

@@ -1445,20 +1445,26 @@ export function getTopRecommendations(
     const mastery = getPersonalMasteryModifier(candidate.id, playerProfile);
     const teamReadiness = computePlayerHeroReadiness(teamRoster, targetLane, candidate.id);
     const teamReadinessDelta = teamReadiness ? Math.round(teamReadiness.scoreDelta * 0.65) : 0;
-    // Preserve authentic off-meta & sleeper surgical counter-drafting! (e.g. Diggie/Lolita/Phoveus/Baxia/Esmeralda)
+    // Preserve & elevate authentic non-meta / sleeper hard-counter picks! (e.g. Diggie/Lolita/Phoveus/Belerick/Minsitthar/Franco)
     const metaSig = candidate.stats[bracket].metaSignal;
+    const isMultiHardCounter = countersMatched.length >= 2 || (countersMatched.length >= 1 && counterScore >= 78);
     const isSurgicalOffMetaCounter =
       countersMatched.length >= 1 &&
-      counterScore >= 72 &&
+      counterScore >= 70 &&
       (candidate.stats[bracket].tier === 'B' ||
         candidate.stats[bracket].tier === 'A' ||
         metaSig === 'sleeper_counter' ||
         metaSig === 'pro_staple' ||
         trap);
     const surgicalCounterLift = isSurgicalOffMetaCounter
-      ? clamp(Math.round((counterScore - 64) * 0.42), 4, 13)
+      ? clamp(
+          Math.round((counterScore - 62) * (isMultiHardCounter ? 0.56 : 0.45)) +
+            (countersMatched.length >= 2 ? 4 : 0),
+          5,
+          18
+        )
       : 0;
-    const trapPenalty = trap ? (isSurgicalOffMetaCounter ? 10 : 28) : 0;
+    const trapPenalty = trap ? (isMultiHardCounter ? 0 : isSurgicalOffMetaCounter ? 6 : 28) : 0;
     const isNativeLane = candidate.lanes.includes(targetLane);
     const laneFitAdjustment = isNativeLane
       ? laneCompat.compatibilityPct >= 86
@@ -1536,8 +1542,8 @@ export function getTopRecommendations(
     } else if (mastery.badgeText) {
       reasons.push(mastery.badgeText);
     }
-    if (isSurgicalOffMetaCounter && candidate.stats[bracket].tier === 'B') {
-      reasons.push(`Off-Meta Counter vs ${countersMatched[0]}`);
+    if (isSurgicalOffMetaCounter && (candidate.stats[bracket].tier === 'B' || isMultiHardCounter)) {
+      reasons.push(`Hard Counter Override vs ${countersMatched[0]}`);
     }
     if (laneCompat.isTournamentFlex && !candidate.lanes.includes(targetLane)) {
       reasons.push(`Pro Flex ${laneCompat.compatibilityPct}% ${targetLane}`);

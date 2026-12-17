@@ -43,37 +43,53 @@ export const SEASON42_MAP_OPTIONS: Season42MapOption[] = [
   },
 ];
 
-// Curated Season 42/43 Annual Map Specialist Sets (incl. S43 Hero #134 Dori)
+// Skill-kit calibrated Season 42/43 Annual Map Specialist Sets (all 134 heroes incl. Dori #134)
 const HEALING_TURTLE_SPECIALISTS = new Set([
+  // Early Lv2-4 Turtle-pit skirmishers, Retri/objective secures & instant pit teleports
   'fredrinn', 'barats', 'baxia', 'akai', 'fanny', 'suyou', 'joy', 'lukas',
   'yu_zhong', 'tigreal', 'minotaur', 'mathilda', 'angela', 'estes', 'floryn',
   'kalea', 'marcel', 'hylos', 'alpha', 'arlott', 'khaleed', 'hirara',
   'dori', 'freya', 'ruby', 'lancelot', 'chip', 'luo_yi',
+  'julian', 'balmond', 'martis', 'jawhead', 'kaja', 'franco', 'carmilla',
+  'gloo', 'uranus', 'hilda', 'cici', 'terizla', 'lapu_lapu', 'benedetta',
+]);
+
+const HEALING_TURTLE_SLOW_SCALERS = new Set([
+  // Stack/item-gated kits with weak Lv2-4 Turtle pit presence
+  'aldous', 'cecilion', 'layla', 'miya', 'hanabi', 'lesley', 'zilong', 'argus', 'aulus', 'sun', 'natan', 'irithel',
 ]);
 
 const GOLDEN_TURRET_PUSHERS = new Set([
+  // Skills that hit turrets, summon tower-tankers, shred towers with ASPD, or 5-man portal siege
   'popol_and_kupa', 'moskov', 'claude', 'sun', 'bane', 'zilong', 'layla', 'miya',
   'beatrix', 'brody', 'natan', 'zhask', 'change', 'kimmy', 'masha', 'argus',
-  'obsidia', 'wanwan', 'melissa', 'karrie', 'hanabi', 'roger', 'harith', 'bruno', 'freya', 'chip', 'luo_yi',
+  'obsidia', 'wanwan', 'melissa', 'karrie', 'hanabi', 'roger', 'harith', 'bruno',
+  'freya', 'chip', 'luo_yi', 'vexana', 'yi_sun_shin', 'aulus',
 ]);
 
 const STEALTH_AMBUSH_HEROES = new Set([
-  'natalia', 'helcurt', 'saber', 'kadita', 'eudora', 'aamon', 'lesley', 'hilda', 'yin', 'selena',
+  // Stealth, camouflage, dark-vision, & bush-camp one-shot kits exposed by Revealing Wisps
+  'natalia', 'helcurt', 'saber', 'kadita', 'eudora', 'aamon', 'lesley', 'hilda', 'yin', 'selena', 'miya',
 ]);
 
 const BUSH_FLANK_RISK_HEROES = new Set([
-  'guinevere', 'gusion', 'vale', 'aurora', 'kagura', 'chip',
+  // Bush-dependent engage/flank kits slightly telegraphed by river/jungle vision wisps
+  'guinevere', 'gusion', 'vale', 'aurora', 'kagura', 'chip', 'chou', 'badang', 'kalea',
 ]);
 
 const REVEALING_WISPS_BENEFICIARIES = new Set([
+  // Artillery, global vision, & safe front-to-back spacing kits that thrive when flankers are revealed
   'pharsa', 'yve', 'xavier', 'novaria', 'cecilion', 'layla', 'bruno', 'irithel',
-  'claude', 'harith', 'hylos', 'tigreal', 'floryn', 'estes', 'melissa', 'zetian', 'zhuxin', 'dori',
+  'claude', 'harith', 'hylos', 'tigreal', 'floryn', 'estes', 'melissa', 'zetian',
+  'zhuxin', 'dori', 'gord', 'lylia', 'odette', 'vexana',
 ]);
 
 const FLYING_CLOUD_SCALERS = new Set([
+  // High-ground wave-clear, anti-siege ults, launchpad+portal macro, & late hyper-carries
   'cecilion', 'xavier', 'vexana', 'yve', 'pharsa', 'layla', 'miya', 'claude',
   'moskov', 'sun', 'ling', 'tigreal', 'atlas', 'minotaur', 'faramis', 'natan',
   'irithel', 'harith', 'alice', 'zetian', 'obsidia', 'zhuxin', 'dori', 'chip',
+  'gord', 'change', 'lylia', 'aldous', 'aulus',
 ]);
 
 export interface HeroMapFitResult {
@@ -95,11 +111,11 @@ export function evaluateHeroMapFit(
     const isSpec = HEALING_TURTLE_SPECIALISTS.has(hero.id);
     const earlyObj = hero.attributes.objective >= 80 && hero.powerSpikes.early >= 76;
     const riverSustain = hero.attributes.sustain >= 82 || hero.tags.includes('Healer');
-    if (!isSpec && hero.powerSpikes.early <= 54 && hero.attributes.objective < 78) {
+    if (!isSpec && (HEALING_TURTLE_SLOW_SCALERS.has(hero.id) || (hero.powerSpikes.early <= 54 && hero.attributes.objective < 78))) {
       return {
         scoreDelta: -1.0,
         badge: 'Slow 2:00 Turtle',
-        reason: 'Healing Turtle Map (-1.0 tie-breaker): weak Lv2–4 river fight concedes early Turtle Assist',
+        reason: 'Healing Turtle Map (-1.0 tie-breaker): stack/item-gated Lv2–4 kit concedes early Turtle Assist',
       };
     }
     let delta = 0;

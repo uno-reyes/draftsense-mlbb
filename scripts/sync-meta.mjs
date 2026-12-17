@@ -720,6 +720,40 @@ for (const hero of dataset.heroes) {
     };
     delete hero.proTournament;
   }
+
+  // Compute Mythic & Below (Epic / Legend / Mythic Honor) calibrated stats:
+  // Forgiving pub-stompers & simple teamfight carries gain +WR/+MPI; ultra-high-mech/5-man-coord heroes dip.
+  const EASY_PUB_CARRIES = new Set([
+    'alpha', 'belerick', 'gatotkaca', 'hylos', 'saber', 'vexana', 'nana', 'hanabi',
+    'layla', 'miya', 'tigreal', 'ruby', 'freya', 'argus', 'sun', 'yin', 'zilong',
+    'dyrroth', 'balmond', 'odette', 'angela', 'estes', 'floryn', 'eudora', 'hilda',
+    'cyclops', 'bane', 'popol_and_kupa', 'lesley', 'edith', 'uranus', 'dori',
+  ]);
+  const HIGH_MECH_PRO_ONLY = new Set([
+    'fanny', 'ling', 'valentina', 'chip', 'mathilda', 'novaria', 'claude',
+    'benedetta', 'yve', 'selena', 'kagura', 'chou', 'gusion', 'joy', 'lancelot', 'hayabusa',
+  ]);
+  const mbBase = hero.stats.legend_mythic || hero.stats.mythical_glory;
+  const mbWrShift = EASY_PUB_CARRIES.has(hero.id) ? 2.4 : HIGH_MECH_PRO_ONLY.has(hero.id) ? -2.6 : 0.2;
+  const mbWr = Number(Math.max(44.5, Math.min(58.5, mbBase.winRate + mbWrShift)).toFixed(2));
+  const mbMpi = Number(
+    Math.max(
+      26,
+      Math.min(
+        96,
+        (mbBase.powerIndex ?? 60) + (EASY_PUB_CARRIES.has(hero.id) ? 10 : HIGH_MECH_PRO_ONLY.has(hero.id) ? -10 : 1)
+      )
+    ).toFixed(1)
+  );
+  const mbTier = mbMpi >= 78 ? 'SS' : mbMpi >= 64 ? 'S' : mbMpi >= 48 ? 'A' : mbMpi >= 34 ? 'B' : 'Trap';
+  hero.stats.mythic_below = {
+    winRate: mbWr,
+    pickRate: Number(Math.max(0.5, mbBase.pickRate * (EASY_PUB_CARRIES.has(hero.id) ? 1.35 : HIGH_MECH_PRO_ONLY.has(hero.id) ? 0.65 : 1.0)).toFixed(2)),
+    banRate: Number(Math.max(0.2, mbBase.banRate * (EASY_PUB_CARRIES.has(hero.id) ? 1.15 : HIGH_MECH_PRO_ONLY.has(hero.id) ? 0.6 : 0.9)).toFixed(2)),
+    tier: mbTier,
+    powerIndex: mbMpi,
+    metaSignal: mbTier === 'SS' ? 'meta_titan' : mbTier === 'Trap' ? 'overpicked_trap' : 'balanced_pick',
+  };
 }
 
 const syncDate = new Date().toISOString().slice(0, 10);
