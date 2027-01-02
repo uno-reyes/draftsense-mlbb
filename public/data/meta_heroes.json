@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.5.0",
   "patchVersion": "Season 43 · Patch 2.2.30 · All 134 Heroes",
-  "lastUpdated": "2027-01-01",
-  "source": "Multi-API Live Sync (2027-01-01): Moonton GMS Mythical Glory+ ONLY (1d + 7d High-Rank) + Rone Arena 698 Pro Games [MPL ID (215g) / MPL PH (172g) / MPL MY (169g) / MPL KH (142g)] + ID/KH Pro Role Pools + Season 43 Patch 2.2.30 (Dori #134)",
+  "lastUpdated": "2027-01-02",
+  "source": "Multi-API Live Sync (2027-01-02): Moonton GMS Mythical Glory+ ONLY (1d + 7d High-Rank) + Rone Arena 1 Pro Games [] + ID/KH Pro Role Pools + Season 43 Patch 2.2.30 (Dori #134)",
   "heroes": [
     {
       "id": "aamon",
@@ -542,31 +542,29 @@
           "winRate": 50.18,
           "pickRate": 10.49,
           "banRate": 3.72,
-          "tier": "S",
-          "powerIndex": 68.6,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 59.5
         },
         "legend_mythic": {
           "winRate": 49.76,
           "pickRate": 10.54,
           "banRate": 3.62,
           "tier": "A",
-          "powerIndex": 66.2
+          "powerIndex": 60.8
         },
         "pro_meta": {
-          "winRate": 46.53,
-          "pickRate": 20.45,
-          "banRate": 15.94,
-          "tier": "S",
-          "powerIndex": 73.8,
-          "metaSignal": "meta_titan"
+          "winRate": 48.68,
+          "pickRate": 1.47,
+          "banRate": 0.67,
+          "tier": "B",
+          "powerIndex": 40.3
         },
         "mythic_below": {
           "winRate": 50.06,
           "pickRate": 10.54,
           "banRate": 3.26,
-          "tier": "S",
-          "powerIndex": 67.2,
+          "tier": "A",
+          "powerIndex": 61.8,
           "metaSignal": "balanced_pick"
         }
       },
@@ -692,23 +690,6 @@
         "m14": 59.5,
         "m18": 52
       },
-      "proTournament": {
-        "picks": 158,
-        "bans": 130,
-        "winRate": 46.2,
-        "contestRate": 41.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 25,
-            "winRate": 48
-          },
-          "EXP": {
-            "picks": 69,
-            "winRate": 60.9
-          }
-        }
-      },
       "trend1dDelta": 1.19
     },
     {
@@ -731,7 +712,7 @@
           "pickRate": 1.66,
           "banRate": 0.03,
           "tier": "Trap",
-          "powerIndex": 21.4,
+          "powerIndex": 18,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -739,22 +720,23 @@
           "pickRate": 1.56,
           "banRate": 0.03,
           "tier": "Trap",
-          "powerIndex": 19.2,
+          "powerIndex": 18,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 48.41,
-          "pickRate": 2.41,
-          "banRate": 1.06,
-          "tier": "A",
-          "powerIndex": 58.2
+          "winRate": 44.5,
+          "pickRate": 0.23,
+          "banRate": 0.01,
+          "tier": "Trap",
+          "powerIndex": 36.5,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 44.5,
           "pickRate": 2.11,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 35.2,
+          "powerIndex": 34,
           "metaSignal": "balanced_pick"
         }
       },
@@ -882,23 +864,6 @@
         "m10": 38.9,
         "m14": 55.1,
         "m18": 43.1
-      },
-      "proTournament": {
-        "picks": 18,
-        "bans": 9,
-        "winRate": 55.6,
-        "contestRate": 3.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 14,
-            "winRate": 71.4
-          },
-          "EXP": {
-            "picks": 3,
-            "winRate": 33
-          }
-        }
       },
       "trend1dDelta": 0.6
     },
@@ -1092,28 +1057,28 @@
           "pickRate": 22.67,
           "banRate": 21.07,
           "tier": "B",
-          "powerIndex": 55.6
+          "powerIndex": 52.3
         },
         "legend_mythic": {
           "winRate": 45,
           "pickRate": 22.54,
           "banRate": 20.84,
           "tier": "B",
-          "powerIndex": 53.1
+          "powerIndex": 51.2
         },
         "pro_meta": {
-          "winRate": 41.21,
-          "pickRate": 7.96,
-          "banRate": 6.73,
+          "winRate": 44.5,
+          "pickRate": 3.17,
+          "banRate": 3.79,
           "tier": "B",
-          "powerIndex": 46.3
+          "powerIndex": 37.7
         },
         "mythic_below": {
           "winRate": 48,
           "pickRate": 30.43,
           "banRate": 23.97,
           "tier": "S",
-          "powerIndex": 69.1,
+          "powerIndex": 67.2,
           "metaSignal": "balanced_pick"
         }
       },
@@ -1245,23 +1210,6 @@
         "m14": 57.9,
         "m18": 55.4
       },
-      "proTournament": {
-        "picks": 33,
-        "bans": 25,
-        "winRate": 39.4,
-        "contestRate": 8.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 11,
-            "winRate": 63.6
-          },
-          "Roam": {
-            "picks": 3,
-            "winRate": 66.7
-          }
-        }
-      },
       "trend1dDelta": 1.36
     },
     {
@@ -1283,7 +1231,7 @@
           "pickRate": 12.4,
           "banRate": 21.51,
           "tier": "SS",
-          "powerIndex": 78.8,
+          "powerIndex": 80.4,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -1291,15 +1239,16 @@
           "pickRate": 12.25,
           "banRate": 19.57,
           "tier": "SS",
-          "powerIndex": 83.8,
+          "powerIndex": 84.8,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 46.6,
-          "pickRate": 2.58,
+          "winRate": 55.08,
+          "pickRate": 1.74,
           "banRate": 3.87,
           "tier": "B",
-          "powerIndex": 35.2
+          "powerIndex": 47.6,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 58.8,
@@ -1424,19 +1373,6 @@
         "m14": 60.3,
         "m18": 63.8
       },
-      "proTournament": {
-        "picks": 3,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 3,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.78
     },
     {
@@ -1460,28 +1396,28 @@
           "pickRate": 8.83,
           "banRate": 1.17,
           "tier": "A",
-          "powerIndex": 64.5
+          "powerIndex": 56.1
         },
         "legend_mythic": {
           "winRate": 50.86,
           "pickRate": 8.99,
           "banRate": 1.19,
           "tier": "A",
-          "powerIndex": 63.8
+          "powerIndex": 58.8
         },
         "pro_meta": {
-          "winRate": 53.79,
-          "pickRate": 5,
-          "banRate": 5.26,
-          "tier": "S",
-          "powerIndex": 75.7
+          "winRate": 49.42,
+          "pickRate": 1.24,
+          "banRate": 0.21,
+          "tier": "B",
+          "powerIndex": 39.4
         },
         "mythic_below": {
           "winRate": 51.16,
           "pickRate": 8.99,
           "banRate": 1.07,
-          "tier": "S",
-          "powerIndex": 64.8,
+          "tier": "A",
+          "powerIndex": 59.8,
           "metaSignal": "balanced_pick"
         }
       },
@@ -1605,19 +1541,6 @@
         "m14": 53.3,
         "m18": 57.6
       },
-      "proTournament": {
-        "picks": 29,
-        "bans": 43,
-        "winRate": 55.2,
-        "contestRate": 10.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 14,
-            "winRate": 53.6
-          }
-        }
-      },
       "trend1dDelta": 0.17
     },
     {
@@ -1638,32 +1561,29 @@
           "winRate": 50.29,
           "pickRate": 7.25,
           "banRate": 5.24,
-          "tier": "S",
-          "powerIndex": 69.4,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 56.2
         },
         "legend_mythic": {
           "winRate": 50.94,
           "pickRate": 7.38,
           "banRate": 5.41,
-          "tier": "S",
-          "powerIndex": 68.4,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 60.5
         },
         "pro_meta": {
-          "winRate": 52.54,
-          "pickRate": 20.69,
-          "banRate": 57.33,
-          "tier": "SS",
-          "powerIndex": 92.1,
-          "metaSignal": "meta_titan"
+          "winRate": 48.79,
+          "pickRate": 1.02,
+          "banRate": 0.94,
+          "tier": "B",
+          "powerIndex": 38.3
         },
         "mythic_below": {
           "winRate": 51.24,
           "pickRate": 7.38,
           "banRate": 4.87,
-          "tier": "S",
-          "powerIndex": 69.4,
+          "tier": "A",
+          "powerIndex": 61.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -1781,23 +1701,6 @@
         "m14": 50.9,
         "m18": 55.2
       },
-      "proTournament": {
-        "picks": 165,
-        "bans": 480,
-        "winRate": 52.7,
-        "contestRate": 92.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 66,
-            "winRate": 48.3
-          },
-          "EXP": {
-            "picks": 22,
-            "winRate": 72.7
-          }
-        }
-      },
       "patchStatus": "nerfed",
       "patchNote": "Season 43 Nerf: Targeted engage-setter priority tuning.",
       "trend1dDelta": -1.87
@@ -1821,33 +1724,31 @@
           "winRate": 55.09,
           "pickRate": 8.09,
           "banRate": 4.48,
-          "tier": "SS",
-          "powerIndex": 81.9,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 69.1
         },
         "legend_mythic": {
           "winRate": 54.74,
           "pickRate": 8.28,
           "banRate": 4.48,
-          "tier": "SS",
-          "powerIndex": 80.3,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 72.6
         },
         "pro_meta": {
-          "winRate": 54.79,
-          "pickRate": 24.83,
-          "banRate": 15.96,
-          "tier": "SS",
-          "powerIndex": 94.9,
-          "metaSignal": "meta_titan"
+          "winRate": 53.59,
+          "pickRate": 1.13,
+          "banRate": 0.81,
+          "tier": "B",
+          "powerIndex": 43.2,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 55.04,
           "pickRate": 8.28,
           "banRate": 4.03,
-          "tier": "SS",
-          "powerIndex": 81.3,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 73.6,
+          "metaSignal": "balanced_pick"
         }
       },
       "attributes": {
@@ -1968,27 +1869,6 @@
         "m14": 58.7,
         "m18": 50.6
       },
-      "proTournament": {
-        "picks": 199,
-        "bans": 129,
-        "winRate": 54.8,
-        "contestRate": 47,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 101,
-            "winRate": 55.4
-          },
-          "Gold": {
-            "picks": 8,
-            "winRate": 68.8
-          },
-          "EXP": {
-            "picks": 15,
-            "winRate": 73.4
-          }
-        }
-      },
       "patchStatus": "nerfed",
       "patchNote": "Patch 2.2.16a Nerf: Lowered late passive ASPD & heal scaling; remains MPL pick.",
       "trend1dDelta": 0.99
@@ -2012,28 +1892,29 @@
           "pickRate": 3.38,
           "banRate": 0.03,
           "tier": "B",
-          "powerIndex": 45.7
+          "powerIndex": 43
         },
         "legend_mythic": {
           "winRate": 46.13,
           "pickRate": 3.27,
           "banRate": 0.03,
           "tier": "B",
-          "powerIndex": 41.1
+          "powerIndex": 39.5
         },
         "pro_meta": {
-          "winRate": 47.52,
-          "pickRate": 1.08,
-          "banRate": 0.71,
-          "tier": "B",
-          "powerIndex": 48.9
+          "winRate": 45.31,
+          "pickRate": 0.47,
+          "banRate": 0.01,
+          "tier": "Trap",
+          "powerIndex": 37.4,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 46.43,
           "pickRate": 3.27,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 42.1,
+          "powerIndex": 40.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -2152,13 +2033,6 @@
         "m14": 59.7,
         "m18": 53.1
       },
-      "proTournament": {
-        "picks": 4,
-        "bans": 6,
-        "winRate": 50,
-        "contestRate": 1.4,
-        "totalGames": 698
-      },
       "trend1dDelta": 1.93
     },
     {
@@ -2181,28 +2055,29 @@
           "pickRate": 11.52,
           "banRate": 6.97,
           "tier": "B",
-          "powerIndex": 52
+          "powerIndex": 46.7
         },
         "legend_mythic": {
           "winRate": 46.47,
           "pickRate": 11.38,
           "banRate": 6.75,
           "tier": "B",
-          "powerIndex": 50.4
+          "powerIndex": 47.2
         },
         "pro_meta": {
-          "winRate": 46.13,
-          "pickRate": 6.42,
-          "banRate": 4.31,
-          "tier": "A",
-          "powerIndex": 56.3
+          "winRate": 45.13,
+          "pickRate": 1.61,
+          "banRate": 1.25,
+          "tier": "Trap",
+          "powerIndex": 37.1,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 46.77,
           "pickRate": 11.38,
           "banRate": 6.08,
           "tier": "A",
-          "powerIndex": 51.4,
+          "powerIndex": 48.2,
           "metaSignal": "balanced_pick"
         }
       },
@@ -2317,23 +2192,6 @@
         "m10": 54.2,
         "m14": 52.8,
         "m18": 53.8
-      },
-      "proTournament": {
-        "picks": 37,
-        "bans": 26,
-        "winRate": 45.9,
-        "contestRate": 9,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 3,
-            "winRate": 66.7
-          },
-          "Roam": {
-            "picks": 18,
-            "winRate": 63.9
-          }
-        }
       },
       "trend1dDelta": 0.46
     },
@@ -2696,31 +2554,29 @@
           "winRate": 50.48,
           "pickRate": 4.71,
           "banRate": 0.48,
-          "tier": "S",
-          "powerIndex": 65,
-          "metaSignal": "meta_titan"
+          "tier": "B",
+          "powerIndex": 52
         },
         "legend_mythic": {
           "winRate": 50.31,
           "pickRate": 4.78,
           "banRate": 0.49,
-          "tier": "A",
-          "powerIndex": 62.1
+          "tier": "B",
+          "powerIndex": 54.3
         },
         "pro_meta": {
-          "winRate": 53.92,
-          "pickRate": 21.88,
-          "banRate": 21.94,
-          "tier": "SS",
-          "powerIndex": 94.8,
-          "metaSignal": "meta_titan"
+          "winRate": 48.98,
+          "pickRate": 0.66,
+          "banRate": 0.09,
+          "tier": "B",
+          "powerIndex": 38.9
         },
         "mythic_below": {
           "winRate": 50.61,
           "pickRate": 4.78,
           "banRate": 0.44,
           "tier": "A",
-          "powerIndex": 63.1,
+          "powerIndex": 55.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -2840,19 +2696,6 @@
         "m14": 54.6,
         "m18": 52.5
       },
-      "proTournament": {
-        "picks": 179,
-        "bans": 186,
-        "winRate": 54.2,
-        "contestRate": 52.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 74,
-            "winRate": 61.5
-          }
-        }
-      },
       "trend1dDelta": 0.48
     },
     {
@@ -2875,7 +2718,7 @@
           "pickRate": 1.52,
           "banRate": 0.11,
           "tier": "B",
-          "powerIndex": 48.7,
+          "powerIndex": 48.4,
           "metaSignal": "sleeper_counter"
         },
         "legend_mythic": {
@@ -2883,22 +2726,22 @@
           "pickRate": 1.59,
           "banRate": 0.11,
           "tier": "B",
-          "powerIndex": 51.6,
+          "powerIndex": 51.4,
           "metaSignal": "sleeper_counter"
         },
         "pro_meta": {
-          "winRate": 45.96,
-          "pickRate": 0.98,
-          "banRate": 0.25,
+          "winRate": 49.87,
+          "pickRate": 0.21,
+          "banRate": 0.02,
           "tier": "B",
-          "powerIndex": 37.5
+          "powerIndex": 38.6
         },
         "mythic_below": {
           "winRate": 51.81,
           "pickRate": 1.59,
           "banRate": 0.2,
           "tier": "A",
-          "powerIndex": 52.6,
+          "powerIndex": 52.4,
           "metaSignal": "balanced_pick"
         }
       },
@@ -3060,19 +2903,6 @@
         "m14": 55.9,
         "m18": 57.8
       },
-      "proTournament": {
-        "picks": 6,
-        "bans": 2,
-        "winRate": 33.3,
-        "contestRate": 1.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 2,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": -0.39
     },
     {
@@ -3094,29 +2924,28 @@
           "pickRate": 13.45,
           "banRate": 4.28,
           "tier": "A",
-          "powerIndex": 64.5
+          "powerIndex": 62.1
         },
         "legend_mythic": {
           "winRate": 51.65,
           "pickRate": 13.74,
           "banRate": 4.78,
-          "tier": "S",
-          "powerIndex": 67.5
+          "tier": "A",
+          "powerIndex": 66
         },
         "pro_meta": {
-          "winRate": 51.05,
-          "pickRate": 3.13,
-          "banRate": 1.12,
+          "winRate": 50,
+          "pickRate": 1.88,
+          "banRate": 0.77,
           "tier": "B",
-          "powerIndex": 50.5,
-          "metaSignal": "sleeper_counter"
+          "powerIndex": 41.1
         },
         "mythic_below": {
           "winRate": 51.95,
           "pickRate": 13.74,
           "banRate": 4.3,
           "tier": "S",
-          "powerIndex": 68.5,
+          "powerIndex": 67,
           "metaSignal": "balanced_pick"
         }
       },
@@ -3235,13 +3064,6 @@
         "m14": 54.4,
         "m18": 57.1
       },
-      "proTournament": {
-        "picks": 6,
-        "bans": 3,
-        "winRate": 50,
-        "contestRate": 1.3,
-        "totalGames": 698
-      },
       "trend1dDelta": -0.44
     },
     {
@@ -3263,32 +3085,29 @@
           "winRate": 46.24,
           "pickRate": 14.59,
           "banRate": 35.22,
-          "tier": "A",
-          "powerIndex": 63.8,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 53.1
         },
         "legend_mythic": {
           "winRate": 46.18,
           "pickRate": 14.65,
           "banRate": 34.06,
-          "tier": "A",
-          "powerIndex": 60,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 53.6
         },
         "pro_meta": {
-          "winRate": 49.43,
-          "pickRate": 32.7,
-          "banRate": 18.44,
-          "tier": "SS",
-          "powerIndex": 81.7,
-          "metaSignal": "meta_titan"
+          "winRate": 44.74,
+          "pickRate": 2.04,
+          "banRate": 6.34,
+          "tier": "B",
+          "powerIndex": 39.2
         },
         "mythic_below": {
           "winRate": 49.18,
           "pickRate": 19.78,
           "banRate": 39.17,
           "tier": "S",
-          "powerIndex": 76,
+          "powerIndex": 69.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -3407,31 +3226,6 @@
         "m14": 49.1,
         "m18": 49.2
       },
-      "proTournament": {
-        "picks": 256,
-        "bans": 103,
-        "winRate": 49.6,
-        "contestRate": 51.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 89,
-            "winRate": 54.4
-          },
-          "EXP": {
-            "picks": 30,
-            "winRate": 70
-          },
-          "Mid": {
-            "picks": 2,
-            "winRate": 50
-          },
-          "Gold": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.17
     },
     {
@@ -3454,30 +3248,29 @@
           "winRate": 51.41,
           "pickRate": 6.77,
           "banRate": 0.53,
-          "tier": "A",
-          "powerIndex": 56.7
+          "tier": "B",
+          "powerIndex": 53.9
         },
         "legend_mythic": {
           "winRate": 51.6,
           "pickRate": 6.92,
           "banRate": 0.57,
           "tier": "A",
-          "powerIndex": 59.1
+          "powerIndex": 57.4
         },
         "pro_meta": {
-          "winRate": 53.67,
-          "pickRate": 1.81,
-          "banRate": 0.21,
+          "winRate": 49.91,
+          "pickRate": 0.95,
+          "banRate": 0.1,
           "tier": "B",
-          "powerIndex": 51.1,
-          "metaSignal": "sleeper_counter"
+          "powerIndex": 39.4
         },
         "mythic_below": {
           "winRate": 48.8,
           "pickRate": 4.5,
           "banRate": 0.34,
           "tier": "B",
-          "powerIndex": 47.1,
+          "powerIndex": 45.4,
           "metaSignal": "balanced_pick"
         }
       },
@@ -3596,19 +3389,6 @@
         "m14": 53.9,
         "m18": 55.2
       },
-      "proTournament": {
-        "picks": 5,
-        "bans": 1,
-        "winRate": 60,
-        "contestRate": 0.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 2,
-            "winRate": 75
-          }
-        }
-      },
       "trend1dDelta": -0.55
     },
     {
@@ -3629,32 +3409,29 @@
           "winRate": 48.26,
           "pickRate": 8.38,
           "banRate": 0.32,
-          "tier": "A",
-          "powerIndex": 51.8,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 44.7
         },
         "legend_mythic": {
           "winRate": 48.19,
           "pickRate": 8.41,
           "banRate": 0.31,
           "tier": "B",
-          "powerIndex": 52,
-          "metaSignal": "pro_staple"
+          "powerIndex": 46.3
         },
         "pro_meta": {
-          "winRate": 36.39,
-          "pickRate": 13.02,
-          "banRate": 9.1,
-          "tier": "A",
-          "powerIndex": 49.2,
-          "metaSignal": "pro_staple"
+          "winRate": 46.76,
+          "pickRate": 1.17,
+          "banRate": 0.06,
+          "tier": "B",
+          "powerIndex": 37.4
         },
         "mythic_below": {
           "winRate": 48.49,
           "pickRate": 8.41,
           "banRate": 0.28,
-          "tier": "A",
-          "powerIndex": 53,
+          "tier": "B",
+          "powerIndex": 47.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -3766,19 +3543,6 @@
         "m14": 50.1,
         "m18": 49.3
       },
-      "proTournament": {
-        "picks": 98,
-        "bans": 77,
-        "winRate": 34.7,
-        "contestRate": 25.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 47,
-            "winRate": 48.9
-          }
-        }
-      },
       "trend1dDelta": 0.19
     },
     {
@@ -3800,7 +3564,7 @@
           "pickRate": 27.66,
           "banRate": 19.26,
           "tier": "SS",
-          "powerIndex": 91.4,
+          "powerIndex": 81.4,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -3808,23 +3572,23 @@
           "pickRate": 28.05,
           "banRate": 19.64,
           "tier": "SS",
-          "powerIndex": 92.7,
+          "powerIndex": 86.8,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 56.39,
-          "pickRate": 14.38,
-          "banRate": 7.34,
-          "tier": "SS",
-          "powerIndex": 86.9,
-          "metaSignal": "meta_titan"
+          "winRate": 55.67,
+          "pickRate": 3.87,
+          "banRate": 3.47,
+          "tier": "B",
+          "powerIndex": 49.6,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 57.31,
           "pickRate": 28.05,
           "banRate": 17.68,
           "tier": "SS",
-          "powerIndex": 93.7,
+          "powerIndex": 87.8,
           "metaSignal": "meta_titan"
         }
       },
@@ -3937,19 +3701,6 @@
         "m14": 61.6,
         "m18": 55.7
       },
-      "proTournament": {
-        "picks": 80,
-        "bans": 33,
-        "winRate": 56.3,
-        "contestRate": 16.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 52,
-            "winRate": 63.5
-          }
-        }
-      },
       "patchStatus": "revamped",
       "patchNote": "Season 42 (2.2.16) Retune: Comprehensive striker kit refresh.",
       "trend1dDelta": 0.47
@@ -3973,32 +3724,29 @@
           "winRate": 47.97,
           "pickRate": 15.23,
           "banRate": 41.52,
-          "tier": "S",
-          "powerIndex": 70,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 57.3
         },
         "legend_mythic": {
           "winRate": 48.03,
           "pickRate": 15.29,
           "banRate": 41.49,
           "tier": "A",
-          "powerIndex": 66.6,
-          "metaSignal": "pro_staple"
+          "powerIndex": 58.9
         },
         "pro_meta": {
-          "winRate": 51.88,
-          "pickRate": 21.19,
-          "banRate": 37.9,
-          "tier": "SS",
-          "powerIndex": 91.1,
-          "metaSignal": "meta_titan"
+          "winRate": 46.47,
+          "pickRate": 2.13,
+          "banRate": 7.47,
+          "tier": "B",
+          "powerIndex": 40.5
         },
         "mythic_below": {
           "winRate": 48.33,
           "pickRate": 15.29,
           "banRate": 37.34,
-          "tier": "S",
-          "powerIndex": 67.6,
+          "tier": "A",
+          "powerIndex": 59.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -4117,23 +3865,6 @@
         "m14": 50,
         "m18": 49
       },
-      "proTournament": {
-        "picks": 157,
-        "bans": 259,
-        "winRate": 52.2,
-        "contestRate": 59.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 61,
-            "winRate": 67.2
-          },
-          "EXP": {
-            "picks": 16,
-            "winRate": 56.3
-          }
-        }
-      },
       "trend1dDelta": -0.18
     },
     {
@@ -4155,29 +3886,28 @@
           "pickRate": 6.13,
           "banRate": 0.08,
           "tier": "B",
-          "powerIndex": 54.9
+          "powerIndex": 45.6
         },
         "legend_mythic": {
           "winRate": 48.89,
           "pickRate": 6.11,
           "banRate": 0.08,
           "tier": "B",
-          "powerIndex": 52.9
+          "powerIndex": 47.3
         },
         "pro_meta": {
-          "winRate": 57.4,
-          "pickRate": 6.39,
-          "banRate": 2.13,
-          "tier": "SS",
-          "powerIndex": 80.6,
-          "metaSignal": "meta_titan"
+          "winRate": 47.56,
+          "pickRate": 0.86,
+          "banRate": 0.01,
+          "tier": "B",
+          "powerIndex": 38.2
         },
         "mythic_below": {
           "winRate": 49.19,
           "pickRate": 6.11,
           "banRate": 0.2,
           "tier": "A",
-          "powerIndex": 53.9,
+          "powerIndex": 48.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -4301,19 +4031,6 @@
         "m10": 50.3,
         "m14": 50.3,
         "m18": 54
-      },
-      "proTournament": {
-        "picks": 45,
-        "bans": 18,
-        "winRate": 60,
-        "contestRate": 9,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 14,
-            "winRate": 89.3
-          }
-        }
       },
       "trend1dDelta": 0.5
     },
@@ -4502,7 +4219,7 @@
           "pickRate": 1.42,
           "banRate": 1.95,
           "tier": "A",
-          "powerIndex": 61.3,
+          "powerIndex": 60.7,
           "metaSignal": "sleeper_counter"
         },
         "legend_mythic": {
@@ -4510,22 +4227,23 @@
           "pickRate": 1.53,
           "banRate": 2.15,
           "tier": "A",
-          "powerIndex": 66.6,
+          "powerIndex": 66.3,
           "metaSignal": "sleeper_counter"
         },
         "pro_meta": {
-          "winRate": 42.95,
-          "pickRate": 1.08,
-          "banRate": 2.94,
+          "winRate": 55.78,
+          "pickRate": 0.2,
+          "banRate": 0.35,
           "tier": "B",
-          "powerIndex": 37.9
+          "powerIndex": 41.5,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 54.81,
           "pickRate": 0.99,
           "banRate": 1.29,
           "tier": "A",
-          "powerIndex": 54.6,
+          "powerIndex": 54.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -4673,19 +4391,6 @@
         "m14": 58.6,
         "m18": 62.8
       },
-      "proTournament": {
-        "picks": 7,
-        "bans": 22,
-        "winRate": 14.3,
-        "contestRate": 4.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 7,
-            "winRate": 42.7
-          }
-        }
-      },
       "trend1dDelta": -0.94
     },
     {
@@ -4707,33 +4412,33 @@
           "winRate": 44.74,
           "pickRate": 7.2,
           "banRate": 0.59,
-          "tier": "B",
-          "powerIndex": 49.9,
-          "metaSignal": "pro_staple"
+          "tier": "Trap",
+          "powerIndex": 25.3,
+          "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
           "winRate": 44.97,
           "pickRate": 7.14,
           "banRate": 0.56,
-          "tier": "B",
-          "powerIndex": 46.6,
-          "metaSignal": "pro_staple"
+          "tier": "Trap",
+          "powerIndex": 27,
+          "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 42.03,
-          "pickRate": 8.11,
-          "banRate": 5.16,
-          "tier": "A",
-          "powerIndex": 53.2,
-          "metaSignal": "pro_staple"
+          "winRate": 44.5,
+          "pickRate": 1.01,
+          "banRate": 0.11,
+          "tier": "Trap",
+          "powerIndex": 35.2,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 44.5,
           "pickRate": 4.64,
           "banRate": 0.34,
-          "tier": "B",
-          "powerIndex": 34.6,
-          "metaSignal": "balanced_pick"
+          "tier": "Trap",
+          "powerIndex": 26,
+          "metaSignal": "overpicked_trap"
         }
       },
       "attributes": {
@@ -4853,23 +4558,6 @@
         "m14": 51.1,
         "m18": 49.7
       },
-      "proTournament": {
-        "picks": 58,
-        "bans": 43,
-        "winRate": 41.4,
-        "contestRate": 14.5,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 17,
-            "winRate": 52.8
-          },
-          "Roam": {
-            "picks": 10,
-            "winRate": 54.9
-          }
-        }
-      },
       "trend1dDelta": -0.67
     },
     {
@@ -4890,32 +4578,30 @@
           "winRate": 46.73,
           "pickRate": 3.03,
           "banRate": 0.1,
-          "tier": "A",
-          "powerIndex": 50.8,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 40.4
         },
         "legend_mythic": {
           "winRate": 46.58,
           "pickRate": 2.99,
           "banRate": 0.09,
           "tier": "B",
-          "powerIndex": 49.3,
-          "metaSignal": "pro_staple"
+          "powerIndex": 41.7
         },
         "pro_meta": {
-          "winRate": 43.74,
-          "pickRate": 17.58,
-          "banRate": 8.01,
-          "tier": "A",
-          "powerIndex": 63.1,
-          "metaSignal": "pro_staple"
+          "winRate": 45.23,
+          "pickRate": 0.42,
+          "banRate": 0.02,
+          "tier": "Trap",
+          "powerIndex": 36.6,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 46.88,
           "pickRate": 2.99,
           "banRate": 0.2,
-          "tier": "A",
-          "powerIndex": 50.3,
+          "tier": "B",
+          "powerIndex": 42.7,
           "metaSignal": "balanced_pick"
         }
       },
@@ -5033,23 +4719,6 @@
         "m14": 52.2,
         "m18": 54.6
       },
-      "proTournament": {
-        "picks": 145,
-        "bans": 68,
-        "winRate": 43.4,
-        "contestRate": 30.5,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 60,
-            "winRate": 60.2
-          },
-          "EXP": {
-            "picks": 29,
-            "winRate": 56.8
-          }
-        }
-      },
       "trend1dDelta": 0.42
     },
     {
@@ -5070,33 +4739,33 @@
           "winRate": 45.85,
           "pickRate": 7.13,
           "banRate": 0.04,
-          "tier": "A",
-          "powerIndex": 56.9,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 33.1,
+          "metaSignal": "high_skill"
         },
         "legend_mythic": {
           "winRate": 45.91,
           "pickRate": 7.04,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 51.2,
-          "metaSignal": "pro_staple"
+          "powerIndex": 34.3,
+          "metaSignal": "high_skill"
         },
         "pro_meta": {
-          "winRate": 53.38,
-          "pickRate": 23.72,
-          "banRate": 4.71,
-          "tier": "SS",
-          "powerIndex": 85.4,
-          "metaSignal": "meta_titan"
+          "winRate": 44.5,
+          "pickRate": 1,
+          "banRate": 0.01,
+          "tier": "Trap",
+          "powerIndex": 35.3,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 44.5,
           "pickRate": 4.58,
           "banRate": 0.2,
-          "tier": "B",
-          "powerIndex": 39.2,
-          "metaSignal": "balanced_pick"
+          "tier": "Trap",
+          "powerIndex": 26,
+          "metaSignal": "overpicked_trap"
         }
       },
       "attributes": {
@@ -5217,19 +4886,6 @@
         "m14": 51.9,
         "m18": 51
       },
-      "proTournament": {
-        "picks": 191,
-        "bans": 40,
-        "winRate": 53.9,
-        "contestRate": 33.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 104,
-            "winRate": 56.3
-          }
-        }
-      },
       "trend1dDelta": -0.18
     },
     {
@@ -5250,30 +4906,29 @@
           "winRate": 49.29,
           "pickRate": 11.66,
           "banRate": 0.36,
-          "tier": "A",
-          "powerIndex": 62.4
+          "tier": "B",
+          "powerIndex": 47
         },
         "legend_mythic": {
           "winRate": 49.28,
           "pickRate": 11.72,
           "banRate": 0.37,
-          "tier": "A",
-          "powerIndex": 60
+          "tier": "B",
+          "powerIndex": 49.2
         },
         "pro_meta": {
-          "winRate": 59.66,
-          "pickRate": 10.67,
-          "banRate": 2.77,
-          "tier": "SS",
-          "powerIndex": 89.4,
-          "metaSignal": "meta_titan"
+          "winRate": 47.79,
+          "pickRate": 1.63,
+          "banRate": 0.06,
+          "tier": "B",
+          "powerIndex": 38.2
         },
         "mythic_below": {
           "winRate": 49.58,
           "pickRate": 11.72,
           "banRate": 0.33,
           "tier": "A",
-          "powerIndex": 61,
+          "powerIndex": 50.2,
           "metaSignal": "balanced_pick"
         }
       },
@@ -5385,19 +5040,6 @@
         "m10": 58.7,
         "m14": 45.4,
         "m18": 52.5
-      },
-      "proTournament": {
-        "picks": 73,
-        "bans": 23,
-        "winRate": 61.6,
-        "contestRate": 13.8,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 29,
-            "winRate": 62.1
-          }
-        }
       }
     },
     {
@@ -5968,28 +5610,28 @@
           "pickRate": 4.56,
           "banRate": 0.22,
           "tier": "B",
-          "powerIndex": 50.7
+          "powerIndex": 44.1
         },
         "legend_mythic": {
           "winRate": 48.11,
           "pickRate": 4.36,
           "banRate": 0.21,
           "tier": "B",
-          "powerIndex": 49.7
+          "powerIndex": 45.8
         },
         "pro_meta": {
-          "winRate": 49.39,
-          "pickRate": 4.11,
-          "banRate": 4.03,
-          "tier": "A",
-          "powerIndex": 63.9
+          "winRate": 46.67,
+          "pickRate": 0.64,
+          "banRate": 0.04,
+          "tier": "B",
+          "powerIndex": 37.3
         },
         "mythic_below": {
           "winRate": 51.11,
           "pickRate": 5.89,
           "banRate": 0.24,
-          "tier": "S",
-          "powerIndex": 65.7,
+          "tier": "A",
+          "powerIndex": 61.8,
           "metaSignal": "balanced_pick"
         }
       },
@@ -6101,19 +5743,6 @@
         "m14": 52.1,
         "m18": 56.9
       },
-      "proTournament": {
-        "picks": 28,
-        "bans": 34,
-        "winRate": 50,
-        "contestRate": 8.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 12,
-            "winRate": 58.3
-          }
-        }
-      },
       "trend1dDelta": 0.17
     },
     {
@@ -6137,28 +5766,28 @@
           "pickRate": 2.26,
           "banRate": 0.08,
           "tier": "B",
-          "powerIndex": 50.4
+          "powerIndex": 49.5
         },
         "legend_mythic": {
           "winRate": 50.3,
           "pickRate": 2.28,
           "banRate": 0.08,
           "tier": "B",
-          "powerIndex": 52.1
+          "powerIndex": 51.5
         },
         "pro_meta": {
-          "winRate": 50.55,
-          "pickRate": 0.64,
+          "winRate": 49.13,
+          "pickRate": 0.32,
           "banRate": 0.01,
           "tier": "B",
-          "powerIndex": 43.1
+          "powerIndex": 39
         },
         "mythic_below": {
           "winRate": 53.3,
           "pickRate": 3.08,
           "banRate": 0.2,
           "tier": "S",
-          "powerIndex": 68.1,
+          "powerIndex": 67.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -6284,19 +5913,6 @@
         "m14": 57,
         "m18": 52.7
       },
-      "proTournament": {
-        "picks": 2,
-        "bans": 0,
-        "winRate": 50,
-        "contestRate": 0.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.94
     },
     {
@@ -6319,32 +5935,29 @@
           "winRate": 47.37,
           "pickRate": 9.9,
           "banRate": 2.06,
-          "tier": "A",
-          "powerIndex": 58.8,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 45.8
         },
         "legend_mythic": {
           "winRate": 47.54,
           "pickRate": 9.77,
           "banRate": 2.04,
-          "tier": "A",
-          "powerIndex": 56.9,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 47.6
         },
         "pro_meta": {
-          "winRate": 43.54,
-          "pickRate": 20.81,
-          "banRate": 29.51,
-          "tier": "S",
-          "powerIndex": 69.1,
-          "metaSignal": "meta_titan"
+          "winRate": 45.87,
+          "pickRate": 1.39,
+          "banRate": 0.37,
+          "tier": "B",
+          "powerIndex": 36.2
         },
         "mythic_below": {
           "winRate": 47.84,
           "pickRate": 9.77,
           "banRate": 1.84,
           "tier": "A",
-          "powerIndex": 57.9,
+          "powerIndex": 48.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -6477,27 +6090,6 @@
         "m14": 56.1,
         "m18": 47.7
       },
-      "proTournament": {
-        "picks": 162,
-        "bans": 248,
-        "winRate": 43.2,
-        "contestRate": 58.7,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 11,
-            "winRate": 59.1
-          },
-          "EXP": {
-            "picks": 64,
-            "winRate": 57.8
-          },
-          "Mid": {
-            "picks": 3,
-            "winRate": 100
-          }
-        }
-      },
       "trend1dDelta": -0.48
     },
     {
@@ -6518,24 +6110,24 @@
           "winRate": 52.89,
           "pickRate": 7.16,
           "banRate": 40.09,
-          "tier": "SS",
-          "powerIndex": 78.3,
+          "tier": "S",
+          "powerIndex": 70.5,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
           "winRate": 52.9,
           "pickRate": 7.25,
           "banRate": 40.88,
-          "tier": "SS",
-          "powerIndex": 78.9,
+          "tier": "S",
+          "powerIndex": 74.2,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 60.93,
-          "pickRate": 2.23,
-          "banRate": 9.1,
-          "tier": "S",
-          "powerIndex": 78.7,
+          "winRate": 51.39,
+          "pickRate": 1,
+          "banRate": 7.22,
+          "tier": "B",
+          "powerIndex": 45.3,
           "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
@@ -6543,7 +6135,7 @@
           "pickRate": 9.79,
           "banRate": 47.01,
           "tier": "SS",
-          "powerIndex": 94.9,
+          "powerIndex": 90.2,
           "metaSignal": "meta_titan"
         }
       },
@@ -6673,23 +6265,6 @@
         "m10": 64,
         "m14": 56.5,
         "m18": 49.2
-      },
-      "proTournament": {
-        "picks": 8,
-        "bans": 16,
-        "winRate": 75,
-        "contestRate": 3.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 3,
-            "winRate": 66.7
-          },
-          "Mid": {
-            "picks": 2,
-            "winRate": 100
-          }
-        }
       }
     },
     {
@@ -6710,32 +6285,30 @@
           "winRate": 49.46,
           "pickRate": 8.52,
           "banRate": 4.91,
-          "tier": "S",
-          "powerIndex": 67.8,
-          "metaSignal": "meta_titan"
+          "tier": "B",
+          "powerIndex": 53.1
         },
         "legend_mythic": {
           "winRate": 49.34,
           "pickRate": 8.42,
           "banRate": 4.71,
-          "tier": "A",
-          "powerIndex": 65.1
+          "tier": "B",
+          "powerIndex": 54.9
         },
         "pro_meta": {
-          "winRate": 51.37,
-          "pickRate": 25.03,
-          "banRate": 12.51,
-          "tier": "SS",
-          "powerIndex": 84.9,
-          "metaSignal": "meta_titan"
+          "winRate": 47.96,
+          "pickRate": 1.19,
+          "banRate": 0.88,
+          "tier": "B",
+          "powerIndex": 39.2
         },
         "mythic_below": {
           "winRate": 52.34,
           "pickRate": 11.37,
           "banRate": 5.42,
-          "tier": "SS",
-          "powerIndex": 81.1,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 70.9,
+          "metaSignal": "balanced_pick"
         }
       },
       "attributes": {
@@ -6848,23 +6421,6 @@
         "m14": 56.2,
         "m18": 50.9
       },
-      "proTournament": {
-        "picks": 200,
-        "bans": 99,
-        "winRate": 51.5,
-        "contestRate": 42.8,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 95,
-            "winRate": 59.5
-          },
-          "Roam": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "patchStatus": "nerfed",
       "patchNote": "Patch 2.2.16a Nerf: Reduced early Ult base burst & magic scaling.",
       "trend1dDelta": 0.33
@@ -6887,31 +6443,29 @@
           "winRate": 49.59,
           "pickRate": 9.33,
           "banRate": 5.12,
-          "tier": "S",
-          "powerIndex": 65.6,
-          "metaSignal": "meta_titan"
+          "tier": "B",
+          "powerIndex": 55.6
         },
         "legend_mythic": {
           "winRate": 50.4,
           "pickRate": 9.46,
           "banRate": 5.5,
           "tier": "A",
-          "powerIndex": 66.2
+          "powerIndex": 60.3
         },
         "pro_meta": {
-          "winRate": 44.36,
-          "pickRate": 8.49,
-          "banRate": 45.33,
-          "tier": "SS",
-          "powerIndex": 71.8,
-          "metaSignal": "meta_titan"
+          "winRate": 48.09,
+          "pickRate": 1.31,
+          "banRate": 0.92,
+          "tier": "B",
+          "powerIndex": 38.2
         },
         "mythic_below": {
           "winRate": 47.6,
           "pickRate": 6.15,
           "banRate": 3.3,
           "tier": "A",
-          "powerIndex": 54.2,
+          "powerIndex": 48.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -7039,19 +6593,6 @@
         "m14": 51.2,
         "m18": 54.2
       },
-      "proTournament": {
-        "picks": 58,
-        "bans": 378,
-        "winRate": 43.1,
-        "contestRate": 62.5,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 27,
-            "winRate": 61.1
-          }
-        }
-      },
       "trend1dDelta": -2.31
     },
     {
@@ -7075,28 +6616,28 @@
           "pickRate": 1.09,
           "banRate": 0.15,
           "tier": "B",
-          "powerIndex": 45.7
+          "powerIndex": 44.5
         },
         "legend_mythic": {
           "winRate": 48.1,
           "pickRate": 1.08,
           "banRate": 0.15,
           "tier": "B",
-          "powerIndex": 46.9
+          "powerIndex": 46.1
         },
         "pro_meta": {
-          "winRate": 48.59,
-          "pickRate": 0.43,
-          "banRate": 0.14,
+          "winRate": 46.89,
+          "pickRate": 0.15,
+          "banRate": 0.03,
           "tier": "B",
-          "powerIndex": 43
+          "powerIndex": 38
         },
         "mythic_below": {
           "winRate": 48.4,
           "pickRate": 1.08,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 47.9,
+          "powerIndex": 47.1,
           "metaSignal": "balanced_pick"
         }
       },
@@ -7230,19 +6771,6 @@
         "m10": 68.4,
         "m14": 52.4,
         "m18": 67
-      },
-      "proTournament": {
-        "picks": 2,
-        "bans": 1,
-        "winRate": 50,
-        "contestRate": 0.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 2,
-            "winRate": 75
-          }
-        }
       },
       "trend1dDelta": 0.84
     },
@@ -7614,28 +7142,29 @@
           "pickRate": 11.07,
           "banRate": 3.14,
           "tier": "S",
-          "powerIndex": 68
+          "powerIndex": 67.4
         },
         "legend_mythic": {
           "winRate": 54.46,
           "pickRate": 11.4,
           "banRate": 3.33,
           "tier": "S",
-          "powerIndex": 72.3
+          "powerIndex": 71.9
         },
         "pro_meta": {
-          "winRate": 48.11,
-          "pickRate": 2.7,
-          "banRate": 0.92,
+          "winRate": 52.94,
+          "pickRate": 1.55,
+          "banRate": 0.57,
           "tier": "B",
-          "powerIndex": 41.5
+          "powerIndex": 42.6,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 54.76,
           "pickRate": 11.4,
           "banRate": 3,
           "tier": "S",
-          "powerIndex": 73.3,
+          "powerIndex": 72.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -7766,19 +7295,6 @@
         "m10": 59.9,
         "m14": 59.1,
         "m18": 52
-      },
-      "proTournament": {
-        "picks": 6,
-        "bans": 3,
-        "winRate": 33.3,
-        "contestRate": 1.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 5,
-            "winRate": 60
-          }
-        }
       }
     },
     {
@@ -7802,7 +7318,7 @@
           "pickRate": 13.99,
           "banRate": 40.52,
           "tier": "SS",
-          "powerIndex": 93.6,
+          "powerIndex": 80.4,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -7810,16 +7326,16 @@
           "pickRate": 14.26,
           "banRate": 42.75,
           "tier": "SS",
-          "powerIndex": 93.7,
+          "powerIndex": 85.8,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 54.67,
-          "pickRate": 20.84,
-          "banRate": 68.15,
-          "tier": "SS",
-          "powerIndex": 96.7,
-          "metaSignal": "meta_titan"
+          "winRate": 55.26,
+          "pickRate": 1.96,
+          "banRate": 7.29,
+          "tier": "B",
+          "powerIndex": 49.4,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 58.8,
@@ -7936,23 +7452,6 @@
         "m14": 55.1,
         "m18": 55.5
       },
-      "proTournament": {
-        "picks": 156,
-        "bans": 518,
-        "winRate": 54.5,
-        "contestRate": 96.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 55,
-            "winRate": 63.7
-          },
-          "EXP": {
-            "picks": 57,
-            "winRate": 51
-          }
-        }
-      },
       "patchStatus": "buffed",
       "patchNote": "Season 43 Buff: S2 creep damage scaling 50%->70% + EXP Lane yield buff.",
       "trend1dDelta": -0.52
@@ -7977,32 +7476,30 @@
           "winRate": 46.7,
           "pickRate": 1.26,
           "banRate": 0.04,
-          "tier": "A",
-          "powerIndex": 48.2,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 41.1
         },
         "legend_mythic": {
           "winRate": 46.49,
           "pickRate": 1.25,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 47.6,
-          "metaSignal": "pro_staple"
+          "powerIndex": 42.6
         },
         "pro_meta": {
-          "winRate": 40.08,
-          "pickRate": 18.67,
-          "banRate": 5.88,
-          "tier": "A",
-          "powerIndex": 54.1,
-          "metaSignal": "pro_staple"
+          "winRate": 45.2,
+          "pickRate": 0.18,
+          "banRate": 0.01,
+          "tier": "Trap",
+          "powerIndex": 36.9,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 49.49,
           "pickRate": 1.69,
           "banRate": 0.2,
           "tier": "A",
-          "powerIndex": 63.6,
+          "powerIndex": 58.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -8122,23 +7619,6 @@
         "m14": 58.1,
         "m18": 56.9
       },
-      "proTournament": {
-        "picks": 157,
-        "bans": 50,
-        "winRate": 39.5,
-        "contestRate": 29.7,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 63,
-            "winRate": 54
-          },
-          "EXP": {
-            "picks": 3,
-            "winRate": 66.7
-          }
-        }
-      },
       "trend1dDelta": 0.59
     },
     {
@@ -8160,30 +7640,29 @@
           "winRate": 48.82,
           "pickRate": 6.07,
           "banRate": 6.01,
-          "tier": "A",
-          "powerIndex": 66.8
+          "tier": "B",
+          "powerIndex": 51.3
         },
         "legend_mythic": {
           "winRate": 49.02,
           "pickRate": 6.09,
           "banRate": 5.7,
-          "tier": "A",
-          "powerIndex": 64.1
+          "tier": "B",
+          "powerIndex": 53.6
         },
         "pro_meta": {
-          "winRate": 54.07,
-          "pickRate": 14.84,
-          "banRate": 18.47,
-          "tier": "SS",
-          "powerIndex": 91.4,
-          "metaSignal": "meta_titan"
+          "winRate": 47.32,
+          "pickRate": 0.85,
+          "banRate": 1.08,
+          "tier": "B",
+          "powerIndex": 38.4
         },
         "mythic_below": {
           "winRate": 49.32,
           "pickRate": 6.09,
           "banRate": 5.13,
-          "tier": "S",
-          "powerIndex": 65.1,
+          "tier": "A",
+          "powerIndex": 54.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -8310,23 +7789,6 @@
         "m14": 54.5,
         "m18": 53.5
       },
-      "proTournament": {
-        "picks": 117,
-        "bans": 148,
-        "winRate": 54.7,
-        "contestRate": 38,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 69,
-            "winRate": 64.5
-          },
-          "EXP": {
-            "picks": 2,
-            "winRate": 100
-          }
-        }
-      },
       "patchStatus": "nerfed",
       "patchNote": "Season 43 Nerf: Targeted tank/EXP priority tuning.",
       "trend1dDelta": -0.58
@@ -8350,7 +7812,7 @@
           "pickRate": 3.02,
           "banRate": 0.03,
           "tier": "B",
-          "powerIndex": 53.8,
+          "powerIndex": 51.6,
           "metaSignal": "sleeper_counter"
         },
         "legend_mythic": {
@@ -8358,23 +7820,22 @@
           "pickRate": 2.97,
           "banRate": 0.03,
           "tier": "B",
-          "powerIndex": 54.9,
+          "powerIndex": 53.5,
           "metaSignal": "sleeper_counter"
         },
         "pro_meta": {
-          "winRate": 54.72,
-          "pickRate": 0.66,
-          "banRate": 0.12,
+          "winRate": 49.99,
+          "pickRate": 0.42,
+          "banRate": 0.01,
           "tier": "B",
-          "powerIndex": 49.6,
-          "metaSignal": "sleeper_counter"
+          "powerIndex": 39.9
         },
         "mythic_below": {
           "winRate": 51.35,
           "pickRate": 2.97,
           "banRate": 0.2,
           "tier": "A",
-          "powerIndex": 55.9,
+          "powerIndex": 54.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -8503,19 +7964,6 @@
         "m14": 56.5,
         "m18": 56.1
       },
-      "proTournament": {
-        "picks": 1,
-        "bans": 1,
-        "winRate": 100,
-        "contestRate": 0.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 1,
-            "winRate": 100
-          }
-        }
-      },
       "trend1dDelta": 1.27
     },
     {
@@ -8538,29 +7986,28 @@
           "pickRate": 23.37,
           "banRate": 10.08,
           "tier": "A",
-          "powerIndex": 60.9
+          "powerIndex": 62.2
         },
         "legend_mythic": {
           "winRate": 50.33,
           "pickRate": 23.67,
           "banRate": 11.1,
           "tier": "A",
-          "powerIndex": 64.7
+          "powerIndex": 65.5
         },
         "pro_meta": {
-          "winRate": 43.78,
-          "pickRate": 4.44,
+          "winRate": 48.54,
+          "pickRate": 3.27,
           "banRate": 1.81,
-          "tier": "Trap",
-          "powerIndex": 30.4,
-          "metaSignal": "overpicked_trap"
+          "tier": "B",
+          "powerIndex": 40.3
         },
         "mythic_below": {
           "winRate": 50.63,
           "pickRate": 23.67,
           "banRate": 9.99,
           "tier": "S",
-          "powerIndex": 65.7,
+          "powerIndex": 66.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -8687,19 +8134,6 @@
         "m14": 49,
         "m18": 49.5
       },
-      "proTournament": {
-        "picks": 2,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": -0.84
     },
     {
@@ -8723,28 +8157,29 @@
           "pickRate": 2.32,
           "banRate": 0.18,
           "tier": "B",
-          "powerIndex": 39.3
+          "powerIndex": 37.1
         },
         "legend_mythic": {
           "winRate": 46.24,
           "pickRate": 2.29,
           "banRate": 0.18,
           "tier": "B",
-          "powerIndex": 42.3
+          "powerIndex": 41
         },
         "pro_meta": {
-          "winRate": 49.72,
-          "pickRate": 0.77,
+          "winRate": 44.59,
+          "pickRate": 0.32,
           "banRate": 0.03,
-          "tier": "B",
-          "powerIndex": 46.1
+          "tier": "Trap",
+          "powerIndex": 35.9,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 46.54,
           "pickRate": 2.29,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 43.3,
+          "powerIndex": 42,
           "metaSignal": "balanced_pick"
         }
       },
@@ -8878,20 +8313,7 @@
         "m14": 55.7,
         "m18": 59.6
       },
-      "trend1dDelta": -0.44,
-      "proTournament": {
-        "picks": 3,
-        "bans": 0,
-        "winRate": 66.7,
-        "contestRate": 0.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 3,
-            "winRate": 67
-          }
-        }
-      }
+      "trend1dDelta": -0.44
     },
     {
       "id": "guinevere",
@@ -8914,7 +8336,7 @@
           "pickRate": 22.87,
           "banRate": 12.13,
           "tier": "S",
-          "powerIndex": 71,
+          "powerIndex": 67.3,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -8922,21 +8344,21 @@
           "pickRate": 22.56,
           "banRate": 11.6,
           "tier": "S",
-          "powerIndex": 72.5
+          "powerIndex": 70.2
         },
         "pro_meta": {
-          "winRate": 47.03,
-          "pickRate": 5.53,
-          "banRate": 4.65,
+          "winRate": 50.13,
+          "pickRate": 3.2,
+          "banRate": 2.18,
           "tier": "B",
-          "powerIndex": 52.9
+          "powerIndex": 43.4
         },
         "mythic_below": {
           "winRate": 51.87,
           "pickRate": 22.56,
           "banRate": 10.44,
           "tier": "S",
-          "powerIndex": 73.5,
+          "powerIndex": 71.2,
           "metaSignal": "balanced_pick"
         }
       },
@@ -9055,23 +8477,6 @@
         "m10": 60.4,
         "m14": 55.9,
         "m18": 53.7
-      },
-      "proTournament": {
-        "picks": 12,
-        "bans": 21,
-        "winRate": 41.7,
-        "contestRate": 4.7,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 6,
-            "winRate": 58.3
-          },
-          "EXP": {
-            "picks": 1,
-            "winRate": 100
-          }
-        }
       },
       "trend1dDelta": 0.16
     },
@@ -9255,7 +8660,7 @@
           "pickRate": 4.28,
           "banRate": 0.18,
           "tier": "Trap",
-          "powerIndex": 34.1,
+          "powerIndex": 28,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -9263,22 +8668,23 @@
           "pickRate": 4.11,
           "banRate": 0.17,
           "tier": "Trap",
-          "powerIndex": 33,
+          "powerIndex": 29.3,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 50.87,
-          "pickRate": 2.65,
-          "banRate": 1.79,
-          "tier": "A",
-          "powerIndex": 63
+          "winRate": 44.5,
+          "pickRate": 0.6,
+          "banRate": 0.03,
+          "tier": "Trap",
+          "powerIndex": 35.8,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 47.77,
           "pickRate": 5.55,
           "banRate": 0.2,
-          "tier": "A",
-          "powerIndex": 49,
+          "tier": "B",
+          "powerIndex": 45.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -9392,19 +8798,6 @@
         "m10": 49.3,
         "m14": 52.3,
         "m18": 49.1
-      },
-      "proTournament": {
-        "picks": 16,
-        "bans": 15,
-        "winRate": 56.3,
-        "contestRate": 4.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 5,
-            "winRate": 60
-          }
-        }
       }
     },
     {
@@ -9426,7 +8819,7 @@
           "pickRate": 2.82,
           "banRate": 0.6,
           "tier": "Trap",
-          "powerIndex": 34.8,
+          "powerIndex": 33.5,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -9434,15 +8827,15 @@
           "pickRate": 2.76,
           "banRate": 0.54,
           "tier": "Trap",
-          "powerIndex": 34.4,
+          "powerIndex": 33.6,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 40.51,
-          "pickRate": 1.56,
-          "banRate": 1.17,
+          "winRate": 44.5,
+          "pickRate": 0.39,
+          "banRate": 0.11,
           "tier": "Trap",
-          "powerIndex": 38.5,
+          "powerIndex": 36.6,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -9450,7 +8843,7 @@
           "pickRate": 2.76,
           "banRate": 0.49,
           "tier": "B",
-          "powerIndex": 35.4,
+          "powerIndex": 34.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -9590,19 +8983,6 @@
         "m14": 55.1,
         "m18": 43.8
       },
-      "proTournament": {
-        "picks": 9,
-        "bans": 9,
-        "winRate": 33.3,
-        "contestRate": 2.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 5,
-            "winRate": 70
-          }
-        }
-      },
       "trend1dDelta": 0.67
     },
     {
@@ -9625,30 +9005,30 @@
           "pickRate": 4.01,
           "banRate": 0.12,
           "tier": "B",
-          "powerIndex": 55.6,
+          "powerIndex": 51.2,
           "metaSignal": "sleeper_counter"
         },
         "legend_mythic": {
           "winRate": 52.22,
           "pickRate": 4.11,
           "banRate": 0.12,
-          "tier": "A",
-          "powerIndex": 57.5,
+          "tier": "B",
+          "powerIndex": 54.9,
           "metaSignal": "sleeper_counter"
         },
         "pro_meta": {
-          "winRate": 48.33,
-          "pickRate": 4.25,
-          "banRate": 1.43,
+          "winRate": 50.39,
+          "pickRate": 0.56,
+          "banRate": 0.02,
           "tier": "B",
-          "powerIndex": 53.7
+          "powerIndex": 38.9
         },
         "mythic_below": {
           "winRate": 52.52,
           "pickRate": 4.11,
           "banRate": 0.2,
           "tier": "A",
-          "powerIndex": 58.5,
+          "powerIndex": 55.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -9784,19 +9164,6 @@
         "m14": 60.5,
         "m18": 57
       },
-      "proTournament": {
-        "picks": 30,
-        "bans": 12,
-        "winRate": 46.7,
-        "contestRate": 6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 15,
-            "winRate": 66.7
-          }
-        }
-      },
       "trend1dDelta": -0.94
     },
     {
@@ -9820,31 +9187,28 @@
           "pickRate": 3.14,
           "banRate": 0.11,
           "tier": "B",
-          "powerIndex": 50.2,
-          "metaSignal": "pro_staple"
+          "powerIndex": 43.4
         },
         "legend_mythic": {
           "winRate": 48.38,
           "pickRate": 3.05,
           "banRate": 0.11,
           "tier": "B",
-          "powerIndex": 50.4,
-          "metaSignal": "pro_staple"
+          "powerIndex": 45.5
         },
         "pro_meta": {
-          "winRate": 41.43,
-          "pickRate": 6.79,
-          "banRate": 6.25,
-          "tier": "A",
-          "powerIndex": 52.2,
-          "metaSignal": "pro_staple"
+          "winRate": 46.79,
+          "pickRate": 0.44,
+          "banRate": 0.02,
+          "tier": "B",
+          "powerIndex": 37.1
         },
         "mythic_below": {
           "winRate": 48.68,
           "pickRate": 3.05,
           "banRate": 0.2,
-          "tier": "A",
-          "powerIndex": 51.4,
+          "tier": "B",
+          "powerIndex": 46.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -9976,23 +9340,6 @@
         "m14": 57.6,
         "m18": 56.4
       },
-      "proTournament": {
-        "picks": 53,
-        "bans": 53,
-        "winRate": 39.6,
-        "contestRate": 15.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 23,
-            "winRate": 58.7
-          },
-          "EXP": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": -0.26
     },
     {
@@ -10014,7 +9361,7 @@
           "pickRate": 4.55,
           "banRate": 0.13,
           "tier": "Trap",
-          "powerIndex": 31.5,
+          "powerIndex": 31.6,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -10026,11 +9373,11 @@
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 38.45,
-          "pickRate": 2.35,
-          "banRate": 0.61,
+          "winRate": 44.5,
+          "pickRate": 0.64,
+          "banRate": 0.02,
           "tier": "Trap",
-          "powerIndex": 31.7,
+          "powerIndex": 36,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -10171,19 +9518,6 @@
         "m10": 47.3,
         "m14": 52.2,
         "m18": 48.4
-      },
-      "proTournament": {
-        "picks": 13,
-        "bans": 5,
-        "winRate": 30.8,
-        "contestRate": 2.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 8,
-            "winRate": 56.3
-          }
-        }
       },
       "trend1dDelta": 0.46
     },
@@ -10382,7 +9716,7 @@
           "pickRate": 1.02,
           "banRate": 0.22,
           "tier": "Trap",
-          "powerIndex": 29.6,
+          "powerIndex": 20.1,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -10390,23 +9724,23 @@
           "pickRate": 0.97,
           "banRate": 0.2,
           "tier": "Trap",
-          "powerIndex": 26,
+          "powerIndex": 20.4,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 57.67,
-          "pickRate": 1.95,
-          "banRate": 1.8,
-          "tier": "S",
-          "powerIndex": 78,
-          "metaSignal": "sleeper_counter"
+          "winRate": 44.5,
+          "pickRate": 0.14,
+          "banRate": 0.04,
+          "tier": "Trap",
+          "powerIndex": 36.6,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 44.5,
           "pickRate": 1.31,
           "banRate": 0.23,
           "tier": "B",
-          "powerIndex": 42,
+          "powerIndex": 36.4,
           "metaSignal": "balanced_pick"
         }
       },
@@ -10533,23 +9867,6 @@
         "m14": 63.9,
         "m18": 54.5
       },
-      "proTournament": {
-        "picks": 15,
-        "bans": 15,
-        "winRate": 73.3,
-        "contestRate": 4.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 3,
-            "winRate": 100
-          },
-          "Roam": {
-            "picks": 2,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.47
     },
     {
@@ -10570,32 +9887,29 @@
           "winRate": 47.34,
           "pickRate": 13.54,
           "banRate": 74.61,
-          "tier": "S",
-          "powerIndex": 67.8,
-          "metaSignal": "meta_titan"
+          "tier": "B",
+          "powerIndex": 55.6
         },
         "legend_mythic": {
           "winRate": 47.08,
           "pickRate": 13.73,
           "banRate": 73.55,
-          "tier": "A",
-          "powerIndex": 63.2,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 55.9
         },
         "pro_meta": {
-          "winRate": 48.99,
-          "pickRate": 46.02,
-          "banRate": 41.62,
-          "tier": "SS",
-          "powerIndex": 85.9,
-          "metaSignal": "meta_titan"
+          "winRate": 45.84,
+          "pickRate": 1.9,
+          "banRate": 13.43,
+          "tier": "B",
+          "powerIndex": 42.2
         },
         "mythic_below": {
           "winRate": 47.38,
           "pickRate": 13.73,
           "banRate": 66.19,
-          "tier": "S",
-          "powerIndex": 64.2,
+          "tier": "A",
+          "powerIndex": 56.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -10717,19 +10031,6 @@
         "m14": 52.5,
         "m18": 45.7
       },
-      "proTournament": {
-        "picks": 371,
-        "bans": 240,
-        "winRate": 49.1,
-        "contestRate": 87.5,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 166,
-            "winRate": 54.3
-          }
-        }
-      },
       "patchStatus": "nerfed",
       "patchNote": "Patch 2.2.16a Adjust: Higher early invincibility CDs; still #1 ban (84%+) in S43.",
       "trend1dDelta": 0.75
@@ -10754,31 +10055,29 @@
           "pickRate": 1.38,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 46.8,
-          "metaSignal": "pro_staple"
+          "powerIndex": 36.7
         },
         "legend_mythic": {
           "winRate": 45.44,
           "pickRate": 1.36,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 45.9,
-          "metaSignal": "pro_staple"
+          "powerIndex": 38.4
         },
         "pro_meta": {
-          "winRate": 48.23,
-          "pickRate": 9.65,
-          "banRate": 1.53,
-          "tier": "A",
-          "powerIndex": 62.4,
-          "metaSignal": "pro_staple"
+          "winRate": 44.5,
+          "pickRate": 0.19,
+          "banRate": 0.01,
+          "tier": "Trap",
+          "powerIndex": 35.9,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 48.44,
           "pickRate": 1.84,
           "banRate": 0.2,
           "tier": "A",
-          "powerIndex": 61.9,
+          "powerIndex": 54.4,
           "metaSignal": "balanced_pick"
         }
       },
@@ -10903,23 +10202,6 @@
         "m14": 49.5,
         "m18": 57
       },
-      "proTournament": {
-        "picks": 80,
-        "bans": 13,
-        "winRate": 48.8,
-        "contestRate": 13.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 20,
-            "winRate": 60
-          },
-          "EXP": {
-            "picks": 6,
-            "winRate": 66.7
-          }
-        }
-      },
       "trend1dDelta": -0.5
     },
     {
@@ -10941,29 +10223,28 @@
           "pickRate": 3.48,
           "banRate": 0.03,
           "tier": "B",
-          "powerIndex": 45.6
+          "powerIndex": 43.8
         },
         "legend_mythic": {
           "winRate": 47.63,
           "pickRate": 3.43,
           "banRate": 0.03,
           "tier": "B",
-          "powerIndex": 46.1
+          "powerIndex": 45
         },
         "pro_meta": {
-          "winRate": 51.43,
-          "pickRate": 0.74,
+          "winRate": 46.46,
+          "pickRate": 0.49,
           "banRate": 0.01,
           "tier": "B",
-          "powerIndex": 46.5,
-          "metaSignal": "sleeper_counter"
+          "powerIndex": 37.7
         },
         "mythic_below": {
           "winRate": 47.93,
           "pickRate": 3.43,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 47.1,
+          "powerIndex": 46,
           "metaSignal": "balanced_pick"
         }
       },
@@ -11093,13 +10374,6 @@
         "m14": 59.9,
         "m18": 57.4
       },
-      "proTournament": {
-        "picks": 1,
-        "bans": 0,
-        "winRate": 100,
-        "contestRate": 0.1,
-        "totalGames": 698
-      },
       "trend1dDelta": 0.94
     },
     {
@@ -11120,22 +10394,22 @@
           "winRate": 53.54,
           "pickRate": 8.37,
           "banRate": 1.25,
-          "tier": "S",
-          "powerIndex": 67.3
+          "tier": "A",
+          "powerIndex": 61.3
         },
         "legend_mythic": {
           "winRate": 53.52,
           "pickRate": 8.57,
           "banRate": 1.39,
-          "tier": "S",
-          "powerIndex": 68.9
+          "tier": "A",
+          "powerIndex": 65.3
         },
         "pro_meta": {
-          "winRate": 61.34,
-          "pickRate": 2.45,
-          "banRate": 0.58,
-          "tier": "A",
-          "powerIndex": 67.9,
+          "winRate": 52.04,
+          "pickRate": 1.17,
+          "banRate": 0.22,
+          "tier": "B",
+          "powerIndex": 41.2,
           "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
@@ -11143,7 +10417,7 @@
           "pickRate": 8.57,
           "banRate": 1.25,
           "tier": "S",
-          "powerIndex": 69.9,
+          "powerIndex": 66.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -11270,19 +10544,6 @@
         "m10": 59.7,
         "m14": 51.7,
         "m18": 50.2
-      },
-      "proTournament": {
-        "picks": 8,
-        "bans": 3,
-        "winRate": 75,
-        "contestRate": 1.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 3,
-            "winRate": 66.7
-          }
-        }
       }
     },
     {
@@ -11658,29 +10919,28 @@
           "pickRate": 6.22,
           "banRate": 1.18,
           "tier": "B",
-          "powerIndex": 54.5
+          "powerIndex": 55.8
         },
         "legend_mythic": {
           "winRate": 50.86,
           "pickRate": 6.3,
           "banRate": 1.17,
           "tier": "A",
-          "powerIndex": 57.7
+          "powerIndex": 58.5
         },
         "pro_meta": {
-          "winRate": 44.53,
-          "pickRate": 1.35,
+          "winRate": 49.39,
+          "pickRate": 0.87,
           "banRate": 0.21,
-          "tier": "Trap",
-          "powerIndex": 32.1,
-          "metaSignal": "overpicked_trap"
+          "tier": "B",
+          "powerIndex": 39.7
         },
         "mythic_below": {
           "winRate": 48.06,
           "pickRate": 4.09,
           "banRate": 0.7,
           "tier": "B",
-          "powerIndex": 45.7,
+          "powerIndex": 46.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -11803,23 +11063,6 @@
         "m10": 62.4,
         "m14": 53.8,
         "m18": 56.1
-      },
-      "proTournament": {
-        "picks": 2,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 1,
-            "winRate": 50
-          },
-          "EXP": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
       },
       "patchStatus": "buffed",
       "patchNote": "Season 43 Buff: S2 dash CD 8s->7s + huge winner from 5-minute Jungle Protection."
@@ -12015,29 +11258,28 @@
           "pickRate": 13.37,
           "banRate": 1.96,
           "tier": "A",
-          "powerIndex": 60.6
+          "powerIndex": 62.2
         },
         "legend_mythic": {
           "winRate": 52.32,
           "pickRate": 13.46,
           "banRate": 1.95,
           "tier": "A",
-          "powerIndex": 64.4
+          "powerIndex": 65.3
         },
         "pro_meta": {
-          "winRate": 43.14,
-          "pickRate": 2.76,
+          "winRate": 50.89,
+          "pickRate": 1.87,
           "banRate": 0.35,
-          "tier": "Trap",
-          "powerIndex": 29,
-          "metaSignal": "overpicked_trap"
+          "tier": "B",
+          "powerIndex": 41.4
         },
         "mythic_below": {
           "winRate": 52.62,
           "pickRate": 13.46,
           "banRate": 1.75,
           "tier": "S",
-          "powerIndex": 65.4,
+          "powerIndex": 66.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -12147,19 +11389,6 @@
         "m14": 52.4,
         "m18": 49.8
       },
-      "proTournament": {
-        "picks": 3,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 3,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.19
     },
     {
@@ -12181,29 +11410,28 @@
           "pickRate": 13.89,
           "banRate": 1.44,
           "tier": "A",
-          "powerIndex": 57.7
+          "powerIndex": 58.4
         },
         "legend_mythic": {
           "winRate": 51.85,
           "pickRate": 14.18,
           "banRate": 1.52,
           "tier": "A",
-          "powerIndex": 62
+          "powerIndex": 62.5
         },
         "pro_meta": {
-          "winRate": 43.89,
-          "pickRate": 3.32,
+          "winRate": 50.05,
+          "pickRate": 1.94,
           "banRate": 0.26,
-          "tier": "Trap",
-          "powerIndex": 31,
-          "metaSignal": "overpicked_trap"
+          "tier": "B",
+          "powerIndex": 40.2
         },
         "mythic_below": {
           "winRate": 49.05,
           "pickRate": 9.22,
           "banRate": 0.91,
           "tier": "A",
-          "powerIndex": 50,
+          "powerIndex": 50.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -12326,19 +11554,6 @@
         "m14": 55.5,
         "m18": 56.7
       },
-      "proTournament": {
-        "picks": 7,
-        "bans": 0,
-        "winRate": 28.6,
-        "contestRate": 1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 5,
-            "winRate": 70
-          }
-        }
-      },
       "patchStatus": "adjusted",
       "patchNote": "Patch 2.2.23 QoL Adjust: Smoother umbrella combo responsiveness.",
       "trend1dDelta": -0.85
@@ -12364,28 +11579,28 @@
           "pickRate": 9.8,
           "banRate": 31.35,
           "tier": "A",
-          "powerIndex": 62.4
+          "powerIndex": 59
         },
         "legend_mythic": {
           "winRate": 47.17,
           "pickRate": 9.51,
           "banRate": 29.58,
           "tier": "A",
-          "powerIndex": 61.1
+          "powerIndex": 59
         },
         "pro_meta": {
-          "winRate": 43.21,
-          "pickRate": 3.29,
-          "banRate": 8.58,
+          "winRate": 46.11,
+          "pickRate": 1.37,
+          "banRate": 5.64,
           "tier": "B",
-          "powerIndex": 50
+          "powerIndex": 41.4
         },
         "mythic_below": {
           "winRate": 47.47,
           "pickRate": 9.51,
           "banRate": 26.62,
           "tier": "A",
-          "powerIndex": 62.1,
+          "powerIndex": 60,
           "metaSignal": "balanced_pick"
         }
       },
@@ -12499,19 +11714,6 @@
         "m14": 49.6,
         "m18": 55.3
       },
-      "proTournament": {
-        "picks": 13,
-        "bans": 25,
-        "winRate": 38.5,
-        "contestRate": 5.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 3,
-            "winRate": 50
-          }
-        }
-      },
       "patchStatus": "buffed",
       "patchNote": "Patch 2.2.23 Buff: Stronger pick-off utility & Suppress playmaking.",
       "trend1dDelta": 1.26
@@ -12537,7 +11739,7 @@
           "pickRate": 10.17,
           "banRate": 39.16,
           "tier": "SS",
-          "powerIndex": 91.6,
+          "powerIndex": 79.3,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -12545,23 +11747,23 @@
           "pickRate": 10.54,
           "banRate": 40.42,
           "tier": "SS",
-          "powerIndex": 92.8,
+          "powerIndex": 85.4,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 54.72,
-          "pickRate": 16.05,
-          "banRate": 24.67,
-          "tier": "SS",
-          "powerIndex": 93.2,
-          "metaSignal": "meta_titan"
+          "winRate": 54.69,
+          "pickRate": 1.42,
+          "banRate": 7.05,
+          "tier": "B",
+          "powerIndex": 48.2,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 56.82,
           "pickRate": 10.54,
           "banRate": 36.38,
           "tier": "SS",
-          "powerIndex": 93.8,
+          "powerIndex": 86.4,
           "metaSignal": "meta_titan"
         }
       },
@@ -12682,27 +11884,6 @@
         "m10": 72.7,
         "m14": 60.8,
         "m18": 57.9
-      },
-      "proTournament": {
-        "picks": 121,
-        "bans": 150,
-        "winRate": 54.5,
-        "contestRate": 38.8,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 56,
-            "winRate": 66.9
-          },
-          "EXP": {
-            "picks": 8,
-            "winRate": 62.4
-          },
-          "Gold": {
-            "picks": 2,
-            "winRate": 50
-          }
-        }
       },
       "patchStatus": "buffed",
       "patchNote": "Patch 2.2.16a Buff: Stronger solo-kill & EXP/Roam flex impact.",
@@ -12900,7 +12081,7 @@
           "pickRate": 5.6,
           "banRate": 0.71,
           "tier": "Trap",
-          "powerIndex": 31.5,
+          "powerIndex": 32.1,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -12908,15 +12089,15 @@
           "pickRate": 5.39,
           "banRate": 0.67,
           "tier": "Trap",
-          "powerIndex": 31.2,
+          "powerIndex": 31.5,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 38.39,
-          "pickRate": 2.54,
-          "banRate": 0.36,
+          "winRate": 44.5,
+          "pickRate": 0.78,
+          "banRate": 0.13,
           "tier": "Trap",
-          "powerIndex": 30,
+          "powerIndex": 36.5,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -12924,7 +12105,7 @@
           "pickRate": 5.39,
           "banRate": 0.6,
           "tier": "Trap",
-          "powerIndex": 32.2,
+          "powerIndex": 32.5,
           "metaSignal": "overpicked_trap"
         }
       },
@@ -13044,19 +12225,6 @@
         "m14": 57,
         "m18": 56.6
       },
-      "proTournament": {
-        "picks": 13,
-        "bans": 2,
-        "winRate": 30.8,
-        "contestRate": 2.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 3,
-            "winRate": 50
-          }
-        }
-      },
       "patchStatus": "adjusted",
       "patchNote": "Season 43 Fix: Fixed S2 level-scaling bug & passive description values.",
       "trend1dDelta": 1.06
@@ -13081,21 +12249,21 @@
           "pickRate": 1.12,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 41.1
+          "powerIndex": 39.3
         },
         "legend_mythic": {
           "winRate": 45.92,
           "pickRate": 1.1,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 41.7
+          "powerIndex": 40.7
         },
         "pro_meta": {
-          "winRate": 45.48,
-          "pickRate": 1.26,
-          "banRate": 0.24,
+          "winRate": 44.65,
+          "pickRate": 0.16,
+          "banRate": 0.01,
           "tier": "Trap",
-          "powerIndex": 42.2,
+          "powerIndex": 36.7,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -13103,7 +12271,7 @@
           "pickRate": 1.1,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 42.7,
+          "powerIndex": 41.7,
           "metaSignal": "balanced_pick"
         }
       },
@@ -13228,19 +12396,6 @@
         "m14": 54.7,
         "m18": 55.7
       },
-      "proTournament": {
-        "picks": 9,
-        "bans": 2,
-        "winRate": 44.4,
-        "contestRate": 1.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 5,
-            "winRate": 49.8
-          }
-        }
-      },
       "trend1dDelta": 0.65
     },
     {
@@ -13261,31 +12416,31 @@
           "winRate": 54.93,
           "pickRate": 13.77,
           "banRate": 18.58,
-          "tier": "SS",
-          "powerIndex": 77.7,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 75.9
         },
         "legend_mythic": {
           "winRate": 54.76,
           "pickRate": 13.74,
           "banRate": 18.47,
           "tier": "SS",
-          "powerIndex": 81,
+          "powerIndex": 79.9,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 50.91,
-          "pickRate": 3.3,
-          "banRate": 3.81,
+          "winRate": 53.43,
+          "pickRate": 1.93,
+          "banRate": 3.34,
           "tier": "B",
-          "powerIndex": 51.1
+          "powerIndex": 46.1,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 55.06,
           "pickRate": 13.74,
           "banRate": 16.62,
           "tier": "SS",
-          "powerIndex": 82,
+          "powerIndex": 80.9,
           "metaSignal": "meta_titan"
         }
       },
@@ -13419,19 +12574,6 @@
         "m14": 59.1,
         "m18": 57.2
       },
-      "proTournament": {
-        "picks": 7,
-        "bans": 4,
-        "winRate": 42.9,
-        "contestRate": 1.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 2,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.48
     },
     {
@@ -13455,32 +12597,29 @@
           "winRate": 48.04,
           "pickRate": 5.93,
           "banRate": 0.2,
-          "tier": "A",
-          "powerIndex": 55.5,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 43.4
         },
         "legend_mythic": {
           "winRate": 48.12,
           "pickRate": 5.99,
           "banRate": 0.21,
           "tier": "B",
-          "powerIndex": 53.9,
-          "metaSignal": "pro_staple"
+          "powerIndex": 45.4
         },
         "pro_meta": {
-          "winRate": 48.19,
-          "pickRate": 17.4,
-          "banRate": 9.2,
-          "tier": "S",
-          "powerIndex": 74.4,
-          "metaSignal": "meta_titan"
+          "winRate": 46.54,
+          "pickRate": 0.83,
+          "banRate": 0.04,
+          "tier": "B",
+          "powerIndex": 37
         },
         "mythic_below": {
           "winRate": 48.42,
           "pickRate": 5.99,
           "banRate": 0.2,
-          "tier": "A",
-          "powerIndex": 54.9,
+          "tier": "B",
+          "powerIndex": 46.4,
           "metaSignal": "balanced_pick"
         }
       },
@@ -13597,23 +12736,6 @@
         "m14": 49.8,
         "m18": 51.9
       },
-      "proTournament": {
-        "picks": 139,
-        "bans": 78,
-        "winRate": 48.2,
-        "contestRate": 31.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 84,
-            "winRate": 53.5
-          },
-          "Gold": {
-            "picks": 12,
-            "winRate": 62.4
-          }
-        }
-      },
       "trend1dDelta": -0.22
     },
     {
@@ -13635,7 +12757,7 @@
           "pickRate": 7.59,
           "banRate": 1.22,
           "tier": "Trap",
-          "powerIndex": 26.3,
+          "powerIndex": 25.3,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -13643,15 +12765,15 @@
           "pickRate": 7.49,
           "banRate": 1.27,
           "tier": "Trap",
-          "powerIndex": 26.9,
+          "powerIndex": 26.4,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 44.95,
-          "pickRate": 1.6,
+          "winRate": 44.5,
+          "pickRate": 1.06,
           "banRate": 0.22,
           "tier": "Trap",
-          "powerIndex": 39,
+          "powerIndex": 36.2,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -13783,19 +12905,6 @@
         "m14": 52.1,
         "m18": 54.1
       },
-      "proTournament": {
-        "picks": 2,
-        "bans": 0,
-        "winRate": 50,
-        "contestRate": 0.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "patchStatus": "buffed",
       "patchNote": "Season 43 Buff: Favorable adjustment + thrives with 5m Jungle Shield & Stacking Adaptive ATK.",
       "trend1dDelta": -0.28
@@ -13819,29 +12928,29 @@
           "pickRate": 8.05,
           "banRate": 0.18,
           "tier": "B",
-          "powerIndex": 45.9
+          "powerIndex": 42.2
         },
         "legend_mythic": {
           "winRate": 46.7,
           "pickRate": 8.08,
           "banRate": 0.19,
           "tier": "B",
-          "powerIndex": 43.2
+          "powerIndex": 41
         },
         "pro_meta": {
-          "winRate": 52.61,
-          "pickRate": 2.39,
+          "winRate": 45.46,
+          "pickRate": 1.13,
           "banRate": 0.03,
-          "tier": "B",
-          "powerIndex": 54.2,
-          "metaSignal": "sleeper_counter"
+          "tier": "Trap",
+          "powerIndex": 36.3,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 47,
           "pickRate": 8.08,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 44.2,
+          "powerIndex": 42,
           "metaSignal": "balanced_pick"
         }
       },
@@ -13964,19 +13073,6 @@
         "m10": 63.4,
         "m14": 54.6,
         "m18": 50.8
-      },
-      "proTournament": {
-        "picks": 8,
-        "bans": 0,
-        "winRate": 62.5,
-        "contestRate": 1.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 2,
-            "winRate": 75
-          }
-        }
       },
       "trend1dDelta": 0.74
     },
@@ -14177,29 +13273,28 @@
           "pickRate": 3.31,
           "banRate": 0.08,
           "tier": "B",
-          "powerIndex": 51.5
+          "powerIndex": 43
         },
         "legend_mythic": {
           "winRate": 47.98,
           "pickRate": 3.3,
           "banRate": 0.08,
           "tier": "B",
-          "powerIndex": 50.1
+          "powerIndex": 44.9
         },
         "pro_meta": {
-          "winRate": 60.36,
-          "pickRate": 2.59,
-          "banRate": 0.95,
-          "tier": "S",
-          "powerIndex": 76.1,
-          "metaSignal": "sleeper_counter"
+          "winRate": 46.43,
+          "pickRate": 0.46,
+          "banRate": 0.01,
+          "tier": "B",
+          "powerIndex": 37.1
         },
         "mythic_below": {
           "winRate": 48.28,
           "pickRate": 3.3,
           "banRate": 0.2,
-          "tier": "A",
-          "powerIndex": 51.1,
+          "tier": "B",
+          "powerIndex": 45.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -14322,19 +13417,6 @@
         "m10": 58.6,
         "m14": 57.1,
         "m18": 48.3
-      },
-      "proTournament": {
-        "picks": 17,
-        "bans": 8,
-        "winRate": 70.6,
-        "contestRate": 3.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 6,
-            "winRate": 75
-          }
-        }
       }
     },
     {
@@ -14357,28 +13439,28 @@
           "pickRate": 14.23,
           "banRate": 4.56,
           "tier": "B",
-          "powerIndex": 52.1
+          "powerIndex": 50
         },
         "legend_mythic": {
           "winRate": 48,
           "pickRate": 13.74,
           "banRate": 4.42,
           "tier": "B",
-          "powerIndex": 52.8
+          "powerIndex": 51.6
         },
         "pro_meta": {
-          "winRate": 45.85,
-          "pickRate": 3.15,
-          "banRate": 1.64,
+          "winRate": 46.44,
+          "pickRate": 1.99,
+          "banRate": 0.82,
           "tier": "B",
-          "powerIndex": 43.4
+          "powerIndex": 37.9
         },
         "mythic_below": {
           "winRate": 51,
           "pickRate": 18.55,
           "banRate": 5.08,
           "tier": "S",
-          "powerIndex": 68.8,
+          "powerIndex": 67.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -14489,19 +13571,6 @@
         "m14": 52.1,
         "m18": 56.6
       },
-      "proTournament": {
-        "picks": 5,
-        "bans": 7,
-        "winRate": 40,
-        "contestRate": 1.7,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 4,
-            "winRate": 62.5
-          }
-        }
-      },
       "trend1dDelta": -0.17
     },
     {
@@ -14522,29 +13591,29 @@
           "winRate": 49.84,
           "pickRate": 10.29,
           "banRate": 0.8,
-          "tier": "A",
-          "powerIndex": 56.2
+          "tier": "B",
+          "powerIndex": 53.4
         },
         "legend_mythic": {
           "winRate": 49.77,
           "pickRate": 10.07,
           "banRate": 0.77,
-          "tier": "A",
-          "powerIndex": 57.2
+          "tier": "B",
+          "powerIndex": 55.5
         },
         "pro_meta": {
-          "winRate": 49.89,
-          "pickRate": 2.56,
-          "banRate": 0.73,
+          "winRate": 48.34,
+          "pickRate": 1.44,
+          "banRate": 0.14,
           "tier": "B",
-          "powerIndex": 50.7
+          "powerIndex": 38.7
         },
         "mythic_below": {
           "winRate": 46.97,
           "pickRate": 6.55,
           "banRate": 0.46,
           "tier": "B",
-          "powerIndex": 45.2,
+          "powerIndex": 43.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -14668,19 +13737,6 @@
         "m14": 57.7,
         "m18": 60.3
       },
-      "proTournament": {
-        "picks": 6,
-        "bans": 5,
-        "winRate": 50,
-        "contestRate": 1.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.2
     },
     {
@@ -14703,7 +13759,7 @@
           "pickRate": 0.92,
           "banRate": 0.25,
           "tier": "B",
-          "powerIndex": 48.9,
+          "powerIndex": 49.4,
           "metaSignal": "sleeper_counter"
         },
         "legend_mythic": {
@@ -14711,22 +13767,23 @@
           "pickRate": 0.92,
           "banRate": 0.26,
           "tier": "B",
-          "powerIndex": 52.6,
+          "powerIndex": 52.9,
           "metaSignal": "sleeper_counter"
         },
         "pro_meta": {
-          "winRate": 49.65,
-          "pickRate": 0.28,
+          "winRate": 51.7,
+          "pickRate": 0.13,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 36.8
+          "powerIndex": 39,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 53.85,
           "pickRate": 0.92,
           "banRate": 0.23,
           "tier": "A",
-          "powerIndex": 53.6,
+          "powerIndex": 53.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -14882,13 +13939,6 @@
         "m14": 69,
         "m18": 57.6
       },
-      "proTournament": {
-        "picks": 1,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.1,
-        "totalGames": 698
-      },
       "trend1dDelta": -1.01
     },
     {
@@ -14911,7 +13961,7 @@
           "pickRate": 13.6,
           "banRate": 25.01,
           "tier": "S",
-          "powerIndex": 76,
+          "powerIndex": 67.9,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -14919,22 +13969,22 @@
           "pickRate": 13.82,
           "banRate": 25.02,
           "tier": "S",
-          "powerIndex": 75.6,
+          "powerIndex": 70.8,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 51.27,
-          "pickRate": 7.73,
-          "banRate": 10.85,
-          "tier": "S",
-          "powerIndex": 74.8
+          "winRate": 50.3,
+          "pickRate": 1.9,
+          "banRate": 4.5,
+          "tier": "B",
+          "powerIndex": 44.3
         },
         "mythic_below": {
           "winRate": 51.99,
           "pickRate": 13.82,
           "banRate": 22.52,
           "tier": "S",
-          "powerIndex": 76.6,
+          "powerIndex": 71.8,
           "metaSignal": "balanced_pick"
         }
       },
@@ -15047,27 +14097,6 @@
         "m14": 58.3,
         "m18": 58.8
       },
-      "proTournament": {
-        "picks": 45,
-        "bans": 54,
-        "winRate": 51.1,
-        "contestRate": 14.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 25,
-            "winRate": 58
-          },
-          "Gold": {
-            "picks": 2,
-            "winRate": 50
-          },
-          "Jungle": {
-            "picks": 4,
-            "winRate": 87.5
-          }
-        }
-      },
       "patchStatus": "adjusted",
       "patchNote": "Patch 2.2.23 Adjust: Rebalanced bruiser skirmish power.",
       "trend1dDelta": 0.31
@@ -15092,29 +14121,29 @@
           "winRate": 52.16,
           "pickRate": 16.24,
           "banRate": 3.42,
-          "tier": "S",
-          "powerIndex": 67
+          "tier": "A",
+          "powerIndex": 64.7
         },
         "legend_mythic": {
           "winRate": 52.24,
           "pickRate": 16.39,
           "banRate": 3.41,
           "tier": "S",
-          "powerIndex": 69.7
+          "powerIndex": 68.3
         },
         "pro_meta": {
-          "winRate": 49.14,
-          "pickRate": 3.98,
-          "banRate": 1.2,
+          "winRate": 50.66,
+          "pickRate": 2.27,
+          "banRate": 0.62,
           "tier": "B",
-          "powerIndex": 48.6
+          "powerIndex": 42.3
         },
         "mythic_below": {
           "winRate": 52.54,
           "pickRate": 16.39,
           "banRate": 3.07,
           "tier": "S",
-          "powerIndex": 70.7,
+          "powerIndex": 69.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -15229,19 +14258,6 @@
         "m14": 56.1,
         "m18": 54.2
       },
-      "proTournament": {
-        "picks": 9,
-        "bans": 5,
-        "winRate": 44.4,
-        "contestRate": 2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 8,
-            "winRate": 43.8
-          }
-        }
-      },
       "patchStatus": "buffed",
       "patchNote": "Patch 2.2.23 Buff: Strengthened anti-tank Gold/Mid scaling.",
       "trend1dDelta": -0.24
@@ -15265,21 +14281,21 @@
           "pickRate": 0.86,
           "banRate": 0.01,
           "tier": "B",
-          "powerIndex": 39.4
+          "powerIndex": 38.3
         },
         "legend_mythic": {
           "winRate": 46.08,
           "pickRate": 0.84,
           "banRate": 0.01,
           "tier": "B",
-          "powerIndex": 40.8
+          "powerIndex": 40.1
         },
         "pro_meta": {
-          "winRate": 44.36,
-          "pickRate": 0.74,
-          "banRate": 0.24,
+          "winRate": 44.5,
+          "pickRate": 0.12,
+          "banRate": 0,
           "tier": "Trap",
-          "powerIndex": 39.2,
+          "powerIndex": 36,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -15287,7 +14303,7 @@
           "pickRate": 0.84,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 41.8,
+          "powerIndex": 41.1,
           "metaSignal": "balanced_pick"
         }
       },
@@ -15420,19 +14436,6 @@
         "m14": 71.1,
         "m18": 65
       },
-      "proTournament": {
-        "picks": 5,
-        "bans": 2,
-        "winRate": 40,
-        "contestRate": 1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": -0.45
     },
     {
@@ -15453,33 +14456,33 @@
           "winRate": 44.99,
           "pickRate": 4.26,
           "banRate": 0.07,
-          "tier": "A",
-          "powerIndex": 47.7,
-          "metaSignal": "pro_staple"
+          "tier": "Trap",
+          "powerIndex": 27.9,
+          "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
           "winRate": 45.3,
           "pickRate": 4.23,
           "banRate": 0.07,
-          "tier": "B",
-          "powerIndex": 46.1,
-          "metaSignal": "pro_staple"
+          "tier": "Trap",
+          "powerIndex": 30.2,
+          "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 44.62,
-          "pickRate": 11.57,
-          "banRate": 13.99,
-          "tier": "A",
-          "powerIndex": 66.9,
-          "metaSignal": "pro_staple"
+          "winRate": 44.5,
+          "pickRate": 0.6,
+          "banRate": 0.01,
+          "tier": "Trap",
+          "powerIndex": 35.3,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 45.6,
           "pickRate": 4.23,
           "banRate": 0.2,
-          "tier": "B",
-          "powerIndex": 47.1,
-          "metaSignal": "balanced_pick"
+          "tier": "Trap",
+          "powerIndex": 31.2,
+          "metaSignal": "overpicked_trap"
         }
       },
       "attributes": {
@@ -15604,23 +14607,6 @@
         "m14": 49.2,
         "m18": 47.6
       },
-      "proTournament": {
-        "picks": 92,
-        "bans": 119,
-        "winRate": 44.6,
-        "contestRate": 30.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 50,
-            "winRate": 57.8
-          },
-          "Roam": {
-            "picks": 2,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": -0.89
     },
     {
@@ -15643,7 +14629,7 @@
           "pickRate": 3.78,
           "banRate": 83.89,
           "tier": "SS",
-          "powerIndex": 77.1,
+          "powerIndex": 63.9,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -15651,23 +14637,22 @@
           "pickRate": 3.86,
           "banRate": 83.7,
           "tier": "SS",
-          "powerIndex": 73.7,
+          "powerIndex": 65.8,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 53.73,
-          "pickRate": 19.59,
-          "banRate": 55.4,
-          "tier": "SS",
-          "powerIndex": 95.4,
-          "metaSignal": "meta_titan"
+          "winRate": 48.66,
+          "pickRate": 0.53,
+          "banRate": 15.1,
+          "tier": "B",
+          "powerIndex": 44.4
         },
         "mythic_below": {
           "winRate": 50.27,
           "pickRate": 3.86,
           "banRate": 75.33,
           "tier": "S",
-          "powerIndex": 74.7,
+          "powerIndex": 66.8,
           "metaSignal": "balanced_pick"
         }
       },
@@ -15794,19 +14779,6 @@
         "m10": 59,
         "m14": 56.6,
         "m18": 57.2
-      },
-      "proTournament": {
-        "picks": 161,
-        "bans": 343,
-        "winRate": 54,
-        "contestRate": 72.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 77,
-            "winRate": 63.1
-          }
-        }
       },
       "patchStatus": "new",
       "patchNote": "Season 41/42 Top Contested Control Roam (69%+ MG Ban Rate).",
@@ -16001,32 +14973,29 @@
           "winRate": 50.48,
           "pickRate": 3.8,
           "banRate": 8.82,
-          "tier": "S",
-          "powerIndex": 73,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 59.8
         },
         "legend_mythic": {
           "winRate": 50.13,
           "pickRate": 3.89,
           "banRate": 9.2,
-          "tier": "S",
-          "powerIndex": 69.7,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 61.8
         },
         "pro_meta": {
-          "winRate": 60.08,
-          "pickRate": 9.02,
-          "banRate": 39.06,
-          "tier": "SS",
-          "powerIndex": 98.7,
-          "metaSignal": "meta_titan"
+          "winRate": 48.98,
+          "pickRate": 0.53,
+          "banRate": 1.59,
+          "tier": "B",
+          "powerIndex": 40.6
         },
         "mythic_below": {
           "winRate": 50.43,
           "pickRate": 3.89,
           "banRate": 8.28,
-          "tier": "S",
-          "powerIndex": 70.7,
+          "tier": "A",
+          "powerIndex": 62.8,
           "metaSignal": "balanced_pick"
         }
       },
@@ -16157,27 +15126,6 @@
         "m14": 57.6,
         "m18": 54.1
       },
-      "proTournament": {
-        "picks": 71,
-        "bans": 319,
-        "winRate": 62,
-        "contestRate": 55.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 32,
-            "winRate": 70.3
-          },
-          "Gold": {
-            "picks": 4,
-            "winRate": 25
-          },
-          "EXP": {
-            "picks": 8,
-            "winRate": 81.4
-          }
-        }
-      },
       "patchStatus": "nerfed",
       "patchNote": "Season 43 Nerf: Mobility & stat reductions drop Roam viability; shifts to EXP/Jungle.",
       "trend1dDelta": 0.99
@@ -16201,32 +15149,31 @@
           "winRate": 47.96,
           "pickRate": 5.04,
           "banRate": 2.19,
-          "tier": "A",
-          "powerIndex": 62.3,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 48.6,
+          "metaSignal": "high_skill"
         },
         "legend_mythic": {
           "winRate": 47.94,
           "pickRate": 5.15,
           "banRate": 2.21,
-          "tier": "A",
-          "powerIndex": 59.7,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 50.3,
+          "metaSignal": "high_skill"
         },
         "pro_meta": {
-          "winRate": 52.14,
-          "pickRate": 8.66,
-          "banRate": 15.78,
-          "tier": "SS",
-          "powerIndex": 85.8,
-          "metaSignal": "meta_titan"
+          "winRate": 46.46,
+          "pickRate": 0.71,
+          "banRate": 0.39,
+          "tier": "B",
+          "powerIndex": 38.3
         },
         "mythic_below": {
           "winRate": 45.14,
           "pickRate": 3.35,
           "banRate": 1.33,
           "tier": "B",
-          "powerIndex": 47.7,
+          "powerIndex": 38.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -16352,23 +15299,6 @@
         "m14": 52.2,
         "m18": 58.9
       },
-      "proTournament": {
-        "picks": 66,
-        "bans": 131,
-        "winRate": 53,
-        "contestRate": 28.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 23,
-            "winRate": 56.6
-          },
-          "Mid": {
-            "picks": 3,
-            "winRate": 66.7
-          }
-        }
-      },
       "patchStatus": "buffed",
       "patchNote": "Season 43 Buff: S1 base damage 275-500 -> 365-665 & decay 40%->30%."
     },
@@ -16390,32 +15320,30 @@
           "winRate": 56.28,
           "pickRate": 6.16,
           "banRate": 0.5,
-          "tier": "S",
-          "powerIndex": 75.5,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 64
         },
         "legend_mythic": {
           "winRate": 56.34,
           "pickRate": 6.37,
           "banRate": 0.53,
           "tier": "S",
-          "powerIndex": 75.8,
-          "metaSignal": "meta_titan"
+          "powerIndex": 68.9
         },
         "pro_meta": {
-          "winRate": 53.22,
-          "pickRate": 11.8,
-          "banRate": 19,
-          "tier": "SS",
-          "powerIndex": 89,
-          "metaSignal": "meta_titan"
+          "winRate": 54.78,
+          "pickRate": 0.86,
+          "banRate": 0.09,
+          "tier": "B",
+          "powerIndex": 42.5,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 56.64,
           "pickRate": 6.37,
           "banRate": 0.48,
           "tier": "S",
-          "powerIndex": 76.8,
+          "powerIndex": 69.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -16545,19 +15473,6 @@
         "m14": 62.5,
         "m18": 59.6
       },
-      "proTournament": {
-        "picks": 91,
-        "bans": 161,
-        "winRate": 52.7,
-        "contestRate": 36.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 37,
-            "winRate": 58.2
-          }
-        }
-      },
       "patchStatus": "buffed",
       "patchNote": "Patch 2.2.23 Buff: Sharper Gold Lane pressure & anti-dive protection.",
       "trend1dDelta": -0.17
@@ -16581,8 +15496,8 @@
           "winRate": 54.9,
           "pickRate": 15.77,
           "banRate": 24.18,
-          "tier": "SS",
-          "powerIndex": 84.6,
+          "tier": "S",
+          "powerIndex": 76.1,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -16590,23 +15505,23 @@
           "pickRate": 15.91,
           "banRate": 24.49,
           "tier": "SS",
-          "powerIndex": 85.3,
+          "powerIndex": 80.2,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 46.19,
-          "pickRate": 23.75,
-          "banRate": 15.63,
-          "tier": "S",
-          "powerIndex": 70.9,
-          "metaSignal": "meta_titan"
+          "winRate": 53.4,
+          "pickRate": 2.21,
+          "banRate": 4.35,
+          "tier": "B",
+          "powerIndex": 46.8,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 55.04,
           "pickRate": 15.91,
           "banRate": 22.04,
           "tier": "SS",
-          "powerIndex": 86.3,
+          "powerIndex": 81.2,
           "metaSignal": "meta_titan"
         }
       },
@@ -16722,27 +15637,6 @@
         "m14": 56.1,
         "m18": 49.2
       },
-      "proTournament": {
-        "picks": 178,
-        "bans": 96,
-        "winRate": 45.5,
-        "contestRate": 39.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 69,
-            "winRate": 53.7
-          },
-          "EXP": {
-            "picks": 16,
-            "winRate": 71.7
-          },
-          "Gold": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.45
     },
     {
@@ -16766,28 +15660,28 @@
           "pickRate": 5.84,
           "banRate": 2.05,
           "tier": "B",
-          "powerIndex": 54.4
+          "powerIndex": 54.9
         },
         "legend_mythic": {
           "winRate": 49.42,
           "pickRate": 5.68,
           "banRate": 1.96,
           "tier": "B",
-          "powerIndex": 52.9
+          "powerIndex": 53.2
         },
         "pro_meta": {
-          "winRate": 46.43,
-          "pickRate": 1.17,
+          "winRate": 48.25,
+          "pickRate": 0.82,
           "banRate": 0.37,
           "tier": "B",
-          "powerIndex": 36.6
+          "powerIndex": 39.4
         },
         "mythic_below": {
           "winRate": 49.72,
           "pickRate": 5.68,
           "banRate": 1.76,
           "tier": "A",
-          "powerIndex": 53.9,
+          "powerIndex": 54.2,
           "metaSignal": "balanced_pick"
         }
       },
@@ -16921,19 +15815,6 @@
         "m14": 53.2,
         "m18": 55.3
       },
-      "proTournament": {
-        "picks": 1,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.94
     },
     {
@@ -16955,30 +15836,28 @@
           "pickRate": 5.68,
           "banRate": 0.26,
           "tier": "B",
-          "powerIndex": 55.5,
-          "metaSignal": "pro_staple"
+          "powerIndex": 43.1
         },
         "legend_mythic": {
           "winRate": 47.49,
           "pickRate": 5.52,
           "banRate": 0.25,
           "tier": "B",
-          "powerIndex": 53.2,
-          "metaSignal": "pro_staple"
+          "powerIndex": 44.6
         },
         "pro_meta": {
-          "winRate": 52.32,
-          "pickRate": 10.3,
-          "banRate": 5.45,
-          "tier": "S",
-          "powerIndex": 78.4
+          "winRate": 46.05,
+          "pickRate": 0.8,
+          "banRate": 0.05,
+          "tier": "B",
+          "powerIndex": 36.5
         },
         "mythic_below": {
           "winRate": 50.49,
           "pickRate": 7.45,
           "banRate": 0.29,
-          "tier": "S",
-          "powerIndex": 69.2,
+          "tier": "A",
+          "powerIndex": 60.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -17101,19 +15980,6 @@
         "m14": 53,
         "m18": 55
       },
-      "proTournament": {
-        "picks": 79,
-        "bans": 46,
-        "winRate": 53.2,
-        "contestRate": 17.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 35,
-            "winRate": 74.2
-          }
-        }
-      },
       "trend1dDelta": 0.18
     },
     {
@@ -17134,30 +16000,29 @@
           "winRate": 49.72,
           "pickRate": 10.57,
           "banRate": 0.12,
-          "tier": "A",
-          "powerIndex": 59.1
+          "tier": "B",
+          "powerIndex": 51.7
         },
         "legend_mythic": {
           "winRate": 49.46,
           "pickRate": 10.53,
           "banRate": 0.13,
-          "tier": "A",
-          "powerIndex": 57.8
+          "tier": "B",
+          "powerIndex": 49.4
         },
         "pro_meta": {
-          "winRate": 47.71,
-          "pickRate": 13.3,
-          "banRate": 5.19,
-          "tier": "S",
-          "powerIndex": 68.2,
-          "metaSignal": "pro_staple"
+          "winRate": 48.22,
+          "pickRate": 1.48,
+          "banRate": 0.02,
+          "tier": "B",
+          "powerIndex": 38.7
         },
         "mythic_below": {
           "winRate": 49.76,
           "pickRate": 10.53,
           "banRate": 0.2,
           "tier": "A",
-          "powerIndex": 58.8,
+          "powerIndex": 50.4,
           "metaSignal": "balanced_pick"
         }
       },
@@ -17274,19 +16139,6 @@
         "m10": 51,
         "m14": 57,
         "m18": 56.7
-      },
-      "proTournament": {
-        "picks": 97,
-        "bans": 44,
-        "winRate": 47.4,
-        "contestRate": 20.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 41,
-            "winRate": 53.6
-          }
-        }
       },
       "trend1dDelta": 0.75
     },
@@ -17844,32 +16696,32 @@
           "winRate": 46.58,
           "pickRate": 11.93,
           "banRate": 12.22,
-          "tier": "S",
-          "powerIndex": 71.3,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 58.1,
+          "metaSignal": "high_skill"
         },
         "legend_mythic": {
           "winRate": 46.71,
           "pickRate": 12.11,
           "banRate": 12.33,
           "tier": "A",
-          "powerIndex": 64.9,
-          "metaSignal": "pro_staple"
+          "powerIndex": 57,
+          "metaSignal": "high_skill"
         },
         "pro_meta": {
-          "winRate": 54.4,
-          "pickRate": 31.28,
-          "banRate": 22.99,
-          "tier": "SS",
-          "powerIndex": 95.6,
-          "metaSignal": "meta_titan"
+          "winRate": 45.08,
+          "pickRate": 1.67,
+          "banRate": 2.2,
+          "tier": "Trap",
+          "powerIndex": 37.1,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 47.01,
           "pickRate": 12.11,
           "banRate": 11.1,
-          "tier": "S",
-          "powerIndex": 65.9,
+          "tier": "A",
+          "powerIndex": 58,
           "metaSignal": "balanced_pick"
         }
       },
@@ -17987,19 +16839,6 @@
         "m14": 53.2,
         "m18": 50.7
       },
-      "proTournament": {
-        "picks": 248,
-        "bans": 177,
-        "winRate": 54.8,
-        "contestRate": 60.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 120,
-            "winRate": 57.6
-          }
-        }
-      },
       "trend1dDelta": -0.37
     },
     {
@@ -18021,31 +16860,29 @@
           "pickRate": 8.59,
           "banRate": 0.32,
           "tier": "B",
-          "powerIndex": 55,
-          "metaSignal": "pro_staple"
+          "powerIndex": 43.2
         },
         "legend_mythic": {
           "winRate": 47.55,
           "pickRate": 8.39,
           "banRate": 0.3,
           "tier": "B",
-          "powerIndex": 53.1,
-          "metaSignal": "pro_staple"
+          "powerIndex": 44.6
         },
         "pro_meta": {
-          "winRate": 48.94,
-          "pickRate": 9.18,
-          "banRate": 7.46,
-          "tier": "S",
-          "powerIndex": 71.7
+          "winRate": 46.09,
+          "pickRate": 1.2,
+          "banRate": 0.06,
+          "tier": "B",
+          "powerIndex": 36.2
         },
         "mythic_below": {
           "winRate": 44.75,
           "pickRate": 5.45,
           "banRate": 0.2,
-          "tier": "B",
-          "powerIndex": 41.1,
-          "metaSignal": "balanced_pick"
+          "tier": "Trap",
+          "powerIndex": 32.6,
+          "metaSignal": "overpicked_trap"
         }
       },
       "attributes": {
@@ -18161,19 +16998,6 @@
         "m10": 46.8,
         "m14": 48.2,
         "m18": 56.4
-      },
-      "proTournament": {
-        "picks": 65,
-        "bans": 63,
-        "winRate": 49.2,
-        "contestRate": 18.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 24,
-            "winRate": 62.6
-          }
-        }
       }
     },
     {
@@ -18194,32 +17018,30 @@
           "winRate": 43.74,
           "pickRate": 15.57,
           "banRate": 15.69,
-          "tier": "A",
-          "powerIndex": 58.6,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 48
         },
         "legend_mythic": {
           "winRate": 43.43,
           "pickRate": 15.33,
           "banRate": 15.18,
           "tier": "B",
-          "powerIndex": 53.1,
-          "metaSignal": "pro_staple"
+          "powerIndex": 46.8
         },
         "pro_meta": {
-          "winRate": 49.57,
-          "pickRate": 25.12,
-          "banRate": 16.33,
-          "tier": "SS",
-          "powerIndex": 82.1,
-          "metaSignal": "meta_titan"
+          "winRate": 44.5,
+          "pickRate": 2.18,
+          "banRate": 2.82,
+          "tier": "Trap",
+          "powerIndex": 37.5,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 44.5,
           "pickRate": 15.33,
           "banRate": 13.66,
-          "tier": "A",
-          "powerIndex": 54.1,
+          "tier": "B",
+          "powerIndex": 47.8,
           "metaSignal": "balanced_pick"
         }
       },
@@ -18331,19 +17153,6 @@
         "m14": 49.3,
         "m18": 53.4
       },
-      "proTournament": {
-        "picks": 190,
-        "bans": 115,
-        "winRate": 50,
-        "contestRate": 43.7,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 101,
-            "winRate": 58.1
-          }
-        }
-      },
       "patchStatus": "new",
       "patchNote": "Season 41/42 S-Tier Gold Carry (66%+ Ban Rate, 22%+ Pick Rate).",
       "trend1dDelta": 0.89
@@ -18366,29 +17175,30 @@
           "winRate": 54.05,
           "pickRate": 5.43,
           "banRate": 0.16,
-          "tier": "B",
-          "powerIndex": 55.2
+          "tier": "A",
+          "powerIndex": 56.5
         },
         "legend_mythic": {
           "winRate": 54.3,
           "pickRate": 5.52,
           "banRate": 0.19,
           "tier": "A",
-          "powerIndex": 60.1
+          "powerIndex": 60.9
         },
         "pro_meta": {
-          "winRate": 47.29,
-          "pickRate": 1.21,
+          "winRate": 52.55,
+          "pickRate": 0.76,
           "banRate": 0.03,
           "tier": "B",
-          "powerIndex": 33.3
+          "powerIndex": 40.3,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 57.3,
           "pickRate": 7.45,
           "banRate": 0.22,
           "tier": "S",
-          "powerIndex": 76.1,
+          "powerIndex": 76.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -18512,19 +17322,6 @@
         "m14": 52.6,
         "m18": 51.2
       },
-      "proTournament": {
-        "picks": 2,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 2,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": -0.71
     },
     {
@@ -18547,31 +17344,29 @@
           "winRate": 49.46,
           "pickRate": 13.11,
           "banRate": 2.46,
-          "tier": "S",
-          "powerIndex": 69,
-          "metaSignal": "meta_titan"
+          "tier": "B",
+          "powerIndex": 51.8
         },
         "legend_mythic": {
           "winRate": 49.41,
           "pickRate": 13.07,
           "banRate": 2.39,
-          "tier": "A",
-          "powerIndex": 65.7
+          "tier": "B",
+          "powerIndex": 53.7
         },
         "pro_meta": {
-          "winRate": 50.74,
-          "pickRate": 39.13,
-          "banRate": 32.16,
-          "tier": "SS",
-          "powerIndex": 90.5,
-          "metaSignal": "meta_titan"
+          "winRate": 47.96,
+          "pickRate": 1.84,
+          "banRate": 0.44,
+          "tier": "B",
+          "powerIndex": 39
         },
         "mythic_below": {
           "winRate": 49.71,
           "pickRate": 13.07,
           "banRate": 2.15,
-          "tier": "S",
-          "powerIndex": 66.7,
+          "tier": "A",
+          "powerIndex": 54.7,
           "metaSignal": "balanced_pick"
         }
       },
@@ -18685,27 +17480,6 @@
         "m14": 53,
         "m18": 51.6
       },
-      "proTournament": {
-        "picks": 313,
-        "bans": 270,
-        "winRate": 50.8,
-        "contestRate": 83.5,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 56,
-            "winRate": 49.1
-          },
-          "Jungle": {
-            "picks": 103,
-            "winRate": 58.8
-          },
-          "EXP": {
-            "picks": 6,
-            "winRate": 66.7
-          }
-        }
-      },
       "trend1dDelta": 0.15
     },
     {
@@ -18727,29 +17501,28 @@
           "pickRate": 2.08,
           "banRate": 0.02,
           "tier": "B",
-          "powerIndex": 48.8
+          "powerIndex": 42.6
         },
         "legend_mythic": {
           "winRate": 49.27,
           "pickRate": 2.06,
           "banRate": 0.02,
           "tier": "B",
-          "powerIndex": 49.2
+          "powerIndex": 45.4
         },
         "pro_meta": {
-          "winRate": 54.83,
-          "pickRate": 3.19,
-          "banRate": 0.47,
-          "tier": "A",
-          "powerIndex": 63.9,
-          "metaSignal": "sleeper_counter"
+          "winRate": 47.32,
+          "pickRate": 0.29,
+          "banRate": 0,
+          "tier": "B",
+          "powerIndex": 36.8
         },
         "mythic_below": {
           "winRate": 49.57,
           "pickRate": 2.06,
           "banRate": 0.2,
-          "tier": "A",
-          "powerIndex": 50.2,
+          "tier": "B",
+          "powerIndex": 46.4,
           "metaSignal": "balanced_pick"
         }
       },
@@ -18879,19 +17652,6 @@
         "m14": 55.4,
         "m18": 55
       },
-      "proTournament": {
-        "picks": 24,
-        "bans": 4,
-        "winRate": 58.3,
-        "contestRate": 4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 9,
-            "winRate": 61.1
-          }
-        }
-      },
       "trend1dDelta": -1.28
     },
     {
@@ -18912,29 +17672,29 @@
           "winRate": 49.44,
           "pickRate": 4.08,
           "banRate": 0.64,
-          "tier": "A",
-          "powerIndex": 57.8
+          "tier": "B",
+          "powerIndex": 47.1
         },
         "legend_mythic": {
           "winRate": 49.51,
           "pickRate": 4.15,
           "banRate": 0.69,
-          "tier": "A",
-          "powerIndex": 57.1
+          "tier": "B",
+          "powerIndex": 52.2
         },
         "pro_meta": {
-          "winRate": 49.89,
-          "pickRate": 7.31,
-          "banRate": 7.05,
-          "tier": "S",
-          "powerIndex": 72.2
+          "winRate": 47.94,
+          "pickRate": 0.57,
+          "banRate": 0.12,
+          "tier": "B",
+          "powerIndex": 38.1
         },
         "mythic_below": {
           "winRate": 49.81,
           "pickRate": 4.15,
           "banRate": 0.62,
           "tier": "A",
-          "powerIndex": 58.1,
+          "powerIndex": 53.2,
           "metaSignal": "balanced_pick"
         }
       },
@@ -19067,19 +17827,6 @@
         "m10": 55.5,
         "m14": 54.6,
         "m18": 51.1
-      },
-      "proTournament": {
-        "picks": 56,
-        "bans": 59,
-        "winRate": 50,
-        "contestRate": 16.5,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 38,
-            "winRate": 63.1
-          }
-        }
       },
       "trend1dDelta": -0.21
     },
@@ -19276,33 +18023,31 @@
           "winRate": 54.19,
           "pickRate": 13.11,
           "banRate": 8.69,
-          "tier": "SS",
-          "powerIndex": 84.7,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 71.5
         },
         "legend_mythic": {
           "winRate": 54.02,
           "pickRate": 13.44,
           "banRate": 8.77,
-          "tier": "SS",
-          "powerIndex": 83.3,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 75.3
         },
         "pro_meta": {
-          "winRate": 58.94,
-          "pickRate": 18.57,
-          "banRate": 18.83,
-          "tier": "SS",
-          "powerIndex": 98.4,
-          "metaSignal": "meta_titan"
+          "winRate": 52.69,
+          "pickRate": 1.84,
+          "banRate": 1.56,
+          "tier": "B",
+          "powerIndex": 43.8,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 54.32,
           "pickRate": 13.44,
           "banRate": 7.89,
-          "tier": "SS",
-          "powerIndex": 84.3,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 76.3,
+          "metaSignal": "balanced_pick"
         }
       },
       "attributes": {
@@ -19420,23 +18165,6 @@
         "m10": 61,
         "m14": 57.8,
         "m18": 58.1
-      },
-      "proTournament": {
-        "picks": 138,
-        "bans": 147,
-        "winRate": 59.4,
-        "contestRate": 40.8,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 34,
-            "winRate": 69.2
-          },
-          "Roam": {
-            "picks": 25,
-            "winRate": 56.1
-          }
-        }
       },
       "patchStatus": "nerfed",
       "patchNote": "Patch 2.2.16a Nerf: Longer late-game S1/S2 utility cooldowns.",
@@ -19653,30 +18381,29 @@
           "winRate": 50.31,
           "pickRate": 6.07,
           "banRate": 0.15,
-          "tier": "A",
-          "powerIndex": 62.3
+          "tier": "B",
+          "powerIndex": 52.8
         },
         "legend_mythic": {
           "winRate": 49.95,
           "pickRate": 6.13,
           "banRate": 0.16,
-          "tier": "A",
-          "powerIndex": 60.3
+          "tier": "B",
+          "powerIndex": 54.6
         },
         "pro_meta": {
-          "winRate": 56.01,
-          "pickRate": 6.38,
-          "banRate": 3.9,
-          "tier": "SS",
-          "powerIndex": 81.8,
-          "metaSignal": "meta_titan"
+          "winRate": 48.81,
+          "pickRate": 0.85,
+          "banRate": 0.03,
+          "tier": "B",
+          "powerIndex": 39.7
         },
         "mythic_below": {
           "winRate": 52.95,
           "pickRate": 8.28,
           "banRate": 0.2,
           "tier": "S",
-          "powerIndex": 76.3,
+          "powerIndex": 70.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -19801,27 +18528,6 @@
         "m14": 54.6,
         "m18": 51.5
       },
-      "proTournament": {
-        "picks": 45,
-        "bans": 33,
-        "winRate": 57.8,
-        "contestRate": 11.2,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 2,
-            "winRate": 75
-          },
-          "EXP": {
-            "picks": 11,
-            "winRate": 68.2
-          },
-          "Roam": {
-            "picks": 4,
-            "winRate": 49.8
-          }
-        }
-      },
       "patchStatus": "buffed",
       "patchNote": "Season 43 Buff: Teamfight fluidity buff + major EXP Lane yield & skill-scaling beneficiary.",
       "trend1dDelta": 1.03
@@ -19846,7 +18552,7 @@
           "pickRate": 10.06,
           "banRate": 19.13,
           "tier": "SS",
-          "powerIndex": 83.8,
+          "powerIndex": 80.3,
           "metaSignal": "meta_titan"
         },
         "legend_mythic": {
@@ -19854,15 +18560,15 @@
           "pickRate": 10.11,
           "banRate": 18.55,
           "tier": "SS",
-          "powerIndex": 87.8,
+          "powerIndex": 85.6,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 54.25,
-          "pickRate": 2.99,
-          "banRate": 4.27,
-          "tier": "A",
-          "powerIndex": 59.1,
+          "winRate": 55.79,
+          "pickRate": 1.41,
+          "banRate": 3.44,
+          "tier": "B",
+          "powerIndex": 47.3,
           "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
@@ -20012,19 +18718,6 @@
         "m14": 55.3,
         "m18": 51.2
       },
-      "proTournament": {
-        "picks": 10,
-        "bans": 7,
-        "winRate": 50,
-        "contestRate": 2.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 7,
-            "winRate": 71.4
-          }
-        }
-      },
       "trend1dDelta": 0.34
     },
     {
@@ -20047,32 +18740,29 @@
           "winRate": 51.72,
           "pickRate": 13.79,
           "banRate": 1.82,
-          "tier": "S",
-          "powerIndex": 69.6,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 59.6
         },
         "legend_mythic": {
           "winRate": 51.96,
           "pickRate": 13.88,
           "banRate": 1.93,
-          "tier": "S",
-          "powerIndex": 69.6,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 63.6
         },
         "pro_meta": {
-          "winRate": 47.17,
-          "pickRate": 20.57,
-          "banRate": 23,
-          "tier": "S",
-          "powerIndex": 76.3,
-          "metaSignal": "meta_titan"
+          "winRate": 50.22,
+          "pickRate": 1.93,
+          "banRate": 0.33,
+          "tier": "B",
+          "powerIndex": 40.5
         },
         "mythic_below": {
           "winRate": 49.16,
           "pickRate": 9.02,
           "banRate": 1.16,
           "tier": "A",
-          "powerIndex": 57.6,
+          "powerIndex": 51.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -20183,19 +18873,6 @@
         "m10": 59.4,
         "m14": 56.5,
         "m18": 52.5
-      },
-      "proTournament": {
-        "picks": 154,
-        "bans": 193,
-        "winRate": 46.8,
-        "contestRate": 49.7,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 77,
-            "winRate": 46.6
-          }
-        }
       },
       "trend1dDelta": -0.68
     },
@@ -20391,30 +19068,29 @@
           "winRate": 49.29,
           "pickRate": 12.68,
           "banRate": 2.19,
-          "tier": "A",
-          "powerIndex": 59.9
+          "tier": "B",
+          "powerIndex": 51.3
         },
         "legend_mythic": {
           "winRate": 49.14,
           "pickRate": 12.79,
           "banRate": 2.12,
-          "tier": "A",
-          "powerIndex": 59.8
+          "tier": "B",
+          "powerIndex": 52.9
         },
         "pro_meta": {
-          "winRate": 42.74,
-          "pickRate": 10.51,
-          "banRate": 3.92,
-          "tier": "A",
-          "powerIndex": 53,
-          "metaSignal": "pro_staple"
+          "winRate": 47.79,
+          "pickRate": 1.78,
+          "banRate": 0.39,
+          "tier": "B",
+          "powerIndex": 39
         },
         "mythic_below": {
           "winRate": 49.44,
           "pickRate": 12.79,
           "banRate": 1.91,
           "tier": "A",
-          "powerIndex": 60.8,
+          "powerIndex": 53.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -20542,23 +19218,6 @@
         "m10": 54.3,
         "m14": 51,
         "m18": 47
-      },
-      "proTournament": {
-        "picks": 70,
-        "bans": 30,
-        "winRate": 41.4,
-        "contestRate": 14.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 1,
-            "winRate": 50
-          },
-          "EXP": {
-            "picks": 51,
-            "winRate": 57.9
-          }
-        }
       },
       "patchStatus": "new",
       "patchNote": "Season 41/42 Stance-Shifting EXP/Jungle Flex.",
@@ -20759,28 +19418,28 @@
           "pickRate": 21.95,
           "banRate": 4.38,
           "tier": "A",
-          "powerIndex": 66.8
+          "powerIndex": 53.7
         },
         "legend_mythic": {
           "winRate": 49.62,
           "pickRate": 21.97,
           "banRate": 4.22,
           "tier": "A",
-          "powerIndex": 65.9
+          "powerIndex": 61
         },
         "pro_meta": {
-          "winRate": 50.61,
-          "pickRate": 20.16,
-          "banRate": 3.02,
-          "tier": "S",
-          "powerIndex": 73.1
+          "winRate": 47.99,
+          "pickRate": 3.07,
+          "banRate": 0.79,
+          "tier": "B",
+          "powerIndex": 39.2
         },
         "mythic_below": {
           "winRate": 49.92,
           "pickRate": 21.97,
           "banRate": 3.8,
-          "tier": "S",
-          "powerIndex": 66.9,
+          "tier": "A",
+          "powerIndex": 62,
           "metaSignal": "balanced_pick"
         }
       },
@@ -20889,19 +19548,6 @@
         "m14": 53.8,
         "m18": 51.2
       },
-      "proTournament": {
-        "picks": 138,
-        "bans": 19,
-        "winRate": 50.7,
-        "contestRate": 22.5,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 65,
-            "winRate": 56.2
-          }
-        }
-      },
       "trend1dDelta": -0.36
     },
     {
@@ -20924,21 +19570,21 @@
           "pickRate": 2.46,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 43.4
+          "powerIndex": 42.9
         },
         "legend_mythic": {
           "winRate": 46.4,
           "pickRate": 2.39,
           "banRate": 0.04,
           "tier": "B",
-          "powerIndex": 43
+          "powerIndex": 42.6
         },
         "pro_meta": {
-          "winRate": 42.29,
-          "pickRate": 1.74,
-          "banRate": 0.24,
+          "winRate": 45.44,
+          "pickRate": 0.34,
+          "banRate": 0.01,
           "tier": "Trap",
-          "powerIndex": 36.6,
+          "powerIndex": 37.4,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -20946,7 +19592,7 @@
           "pickRate": 2.39,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 44,
+          "powerIndex": 43.6,
           "metaSignal": "balanced_pick"
         }
       },
@@ -21067,19 +19713,6 @@
         "m14": 53.9,
         "m18": 47.7
       },
-      "proTournament": {
-        "picks": 11,
-        "bans": 2,
-        "winRate": 36.4,
-        "contestRate": 1.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 7,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 1.53
     },
     {
@@ -21102,21 +19735,21 @@
           "pickRate": 3.66,
           "banRate": 0.25,
           "tier": "B",
-          "powerIndex": 37.6
+          "powerIndex": 36.9
         },
         "legend_mythic": {
           "winRate": 46,
           "pickRate": 3.66,
           "banRate": 0.25,
           "tier": "B",
-          "powerIndex": 38.4
+          "powerIndex": 38
         },
         "pro_meta": {
-          "winRate": 43.86,
-          "pickRate": 1.01,
-          "banRate": 0.28,
+          "winRate": 44.61,
+          "pickRate": 0.51,
+          "banRate": 0.04,
           "tier": "Trap",
-          "powerIndex": 37.9,
+          "powerIndex": 36.2,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -21124,7 +19757,7 @@
           "pickRate": 3.66,
           "banRate": 0.23,
           "tier": "B",
-          "powerIndex": 39.4,
+          "powerIndex": 39,
           "metaSignal": "balanced_pick"
         }
       },
@@ -21253,13 +19886,6 @@
         "m14": 53.1,
         "m18": 50.1
       },
-      "proTournament": {
-        "picks": 3,
-        "bans": 2,
-        "winRate": 33.3,
-        "contestRate": 0.7,
-        "totalGames": 698
-      },
       "trend1dDelta": 0.3
     },
     {
@@ -21281,7 +19907,7 @@
           "pickRate": 6.94,
           "banRate": 1,
           "tier": "Trap",
-          "powerIndex": 19.6,
+          "powerIndex": 20.1,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -21289,15 +19915,15 @@
           "pickRate": 6.72,
           "banRate": 0.92,
           "tier": "Trap",
-          "powerIndex": 20.5,
+          "powerIndex": 20.8,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 40.35,
-          "pickRate": 1.37,
+          "winRate": 44.5,
+          "pickRate": 0.97,
           "banRate": 0.18,
           "tier": "Trap",
-          "powerIndex": 31.5,
+          "powerIndex": 35.6,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -21305,7 +19931,7 @@
           "pickRate": 9.07,
           "banRate": 1.06,
           "tier": "B",
-          "powerIndex": 36.5,
+          "powerIndex": 36.8,
           "metaSignal": "balanced_pick"
         }
       },
@@ -21435,19 +20061,6 @@
         "m14": 49.8,
         "m18": 43.7
       },
-      "proTournament": {
-        "picks": 1,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.1,
-        "totalGames": 698,
-        "mplLanes": {
-          "Roam": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": -0.31
     },
     {
@@ -21468,32 +20081,30 @@
           "winRate": 51.84,
           "pickRate": 5.76,
           "banRate": 0.6,
-          "tier": "S",
-          "powerIndex": 67.4,
-          "metaSignal": "meta_titan"
+          "tier": "B",
+          "powerIndex": 54.7
         },
         "legend_mythic": {
           "winRate": 51.94,
           "pickRate": 5.84,
           "banRate": 0.62,
           "tier": "A",
-          "powerIndex": 65.6
+          "powerIndex": 58
         },
         "pro_meta": {
-          "winRate": 52.05,
-          "pickRate": 23.83,
-          "banRate": 28.07,
-          "tier": "SS",
-          "powerIndex": 91.1,
-          "metaSignal": "meta_titan"
+          "winRate": 50.34,
+          "pickRate": 0.81,
+          "banRate": 0.11,
+          "tier": "B",
+          "powerIndex": 39.7
         },
         "mythic_below": {
           "winRate": 54.94,
           "pickRate": 7.88,
           "banRate": 0.71,
-          "tier": "SS",
-          "powerIndex": 81.6,
-          "metaSignal": "meta_titan"
+          "tier": "S",
+          "powerIndex": 74,
+          "metaSignal": "balanced_pick"
         }
       },
       "attributes": {
@@ -21619,19 +20230,6 @@
         "m10": 66.7,
         "m14": 56.2,
         "m18": 50.6
-      },
-      "proTournament": {
-        "picks": 194,
-        "bans": 238,
-        "winRate": 52.1,
-        "contestRate": 61.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 89,
-            "winRate": 57.9
-          }
-        }
       },
       "patchStatus": "adjusted",
       "patchNote": "Patch 2.2.23 QoL Adjust: Refined regen & lane sustain feel.",
@@ -21831,33 +20429,30 @@
           "winRate": 47.31,
           "pickRate": 4.23,
           "banRate": 0.21,
-          "tier": "A",
-          "powerIndex": 56.2,
-          "metaSignal": "pro_staple"
+          "tier": "B",
+          "powerIndex": 41.2
         },
         "legend_mythic": {
           "winRate": 47.73,
           "pickRate": 4.33,
           "banRate": 0.21,
           "tier": "B",
-          "powerIndex": 51.4,
-          "metaSignal": "pro_staple"
+          "powerIndex": 43.7
         },
         "pro_meta": {
-          "winRate": 45.24,
-          "pickRate": 19.79,
-          "banRate": 12.61,
-          "tier": "S",
-          "powerIndex": 68.6,
-          "metaSignal": "meta_titan"
+          "winRate": 45.81,
+          "pickRate": 0.59,
+          "banRate": 0.04,
+          "tier": "B",
+          "powerIndex": 35.7
         },
         "mythic_below": {
           "winRate": 44.93,
           "pickRate": 2.81,
           "banRate": 0.2,
-          "tier": "B",
-          "powerIndex": 39.4,
-          "metaSignal": "balanced_pick"
+          "tier": "Trap",
+          "powerIndex": 31.7,
+          "metaSignal": "overpicked_trap"
         }
       },
       "attributes": {
@@ -21992,27 +20587,6 @@
         "m14": 53.2,
         "m18": 43.1
       },
-      "proTournament": {
-        "picks": 162,
-        "bans": 107,
-        "winRate": 45.1,
-        "contestRate": 38.5,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 62,
-            "winRate": 51.5
-          },
-          "EXP": {
-            "picks": 4,
-            "winRate": 75
-          },
-          "Roam": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": -1.21
     },
     {
@@ -22034,29 +20608,29 @@
           "winRate": 50.63,
           "pickRate": 9.29,
           "banRate": 4.28,
-          "tier": "S",
-          "powerIndex": 68
+          "tier": "A",
+          "powerIndex": 59.8
         },
         "legend_mythic": {
           "winRate": 50.49,
           "pickRate": 9.19,
           "banRate": 4.33,
-          "tier": "S",
-          "powerIndex": 67.1
+          "tier": "A",
+          "powerIndex": 62.1
         },
         "pro_meta": {
-          "winRate": 55.75,
-          "pickRate": 5.31,
-          "banRate": 3.24,
-          "tier": "S",
-          "powerIndex": 75.8
+          "winRate": 49.13,
+          "pickRate": 1.3,
+          "banRate": 0.77,
+          "tier": "B",
+          "powerIndex": 40.2
         },
         "mythic_below": {
           "winRate": 50.79,
           "pickRate": 9.19,
           "banRate": 3.9,
-          "tier": "S",
-          "powerIndex": 68.1,
+          "tier": "A",
+          "powerIndex": 63.1,
           "metaSignal": "balanced_pick"
         }
       },
@@ -22175,19 +20749,6 @@
         "m14": 54.4,
         "m18": 52.1
       },
-      "proTournament": {
-        "picks": 31,
-        "bans": 21,
-        "winRate": 58.1,
-        "contestRate": 7.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 20,
-            "winRate": 57.6
-          }
-        }
-      },
       "trend1dDelta": 0.4
     },
     {
@@ -22209,7 +20770,7 @@
           "pickRate": 3.19,
           "banRate": 0.04,
           "tier": "Trap",
-          "powerIndex": 29.2,
+          "powerIndex": 24,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -22217,22 +20778,23 @@
           "pickRate": 3.03,
           "banRate": 0.04,
           "tier": "Trap",
-          "powerIndex": 25.3,
+          "powerIndex": 22.1,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 48.63,
-          "pickRate": 3.04,
-          "banRate": 1.18,
-          "tier": "A",
-          "powerIndex": 58.1
+          "winRate": 44.5,
+          "pickRate": 0.45,
+          "banRate": 0.01,
+          "tier": "Trap",
+          "powerIndex": 37,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 45.36,
           "pickRate": 4.09,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 41.3,
+          "powerIndex": 38.1,
           "metaSignal": "balanced_pick"
         }
       },
@@ -22358,19 +20920,6 @@
         "m14": 51.8,
         "m18": 55.1
       },
-      "proTournament": {
-        "picks": 21,
-        "bans": 10,
-        "winRate": 52.4,
-        "contestRate": 4.4,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 3,
-            "winRate": 66.7
-          }
-        }
-      },
       "trend1dDelta": 1.86
     },
     {
@@ -22392,21 +20941,21 @@
           "pickRate": 1.92,
           "banRate": 0.12,
           "tier": "B",
-          "powerIndex": 39.4
+          "powerIndex": 38.6
         },
         "legend_mythic": {
           "winRate": 44.82,
           "pickRate": 1.9,
           "banRate": 0.12,
           "tier": "B",
-          "powerIndex": 39.6
+          "powerIndex": 39
         },
         "pro_meta": {
-          "winRate": 43.98,
-          "pickRate": 0.93,
-          "banRate": 0.14,
+          "winRate": 44.5,
+          "pickRate": 0.27,
+          "banRate": 0.02,
           "tier": "Trap",
-          "powerIndex": 39.1,
+          "powerIndex": 37.1,
           "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
@@ -22414,7 +20963,7 @@
           "pickRate": 1.9,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 40.6,
+          "powerIndex": 40,
           "metaSignal": "balanced_pick"
         }
       },
@@ -22540,19 +21089,6 @@
         "m14": 56.5,
         "m18": 50.4
       },
-      "proTournament": {
-        "picks": 5,
-        "bans": 1,
-        "winRate": 40,
-        "contestRate": 0.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 3,
-            "winRate": 66.7
-          }
-        }
-      },
       "trend1dDelta": 1.65
     },
     {
@@ -22575,7 +21111,7 @@
           "pickRate": 2.61,
           "banRate": 0.16,
           "tier": "Trap",
-          "powerIndex": 32,
+          "powerIndex": 28.1,
           "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
@@ -22583,22 +21119,23 @@
           "pickRate": 2.54,
           "banRate": 0.15,
           "tier": "Trap",
-          "powerIndex": 30.9,
+          "powerIndex": 28.5,
           "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 50.92,
-          "pickRate": 0.94,
-          "banRate": 0.26,
-          "tier": "B",
-          "powerIndex": 53.3
+          "winRate": 44.5,
+          "pickRate": 0.37,
+          "banRate": 0.03,
+          "tier": "Trap",
+          "powerIndex": 36.3,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 44.5,
           "pickRate": 2.54,
           "banRate": 0.2,
           "tier": "Trap",
-          "powerIndex": 31.9,
+          "powerIndex": 29.5,
           "metaSignal": "overpicked_trap"
         }
       },
@@ -22737,19 +21274,6 @@
         "m14": 53,
         "m18": 64.4
       },
-      "proTournament": {
-        "picks": 4,
-        "bans": 2,
-        "winRate": 75,
-        "contestRate": 0.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "Gold": {
-            "picks": 1,
-            "winRate": 50
-          }
-        }
-      },
       "trend1dDelta": 0.44
     },
     {
@@ -22770,31 +21294,31 @@
           "winRate": 51.63,
           "pickRate": 37.32,
           "banRate": 9.74,
-          "tier": "A",
-          "powerIndex": 66.9
+          "tier": "S",
+          "powerIndex": 68.5,
+          "metaSignal": "meta_titan"
         },
         "legend_mythic": {
           "winRate": 51.56,
           "pickRate": 37.35,
           "banRate": 9.82,
           "tier": "S",
-          "powerIndex": 70.5,
+          "powerIndex": 71.5,
           "metaSignal": "meta_titan"
         },
         "pro_meta": {
-          "winRate": 40.16,
-          "pickRate": 7.19,
+          "winRate": 50.13,
+          "pickRate": 5.22,
           "banRate": 1.75,
-          "tier": "Trap",
-          "powerIndex": 26.5,
-          "metaSignal": "overpicked_trap"
+          "tier": "B",
+          "powerIndex": 44.3
         },
         "mythic_below": {
           "winRate": 51.86,
           "pickRate": 37.35,
           "banRate": 8.84,
           "tier": "S",
-          "powerIndex": 71.5,
+          "powerIndex": 72.5,
           "metaSignal": "balanced_pick"
         }
       },
@@ -22907,19 +21431,6 @@
         "m14": 53.6,
         "m18": 52.2
       },
-      "proTournament": {
-        "picks": 4,
-        "bans": 0,
-        "winRate": 0,
-        "contestRate": 0.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 3,
-            "winRate": 50
-          }
-        }
-      },
       "patchStatus": "buffed",
       "patchNote": "Patch 2.2.23 Buff: S2 Mystic Field damage shifted to cast for faster AoE combo burst.",
       "trend1dDelta": 0.2
@@ -22944,29 +21455,28 @@
           "pickRate": 16.78,
           "banRate": 1.92,
           "tier": "A",
-          "powerIndex": 59.5
+          "powerIndex": 58.4
         },
         "legend_mythic": {
           "winRate": 50.58,
           "pickRate": 16.82,
           "banRate": 2,
           "tier": "A",
-          "powerIndex": 61.8
+          "powerIndex": 61.2
         },
         "pro_meta": {
-          "winRate": 37.41,
-          "pickRate": 7.37,
-          "banRate": 3.05,
+          "winRate": 49.06,
+          "pickRate": 2.35,
+          "banRate": 0.35,
           "tier": "B",
-          "powerIndex": 36.8,
-          "metaSignal": "high_skill"
+          "powerIndex": 39.5
         },
         "mythic_below": {
           "winRate": 50.88,
           "pickRate": 16.82,
           "banRate": 1.8,
           "tier": "A",
-          "powerIndex": 62.8,
+          "powerIndex": 62.2,
           "metaSignal": "balanced_pick"
         }
       },
@@ -23083,19 +21593,6 @@
         "m10": 58.5,
         "m14": 50.2,
         "m18": 51.6
-      },
-      "proTournament": {
-        "picks": 37,
-        "bans": 23,
-        "winRate": 32.4,
-        "contestRate": 8.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "Jungle": {
-            "picks": 20,
-            "winRate": 57.5
-          }
-        }
       }
     },
     {
@@ -23272,28 +21769,28 @@
           "pickRate": 9.72,
           "banRate": 0.61,
           "tier": "B",
-          "powerIndex": 53.3
+          "powerIndex": 45.5
         },
         "legend_mythic": {
           "winRate": 48.66,
           "pickRate": 9.79,
           "banRate": 0.66,
           "tier": "B",
-          "powerIndex": 52.5
+          "powerIndex": 47.9
         },
         "pro_meta": {
-          "winRate": 53.89,
-          "pickRate": 5.51,
-          "banRate": 2.58,
-          "tier": "S",
-          "powerIndex": 71.9
+          "winRate": 47.01,
+          "pickRate": 1.36,
+          "banRate": 0.11,
+          "tier": "B",
+          "powerIndex": 37.6
         },
         "mythic_below": {
           "winRate": 48.96,
           "pickRate": 9.79,
           "banRate": 0.59,
           "tier": "A",
-          "powerIndex": 53.5,
+          "powerIndex": 48.9,
           "metaSignal": "balanced_pick"
         }
       },
@@ -23409,19 +21906,6 @@
         "m14": 54.3,
         "m18": 57.4
       },
-      "proTournament": {
-        "picks": 32,
-        "bans": 21,
-        "winRate": 56.3,
-        "contestRate": 7.6,
-        "totalGames": 698,
-        "mplLanes": {
-          "EXP": {
-            "picks": 26,
-            "winRate": 69.4
-          }
-        }
-      },
       "trend1dDelta": -0.43
     },
     {
@@ -23442,32 +21926,32 @@
           "winRate": 52.56,
           "pickRate": 1.61,
           "banRate": 0.02,
-          "tier": "A",
-          "powerIndex": 61.3,
+          "tier": "B",
+          "powerIndex": 50.1,
           "metaSignal": "sleeper_counter"
         },
         "legend_mythic": {
           "winRate": 52.51,
           "pickRate": 1.67,
           "banRate": 0.02,
-          "tier": "A",
-          "powerIndex": 59.8,
+          "tier": "B",
+          "powerIndex": 53.1,
           "metaSignal": "sleeper_counter"
         },
         "pro_meta": {
-          "winRate": 66,
-          "pickRate": 4.05,
-          "banRate": 1.06,
-          "tier": "SS",
-          "powerIndex": 86.7,
-          "metaSignal": "meta_titan"
+          "winRate": 51.06,
+          "pickRate": 0.23,
+          "banRate": 0,
+          "tier": "B",
+          "powerIndex": 39.4,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 49.71,
           "pickRate": 1.09,
           "banRate": 0.2,
           "tier": "B",
-          "powerIndex": 47.8,
+          "powerIndex": 41.1,
           "metaSignal": "balanced_pick"
         }
       },
@@ -23615,19 +22099,6 @@
         "m14": 65,
         "m18": 51.3
       },
-      "proTournament": {
-        "picks": 32,
-        "bans": 9,
-        "winRate": 71.9,
-        "contestRate": 5.9,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 17,
-            "winRate": 85.4
-          }
-        }
-      },
       "trend1dDelta": 0.15
     },
     {
@@ -23648,32 +22119,33 @@
           "winRate": 45.3,
           "pickRate": 11.61,
           "banRate": 0.45,
-          "tier": "B",
-          "powerIndex": 52.4,
-          "metaSignal": "pro_staple"
+          "tier": "Trap",
+          "powerIndex": 25.1,
+          "metaSignal": "overpicked_trap"
         },
         "legend_mythic": {
           "winRate": 45.06,
           "pickRate": 11.19,
           "banRate": 0.42,
-          "tier": "B",
-          "powerIndex": 48.7,
-          "metaSignal": "pro_staple"
+          "tier": "Trap",
+          "powerIndex": 24.7,
+          "metaSignal": "overpicked_trap"
         },
         "pro_meta": {
-          "winRate": 51.56,
-          "pickRate": 10.55,
-          "banRate": 5.84,
-          "tier": "S",
-          "powerIndex": 77.5
+          "winRate": 44.5,
+          "pickRate": 1.63,
+          "banRate": 0.08,
+          "tier": "Trap",
+          "powerIndex": 35.5,
+          "metaSignal": "overpicked_trap"
         },
         "mythic_below": {
           "winRate": 45.36,
           "pickRate": 11.19,
           "banRate": 0.38,
-          "tier": "A",
-          "powerIndex": 49.7,
-          "metaSignal": "balanced_pick"
+          "tier": "Trap",
+          "powerIndex": 26,
+          "metaSignal": "overpicked_trap"
         }
       },
       "attributes": {
@@ -23792,19 +22264,6 @@
         "m10": 45.5,
         "m14": 50.3,
         "m18": 45.9
-      },
-      "proTournament": {
-        "picks": 72,
-        "bans": 49,
-        "winRate": 52.8,
-        "contestRate": 17.3,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 39,
-            "winRate": 70.6
-          }
-        }
       },
       "patchStatus": "new",
       "patchNote": "Season 41/42 Global Phoenix Artillery Mid.",
@@ -23994,32 +22453,30 @@
           "winRate": 53.84,
           "pickRate": 6.52,
           "banRate": 1.02,
-          "tier": "S",
-          "powerIndex": 70.3,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 60.3
         },
         "legend_mythic": {
           "winRate": 53.81,
           "pickRate": 6.82,
           "banRate": 1.1,
-          "tier": "S",
-          "powerIndex": 70.3,
-          "metaSignal": "meta_titan"
+          "tier": "A",
+          "powerIndex": 64.3
         },
         "pro_meta": {
-          "winRate": 47.09,
-          "pickRate": 25.61,
-          "banRate": 20.04,
-          "tier": "S",
-          "powerIndex": 76.5,
-          "metaSignal": "meta_titan"
+          "winRate": 52.34,
+          "pickRate": 0.91,
+          "banRate": 0.18,
+          "tier": "B",
+          "powerIndex": 41.1,
+          "metaSignal": "sleeper_counter"
         },
         "mythic_below": {
           "winRate": 54.11,
           "pickRate": 6.82,
           "banRate": 0.99,
           "tier": "S",
-          "powerIndex": 71.3,
+          "powerIndex": 65.3,
           "metaSignal": "balanced_pick"
         }
       },
@@ -24163,19 +22620,6 @@
         "m10": 64.8,
         "m14": 59.5,
         "m18": 61.4
-      },
-      "proTournament": {
-        "picks": 208,
-        "bans": 169,
-        "winRate": 46.6,
-        "contestRate": 54,
-        "totalGames": 698,
-        "mplLanes": {
-          "Mid": {
-            "picks": 120,
-            "winRate": 45.9
-          }
-        }
       }
     },
     {
